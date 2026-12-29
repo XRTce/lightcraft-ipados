@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ inputs.ref }}', persist-credentials: false }
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with: { name: products, path: build }
       - run: scripts/test-built.sh ${{ matrix.part.only }}
       - uses: actions/upload-artifact@v7
