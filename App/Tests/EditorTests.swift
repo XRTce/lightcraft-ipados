@@ -27,6 +27,43 @@ struct EditorTests {
         return (library, editor)
     }
 
+    /// Each finished picture is shown, though the slider has moved on: or nothing changes until the finger rests.
+    @Test func aPresetsAmountIsSeenWhileItIsDragged() async throws {
+        let (library, editor) = try await editing()
+        let clock = ContinuousClock()
+        editor.beginAmount(of: .preset(id: "lc.bw-soft", amount: 100))
+        var seen: [ObjectIdentifier] = [], amount = 0.0
+        let start = clock.now
+        while clock.now - start < .seconds(3) {
+            amount = (amount + 1).truncatingRemainder(dividingBy: 200)
+            editor.trial = .preset(id: "lc.bw-soft", amount: amount)
+            if let picture = editor.picture.map(ObjectIdentifier.init), seen.last != picture { seen.append(picture) }
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        Attachment.record("\(seen.count) pictures in 3 s", named: "preset-amount.txt")
+        #expect(seen.count > 5)
+        editor.endAmount()
+        let plain = editor.picture
+        try await wait("the photo as it is") { editor.picture !== plain }
+        #expect(library.history.undo == nil)
+    }
+
+    @Test func holdingThePhotoShowsItUneditedUntilTheFingerLifts() async throws {
+        let (library, editor) = try await editing()
+        let photo = editor.photo
+        editor.holdsBefore = true
+        #expect(editor.showsBefore)
+        editor.holdsBefore = false
+        #expect(!editor.showsBefore)
+        editor.showsBefore = true
+        editor.holdsBefore = true
+        editor.holdsBefore = false
+        #expect(editor.showsBefore, "the button was on")
+        #expect(editor.step(1) && editor.photo != photo && !editor.showsBefore)
+        editor.show(library.photos[0].id)
+        #expect(!editor.step(-1), "there is none before the first")
+    }
+
     @Test func theHistogramFollowsADragWhichIsOneUndoStep() async throws {
         let (library, editor) = try await editing()
         let start = editor.histogram

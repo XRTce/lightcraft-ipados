@@ -163,6 +163,16 @@ fn heights(channel: &[u32], scale: f32) -> impl Iterator<Item = f32> + '_ {
     channel.chunks(per_bin).map(move |bins| (bins.iter().sum::<u32>() as f32 / scale).min(1.0))
 }
 
+/// As in [`RenderedView::histogram`]; empty without pixels.
+fn histogram(h: &lightcraft_raster::Histogram) -> Vec<f32> {
+    if h.total == 0 {
+        return Vec::new();
+    }
+    let peak = [&h.r, &h.g, &h.b].iter().flat_map(|c| c.iter().skip(1).take(c.len().saturating_sub(2))).max().copied().unwrap_or(1).max(1);
+    let scale = (peak as f32) * h.r.len().div_ceil(HISTOGRAM_BINS).max(1) as f32;
+    heights(&h.r, scale).chain(heights(&h.g, scale)).chain(heights(&h.b, scale)).collect()
+}
+
 /// What the engine worked out on the way to the active photo's last pictures: the sampled source, noise reduction, retouching,
 /// masks, planes. A slider then costs only the steps after it, not the whole development again.
 #[derive(Default)]
@@ -316,6 +326,23 @@ impl Core {
         Ok((job, hdr, real))
     }
 
+    /// The whole picture of a job for the screen, in Display P3 and with what is known of the photo's last pictures.
+    pub(crate) fn render_look(&self, mut job: RenderJob, draft: bool) -> Result<Render, CoreError> {
+        if draft {
+            job = job.draft();
+        }
+        job.request.display = DisplaySpace::of(OutputSpace::DisplayP3, DISPLAY_P3);
+        job.key ^= DISPLAY_P3;
+        job.view_cache = None;
+        let key = job.key;
+        let result = job.on_screen().with_stages(self.stages.whole.clone()).run();
+        self.stages.used(false, memory::budget());
+        self.lock().accept(&result);
+        let rendered = result.rendered.map_err(CoreError::Render)?;
+        let histogram = histogram(&rendered.histogram);
+        Ok(Render { rendered, frame: result.frame, histogram, part: None, key })
+    }
+
     /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
     pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
         let (job, hdr, real) = self.job(request, on_screen, hdr)?;
@@ -330,13 +357,7 @@ impl Core {
             _ => None,
         };
         let h = of_hdr.as_ref().unwrap_or(&rendered.histogram);
-        let histogram = if request.part.is_some() || h.total == 0 {
-            Vec::new()
-        } else {
-            let peak = [&h.r, &h.g, &h.b].iter().flat_map(|c| c.iter().skip(1).take(c.len().saturating_sub(2))).max().copied().unwrap_or(1).max(1);
-            let scale = (peak as f32) * h.r.len().div_ceil(HISTOGRAM_BINS).max(1) as f32;
-            heights(&h.r, scale).chain(heights(&h.g, scale)).chain(heights(&h.b, scale)).collect()
-        };
+        let histogram = if request.part.is_some() { Vec::new() } else { histogram(h) };
         Ok(Render { rendered, frame: result.frame, histogram, part: real, key })
     }
 }

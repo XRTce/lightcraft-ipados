@@ -7321,6 +7321,26 @@
         }
       }
     },
+    "HDR Brackets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HDR-Belichtungsreihen"
+          }
+        }
+      }
+    },
+    "HDR Brackets in the sidebar lists every series of exposures in the library, to merge whenever you like." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„HDR-Belichtungsreihen“ in der Seitenleiste zeigt alle Belichtungsreihen der Mediathek. Du kannst sie jederzeit zusammenfügen."
+          }
+        }
+      }
+    },
     "HDR Curve" : {
       "localizations" : {
         "de" : {
@@ -8557,6 +8577,7 @@
       }
     },
     "Landscape" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9504,12 +9525,32 @@
         }
       }
     },
+    "Merge %@…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zusammenfügen…"
+          }
+        }
+      }
+    },
     "Merge %lld HDR Brackets…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld HDR-Belichtungsreihen zusammenfügen…"
+          }
+        }
+      }
+    },
+    "Merge All %lld…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld zusammenfügen…"
           }
         }
       }
@@ -10923,6 +10964,16 @@
         }
       }
     },
+    "No HDR Brackets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine HDR-Belichtungsreihen"
+          }
+        }
+      }
+    },
     "No Keywords" : {
       "localizations" : {
         "de" : {
@@ -11612,6 +11663,7 @@
       }
     },
     "On" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11835,6 +11887,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In neuem Fenster öffnen"
+          }
+        }
+      }
+    },
+    "Open Merged Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammengefügtes Foto öffnen"
           }
         }
       }
@@ -12553,6 +12615,16 @@
         }
       }
     },
+    "Photos taken right after each other at different exposures appear here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier erscheinen Fotos, die direkt nacheinander mit verschiedenen Belichtungen aufgenommen wurden."
+          }
+        }
+      }
+    },
     "Photos that already name a creator or a copyright keep theirs." : {
       "localizations" : {
         "de" : {
@@ -12922,6 +12994,7 @@
       }
     },
     "Portrait" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16901,6 +16974,16 @@
         }
       }
     },
+    "Swipe left or right for the next or previous photo. Rest a finger on the photo to see it without its edits; the button above it switches them off and on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische nach links oder rechts zum nächsten oder vorherigen Foto. Lege einen Finger auf das Foto, um es ohne Bearbeitung zu sehen; die Taste darüber schaltet die Bearbeitung aus und ein."
+          }
+        }
+      }
+    },
     "Swipe left or right for the next photo" : {
       "localizations" : {
         "de" : {
@@ -19071,6 +19154,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solange die Kamera verbunden und LightCraft geöffnet ist, wird jedes neue Foto mit diesen Importoptionen zu deiner Bibliothek hinzugefügt. Vorher aufgenommene Fotos werden nicht importiert."
+          }
+        }
+      }
+    },
+    "While you paint, crop or remove, one finger belongs to the tool." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Malen, Zuschneiden und Entfernen gehört ein Finger dem Werkzeug."
           }
         }
       }

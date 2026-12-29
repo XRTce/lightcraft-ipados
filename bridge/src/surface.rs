@@ -8,7 +8,8 @@ use std::sync::{Arc, OnceLock};
 use lightcraft_engine::gpu::{self, wgpu};
 use lightcraft_engine::pipeline::DeepSamples;
 
-use crate::view::{Part, ViewRequest};
+use crate::look::Look;
+use crate::view::{Part, Render, ViewRequest};
 use crate::{Core, CoreError, Pixels};
 
 type Device = (wgpu::Device, wgpu::Queue);
@@ -155,26 +156,36 @@ fn half(v: f32) -> u16 {
 impl Core {
     /// [`Core::view`] for the screen. `hdr`: what an HDR edit has above white too, unless an overlay lies over it.
     pub fn frame(&self, request: ViewRequest, hdr: bool) -> Result<ViewFrame, CoreError> {
-        let result = self.render(&request, true, hdr)?;
-        let (histogram, part, key) = (result.histogram, result.part, result.key);
-        let (width, height, content) = if let Some(frame) = result.frame {
-            // (another queue of the device reads it next, which does not wait for this one)
-            if let Some((device, _)) = DEVICE.get().and_then(Option::as_ref) {
-                device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| CoreError::Render(e.to_string()))?;
-            }
-            if metal_object(&frame.texture).is_none() {
-                return Err(CoreError::Render("the GPU's picture is not Metal's".into()));
-            }
-            (frame.width, frame.height, Content::Texture(frame.texture))
-        } else if let Some((deep, DeepSamples::F32(samples))) = result.rendered.deep.map(|d| ((d.width, d.height), d.samples)) {
-            let one = half(1.0);
-            (deep.0, deep.1, Content::HalfFloat(samples.as_chunks::<3>().0.iter().map(|p| [half(p[0]), half(p[1]), half(p[2]), one]).collect()))
-        } else {
-            let image = result.rendered.image;
-            (image.width, image.height, Content::Rgba8(image.data))
-        };
-        Ok(ViewFrame { frame: Arc::new(Frame { width: width as u32, height: height as u32, content }), histogram, part, key })
+        on_screen(self.render(&request, true, hdr)?)
     }
+
+    /// [`Core::try_look`] for the screen, as fast as [`Core::frame`]. `draft`: faster, while its amount is dragged.
+    pub fn look_frame(&self, photo: u64, look: Look, max_width: u32, max_height: u32, draft: bool) -> Result<ViewFrame, CoreError> {
+        let job = self.look_job(photo, look, max_width, max_height)?;
+        on_screen(self.render_look(job, draft)?)
+    }
+}
+
+/// Hand a picture to the app where it is.
+fn on_screen(result: Render) -> Result<ViewFrame, CoreError> {
+    let (histogram, part, key) = (result.histogram, result.part, result.key);
+    let (width, height, content) = if let Some(frame) = result.frame {
+        // (another queue of the device reads it next, which does not wait for this one)
+        if let Some((device, _)) = DEVICE.get().and_then(Option::as_ref) {
+            device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| CoreError::Render(e.to_string()))?;
+        }
+        if metal_object(&frame.texture).is_none() {
+            return Err(CoreError::Render("the GPU's picture is not Metal's".into()));
+        }
+        (frame.width, frame.height, Content::Texture(frame.texture))
+    } else if let Some((deep, DeepSamples::F32(samples))) = result.rendered.deep.map(|d| ((d.width, d.height), d.samples)) {
+        let one = half(1.0);
+        (deep.0, deep.1, Content::HalfFloat(samples.as_chunks::<3>().0.iter().map(|p| [half(p[0]), half(p[1]), half(p[2]), one]).collect()))
+    } else {
+        let image = result.rendered.image;
+        (image.width, image.height, Content::Rgba8(image.data))
+    };
+    Ok(ViewFrame { frame: Arc::new(Frame { width: width as u32, height: height as u32, content }), histogram, part, key })
 }
 
 #[cfg(test)]

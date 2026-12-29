@@ -7,6 +7,7 @@ struct EditorView: View {
     @State private var editor: EditorModel
     @Environment(LibraryModel.self) private var library
     @Environment(Router.self) private var router
+    @Environment(ExportModel.self) private var exporter
     @AppStorage("edit.grid") private var grid = GuideGrid.none
     @AppStorage("edit.showsFocus") private var showsFocus = false
 
@@ -50,7 +51,7 @@ struct EditorView: View {
         .environment(\.colorScheme, .dark)
         .environment(editor)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditorToolbar(editor: editor, isVideo: video != nil) }
+        .toolbar { EditorToolbar(editor: editor, router: router, exporter: exporter, isVideo: video != nil) }
         // (the bar lies on the dark editor, whatever the rest of the app is)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
@@ -120,16 +121,20 @@ private struct PictureFollower: View {
     @Environment(LibraryModel.self) private var library
 
     /// What the picture depends on, beside the loupe itself.
-    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits? }
+    private struct Look: Equatable { let photo: UInt64?; let version: Int; let values: [Double]; let edits: Edits? }
     private var look: Look {
         let develop = library.develop?.photo == editor.photo ? library.develop : nil
         return Look(
-            version: editor.photo.map(library.version(of:)) ?? 0, values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
+            photo: editor.photo, version: editor.photo.map(library.version(of:)) ?? 0, values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
     }
 
     var body: some View {
         Color.clear
-            .onChange(of: look) { editor.invalidate() }
+            .onChange(of: look) { old, new in
+                // (or a slider seems to do nothing)
+                if old.photo == new.photo, old.edits != nil, new.edits != nil, (old.values, old.edits) != (new.values, new.edits) { editor.showsBefore = false }
+                editor.invalidate()
+            }
             // (the draft on screen becomes a whole picture; the beginning of a drag changes nothing yet)
             .onChange(of: library.isDragging) { if !library.isDragging { editor.invalidate() } }
     }
@@ -203,6 +208,8 @@ private struct ToolRail: View {
 
 private struct EditorToolbar: ToolbarContent {
     let editor: EditorModel
+    let router: Router
+    let exporter: ExportModel
     /// Videos have no edits to undo, compare or proof.
     let isVideo: Bool
     private var library: LibraryModel { editor.library }
@@ -219,26 +226,20 @@ private struct EditorToolbar: ToolbarContent {
             ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
             ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         }
-        ToolbarItem(placement: .primaryAction) { ExportButton(photos: editor.photo.map { [$0] } ?? []) }
+        ToolbarItem(placement: .primaryAction) {
+            // (a toolbar is built anew when the window becomes narrow or wide, for a moment without the environment)
+            ExportButton(photos: editor.photo.map { [$0] } ?? []).environment(library).environment(router).environment(exporter)
+        }
     }
 }
 
-/// Shows the unedited photo while it is held; VoiceOver and the keyboard switch it.
+/// Switches between the unedited photo and the edited one. (A finger resting on the photo does so while it rests.)
 private struct BeforeButton: View {
     let editor: EditorModel
 
     var body: some View {
-        Button("Before", systemImage: "square.split.2x1") {}
-            .buttonStyle(HoldStyle { editor.showsBefore = $0 })
-            .accessibilityAction { editor.showsBefore.toggle() }
-            .accessibilityValue(editor.showsBefore ? Text("On") : Text("Off"))
-    }
-
-    private struct HoldStyle: ButtonStyle {
-        let held: (Bool) -> Void
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label.onChange(of: configuration.isPressed) { held($1) }
-        }
+        Toggle("Before", systemImage: "square.split.2x1", isOn: Binding { editor.showsBefore } set: { editor.showsBefore = $0 })
+            .accessibilityIdentifier("before")
     }
 }
 

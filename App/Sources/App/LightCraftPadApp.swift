@@ -52,6 +52,7 @@ struct LightCraftPadApp: App {
         Group {
             if let error = model.openFailure { LibraryUnavailableView(error: error) } else { window }
         }
+            .debugOverlay()
             .environment(model)
             .environment(importer)
             .environment(backup)
@@ -63,7 +64,6 @@ struct LightCraftPadApp: App {
             }
             .task(id: model.engine == nil) { if model.engine != nil { await model.ahead.load(model) } }
             .task(id: phase) { if phase == .active { await storage.watch() } }
-            .debugOverlay()
             .preferredColorScheme(Self.demoLook)
             .environment(exporter)
             .environment(merger)

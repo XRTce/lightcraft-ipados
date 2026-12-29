@@ -190,10 +190,11 @@ struct LibraryView: View {
             .popover(isPresented: $isFiltering) { FilterPanel() }
             .accessibilityIdentifier("filter")
             if !isNarrow {
-                SortMenu(style: $style)
+                // (a toolbar is built anew when the window becomes narrow or wide, for a moment without the environment)
+                SortMenu(style: $style).environment(library)
                 info
             }
-            more
+            more.environment(library)
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {

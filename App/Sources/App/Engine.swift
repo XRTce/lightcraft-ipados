@@ -246,10 +246,12 @@ nonisolated final class Engine: Sendable {
         }
     }
 
-    /// ``tryLook(_:on:width:height:small:)`` for the loupe.
-    func tryLook(_ look: Look, on photo: UInt64, width: Int, height: Int) async throws -> LoupePicture {
-        try await on(loupes) { [core] in
-            try LoupePicture(try core.tryLook(photo: photo, look: look, maxWidth: UInt32(width), maxHeight: UInt32(height)))
+    /// ``tryLook(_:on:width:height:small:)`` for the loupe. `draft`: faster, while its amount is dragged.
+    func lookFrame(_ look: Look, on photo: UInt64, width: Int, height: Int, draft: Bool) async throws -> (picture: LoupePicture, histogram: [Float]) {
+        let timing = LoupeTiming(draft ? "draft" : "final")
+        return try await on(loupes) { [core] in
+            let view = try core.lookFrame(photo: photo, look: look, maxWidth: UInt32(width), maxHeight: UInt32(height), draft: draft)
+            return (try LoupePicture(view.frame, timing: timing), view.histogram)
         }
     }
 
@@ -404,6 +406,8 @@ nonisolated final class Engine: Sendable {
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
         return try await on(output) { [core] in try core.exportSample(ids: photos, params: json) }
     }
+
+    func allBrackets() async throws -> [Bracket] { try await on(commands) { [core] in core.allBrackets() } }
 
     func bracketSets(_ photos: [UInt64]) async throws -> [[UInt64]] {
         try await on(commands) { [core] in core.bracketSets(ids: photos) }

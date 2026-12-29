@@ -32,6 +32,32 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [isOpen], timeout: 10), .completed, "\(section) opens")
     }
 
+    /// Swiping goes from photo to photo; a finger resting on the photo, or the button, shows it without its edits.
+    @MainActor
+    func testSwipingAndHoldingThePhoto() {
+        let app = openPhoto()
+        let loupe = element("loupe", in: app), before = app.staticTexts["Before"], strip = app.cells.matching(identifier: "filmstrip-photo")
+        func shown() -> String { strip.matching(NSPredicate(format: "selected == true")).firstMatch.label }
+        XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 30))
+        let first = shown()
+        loupe.swipeLeft()
+        let next = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { shown() != first } }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [next], timeout: 15), .completed, "the next photo")
+        loupe.swipeRight()
+        let back = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { shown() == first } }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 15), .completed, "and back")
+
+        XCTAssertFalse(before.exists)
+        loupe.press(forDuration: 1.5)
+        XCTAssertTrue(before.waitForNonExistence(timeout: 5), "only while the finger rests")
+        let button = element("before", in: app)
+        button.tap()
+        XCTAssertTrue(before.waitForExistence(timeout: 5), "stays on")
+        keep("edit-before")
+        button.tap()
+        XCTAssertTrue(before.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor
     func testEditAPhoto() {
         let app = openPhoto()

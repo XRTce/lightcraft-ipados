@@ -61,12 +61,29 @@ final class EditorModel {
     }
     /// Drawn by the engine over the picture (mask tint, clipping, …).
     var overlay = Overlay.none { didSet { if overlay != oldValue { invalidate() } } }
-    /// The photo without its edits, while a finger holds the button.
+    /// The photo without its edits, while a finger rests on it or the button is on. Off again with the next edit or photo.
     var showsBefore = false { didSet { if showsBefore != oldValue { invalidate() } } }
+    /// A finger rests on the photo. (With the button on, it changes nothing.)
+    @ObservationIgnored var holdsBefore = false {
+        didSet {
+            guard holdsBefore != oldValue else { return }
+            if holdsBefore { wasBefore = showsBefore }
+            showsBefore = holdsBefore || wasBefore
+        }
+    }
+    @ObservationIgnored private var wasBefore = false
     /// The unedited photo beside or over the edited one.
     var compare = CompareMode.off { didSet { if compare != oldValue { invalidate() } } }
     /// A look shown on the photo without applying it, while a pointer rests on it or its amount is dragged.
     var trial: Look? { didSet { if trial != oldValue { invalidate() } } }
+    /// While the amount of ``trial`` is dragged: the photo's version when that began, at which the small pictures of the looks stay.
+    private(set) var steady: Int?
+    func beginAmount(of look: Look) {
+        guard steady == nil else { return }
+        steady = photo.map(library.version(of:)) ?? 0
+        trial = look
+    }
+    func endAmount() { (steady, trial) = (nil, nil) }
     /// The photo as another colour space or a printer would hold it. ``ProofBar`` keeps it while ``isProofing``.
     var proof: SoftProof? { didSet { if proof != oldValue { invalidate() } } }
     var isProofing = false
@@ -150,7 +167,8 @@ final class EditorModel {
     func show(_ photo: UInt64) {
         guard photo != self.photo else { return }
         self.photo = photo
-        trial = nil
+        endAmount()
+        (holdsBefore, showsBefore, unedited) = (false, false, nil)
         asked = .now
         if let kept = plainKey.flatMap({ library.rendered.picture($0, version: library.version(of: photo)) }) {
             (picture, histogram, isWholePhoto) = (kept.picture, kept.histogram, false)
@@ -181,12 +199,14 @@ final class EditorModel {
     }
 
     /// The photo before (-1) or after (1) in the grid.
-    func step(_ by: Int) {
+    @discardableResult
+    func step(_ by: Int) -> Bool {
         guard let photo, let index = library.photos.firstIndex(where: { $0.id == photo }),
             library.photos.indices.contains(index + by)
-        else { return }
+        else { return false }
         isGoingBack = by < 0
         show(library.photos[index + by].id)
+        return true
     }
 
     func loupeChanged(pixels: CGSize, visible: Part?) {
@@ -244,6 +264,7 @@ final class EditorModel {
 
     /// What the pictures on screen were made from. Many changes leave the picture as it was: a rating, the end of a pan, a value
     /// that arrives in two parts.
+    @ObservationIgnored private var unedited: (picture: LoupePicture, histogram: [Float], key: UInt64)?
     @ObservationIgnored private var shown: (whole: UInt64?, detail: UInt64?, before: UInt64?, beforeDetail: UInt64?)
     /// Pictures the engine made for this editor, and their pixels, for measuring.
     @ObservationIgnored private(set) var work = (renders: 0, pixels: 0)
@@ -255,7 +276,7 @@ final class EditorModel {
         rendering = Task {
             while stale {
                 stale = false
-                let start = ContinuousClock.now, isDraft = library.isDragging
+                let start = ContinuousClock.now, isDraft = library.isDragging || steady != nil
                 await render()
                 // (the engine can be faster than the eye, which only costs battery)
                 if isDraft, stale { try? await Task.sleep(until: start + .seconds(1 / Self.drafts.perSecond), clock: .continuous) }
@@ -287,9 +308,13 @@ final class EditorModel {
             // The map belongs to the picture it comes with.
             let map = try await engine.photoMap(photo, cropped: cropped)
             if let trial, !showsBefore {
-                let image = try await engine.tryLook(trial, on: photo, width: Int(pixels.width), height: Int(pixels.height))
-                count(image.size)
-                if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure, shown) = (map, image, nil, nil, (nil, nil, nil, nil)) }
+                let isDraft = steady != nil, scale = isDraft ? Self.drafts.scale : 1
+                let made = try await engine.lookFrame(
+                    trial, on: photo, width: Int(pixels.width * scale), height: Int(pixels.height * scale), draft: isDraft)
+                count(made.picture.size)
+                // (a drag is always a little ahead of its pictures: each is shown)
+                guard photo == self.photo, trial == self.trial || (isDraft && steady != nil) else { return }
+                (self.map, picture, histogram, detail, failure, shown) = (map, made.picture, made.histogram, nil, nil, (nil, nil, nil, nil))
                 return
             }
             // While a slider moves and the sharp part covers the loupe, the whole picture under it can wait; the histogram,
@@ -302,10 +327,13 @@ final class EditorModel {
                 let made: (picture: LoupePicture, histogram: [Float], key: UInt64)
                 if let plain, let kept = library.rendered.picture(plain, version: version), kept.key == key {
                     made = (kept.picture, kept.histogram, key)
+                } else if let unedited, unedited.key == key {
+                    made = unedited
                 } else {
                     let new = try await engine.frame(whole, hdr: hdr, asImage: !cropped)
                     count(new.picture.size)
                     made = (new.picture, new.histogram, new.key)
+                    if showsBefore, whole.before { unedited = made }
                     if let plain { library.rendered.keep(.init(picture: new.picture, histogram: new.histogram, map: map, key: new.key), as: plain, version: version) }
                 }
                 guard photo == self.photo, cropped == !isCropping else { return }

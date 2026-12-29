@@ -230,6 +230,7 @@ nonisolated extension Shortcut {
         .item("source.recentlyDeleted", "", .go, "Recently Deleted", .browsing, .source(.recentlyDeleted)),
         .item("view.people", "", .go, "People", .browsing, .place(.people)),
         .item("view.map", "Cmd+Alt+3", .go, "Map", .browsing, .place(.map)),
+        .item("view.brackets", "", .go, "HDR Brackets", .browsing, .place(.brackets)),
     ]
 
     static let tools: [Shortcut] = [

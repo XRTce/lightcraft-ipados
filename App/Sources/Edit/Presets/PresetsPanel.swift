@@ -80,7 +80,7 @@ struct PresetsPanel: View {
         }
         .task(id: library.history) { await load() }
         .onChange(of: editor.photo) { applied = nil }
-        .onDisappear { editor.trial = nil }
+        .onDisappear { editor.endAmount() }
         .sheet(item: $sheet) { _ in
             NewPresetView(groups: ownGroups) { name, group, settings in change(.createPreset(name, in: group, settings)) }
         }
@@ -380,7 +380,7 @@ private struct PresetAmount: View {
         ValueSlider(
             title: String(localized: "\(translated(applied.name)) Amount"), value: amount ?? applied.amount, range: 0...200, neutral: 100,
             onChange: { value in
-                if taken == nil { take() }
+                take()
                 amount = value
                 editor.trial = .preset(id: applied.id, amount: value)
                 if !isDragging { finish() }
@@ -395,6 +395,7 @@ private struct PresetAmount: View {
 
     private func take() {
         guard taken == nil else { return }
+        editor.beginAmount(of: .preset(id: applied.id, amount: amount ?? applied.amount))
         taken = Task {
             guard await applied.isLast(library) else { return false }
             await library.run(.undo).value
@@ -413,7 +414,7 @@ private struct PresetAmount: View {
                 library.failure = String(localized: "The photo was edited after this preset. Apply the preset again to change its amount.")
                 onChange(nil)
             }
-            editor.trial = nil
+            editor.endAmount()
             (taken, amount) = (nil, nil)
         }
     }
@@ -433,7 +434,7 @@ private struct LookCell: View {
     private var title: String { look.builtin == false || look.imported == true ? look.name : translated(look.name) }
 
     private struct Key: Equatable { let photo: UInt64?; let version: Int; let kind: Look }
-    private var key: Key { Key(photo: editor.photo, version: editor.photo.map(library.version(of:)) ?? 0, kind: kind) }
+    private var key: Key { Key(photo: editor.photo, version: editor.steady ?? editor.photo.map(library.version(of:)) ?? 0, kind: kind) }
 
     var body: some View {
         Button(action: onTap) {

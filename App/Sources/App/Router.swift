@@ -6,7 +6,7 @@ import UIKit
 @Observable
 final class Router {
     /// What the big part of the window shows.
-    nonisolated enum Place: String, Sendable { case photos, people, map }
+    nonisolated enum Place: String, Sendable { case photos, people, map, brackets }
 
     /// People and the map have a stack of their own. One that takes over while the photos' stack still shows an editor
     /// inherits a path it cannot read, and SwiftUI stops the app: so the editor closes first, whoever changes this.

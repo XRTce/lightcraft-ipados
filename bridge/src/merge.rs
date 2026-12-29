@@ -1,10 +1,13 @@
 //! HDR and panorama merges without holding the engine.
 
+use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lightcraft_engine::activity::Cancel;
-use lightcraft_engine::catalog::PhotoId;
+use lightcraft_engine::catalog::query::merged_kind;
+use lightcraft_engine::catalog::{Photo, PhotoId, Source};
 use lightcraft_engine::merge::{self, MergeJob, MergeOutput};
 use lightcraft_engine::{EngineError, guard};
 use serde_json::Value;
@@ -73,8 +76,68 @@ impl Core {
     }
 }
 
+/// An exposure bracket in the library.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Bracket {
+    pub photos: Vec<u64>,
+    /// The first photo's file and when it was taken.
+    pub name: String,
+    pub captured: Option<String>,
+    /// The HDR photo that was merged from it.
+    pub merged: Option<u64>,
+}
+
+/// From how many stops on photos of a stack are a bracket and not a burst, as the engine has it for photos outside stacks.
+const LEAST_STOPS: f64 = 0.5;
+
+/// How much light the camera let in, in stops. `None`: the file does not say.
+fn exposure(p: &Photo) -> Option<f64> {
+    let aperture = p.meta.aperture.filter(|n| n.is_finite() && *n > 0.0).map_or(1.0, f64::from);
+    let iso = p.meta.iso.filter(|i| *i > 0).map_or(100.0, f64::from);
+    Some((p.meta.shutter_seconds()? * iso / (aperture * aperture)).log2())
+}
+
+/// The photo's file without its extension, in lower case.
+fn stem(p: &Photo) -> Option<String> {
+    let Source::File { path } = &p.source else { return None };
+    Some(Path::new(path).with_extension("").to_string_lossy().to_lowercase())
+}
+
 #[uniffi::export]
 impl Core {
+    /// Every exposure bracket in the library, the newest first.
+    pub fn all_brackets(&self) -> Vec<Bracket> {
+        let s = self.lock();
+        let mut all = Vec::new();
+        let mut merged: HashMap<String, u64> = HashMap::new();
+        for p in s.catalog.photos().filter(|p| p.in_library()) {
+            if matches!(merged_kind(&p.file_name), Some("hdr" | "hdrPanorama"))
+                && let Some(stem) = stem(p)
+                && let Some(at) = stem.rfind("-hdr")
+            {
+                merged.insert(stem[..at].to_owned(), p.id.0);
+            } else if !p.is_video() {
+                all.push(p.id);
+            }
+        }
+        let bracket = |set: Vec<PhotoId>| {
+            let photos: Vec<_> = set.iter().filter_map(|id| s.catalog.photo(*id)).collect();
+            let stops = || photos.iter().filter_map(|p| exposure(p));
+            // (a stack can also be a burst, or variants of one photo)
+            let is_bracket = stops().fold(f64::NEG_INFINITY, f64::max) - stops().fold(f64::INFINITY, f64::min) >= LEAST_STOPS;
+            let first = photos.first().filter(|_| is_bracket)?;
+            Some(Bracket {
+                photos: set.iter().map(|id| id.0).collect(),
+                name: first.file_name.clone(),
+                captured: first.captured.clone(),
+                merged: photos.iter().filter_map(|p| stem(p)).find_map(|stem| merged.get(&stem).copied()),
+            })
+        };
+        let mut found: Vec<_> = s.catalog.bracket_sets(&all).into_iter().filter_map(bracket).collect();
+        found.sort_by(|a, b| b.captured.cmp(&a.captured));
+        found
+    }
+
     /// The exposure brackets among photos `ids`: stacks, and photos taken right after each other at different exposures.
     pub fn bracket_sets(&self, ids: Vec<u64>) -> Vec<Vec<u64>> {
         let ids: Vec<_> = ids.into_iter().map(PhotoId).collect();

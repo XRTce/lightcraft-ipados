@@ -18,7 +18,10 @@ struct ShellView: View {
                         Button("Settings", systemImage: "gearshape") { router.page = .settings }.accessibilityIdentifier("settings")
                     }
                     ToolbarSpacer(.flexible, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) { ActivityButton() }
+                    ToolbarItem(placement: .bottomBar) {
+                        // (a toolbar is built anew when the window becomes narrow or wide, for a moment without the environment)
+                        ActivityButton().environment(library)
+                    }
                 }
         } detail: {
             switch router.place {
@@ -29,6 +32,7 @@ struct ShellView: View {
                 }
             case .people: NavigationStack { PeopleView(library: library) { router.place = .photos } }
             case .map: NavigationStack { PhotoMapView { router.place = .photos } }
+            case .brackets: NavigationStack { BracketsView() }
             }
         }
         .window(router)

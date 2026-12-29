@@ -556,7 +556,11 @@ fn a_bracket_merges_into_a_new_photo_unless_memory_is_short() {
     assert!(short.contains("memory"), "{short}");
     assert_eq!(core.grid().len(), 3, "neither made a photo");
 
+    let found = core.all_brackets();
+    assert_eq!(found.len(), 1, "long after the import");
+    assert!(found[0].photos.len() == 3 && bracket.iter().all(|id| found[0].photos.contains(id)) && found[0].merged.is_none());
     let merged = core.merge_photos("merge.hdr".into(), bracket.clone(), options, 0).unwrap();
+    assert_eq!(core.all_brackets().iter().map(|b| (b.photos.len(), b.merged)).collect::<Vec<_>>(), [(3, Some(merged))]);
     assert!(core.grid().iter().any(|p| p.id == merged && p.raw) && !bracket.contains(&merged));
     assert!(core.loupe(merged, 200, 200, false).unwrap().width > 0);
     assert!(core.merge_photos("merge.hdr".into(), vec![merged], "{}".into(), 0).is_err());

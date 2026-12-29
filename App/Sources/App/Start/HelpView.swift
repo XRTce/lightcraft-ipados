@@ -21,6 +21,7 @@ struct HelpView: View {
             topic("Getting Photos In", "square.and.arrow.down", [
                 "Import copies photos from a memory card, a drive, a camera or your Photos library. Every copy is checked before the original may be removed.",
                 "You can also drop photos on the grid from another app.",
+                "HDR Brackets in the sidebar lists every series of exposures in the library, to merge whenever you like.",
             ])
             topic("Choosing the Best", "flag", [
                 "Go Through Photos shows them one by one. Swipe left for the next, up to pick, down to reject. The settings change what swipes do.",
@@ -30,6 +31,8 @@ struct HelpView: View {
                 "Drag anywhere on a slider's row. Move the finger away from the row to go finer. Double-tap a slider to reset it, and tap its number to type one.",
                 "Edits never change the original. Undo goes back as far as you like, and Versions keeps states you want to return to.",
                 "Two fingers zoom and move the photo in every tool.",
+                "Swipe left or right for the next or previous photo. Rest a finger on the photo to see it without its edits; the button above it switches them off and on.",
+                "While you paint, crop or remove, one finger belongs to the tool.",
             ])
             topic("Several Windows", "macwindow.on.rectangle", [
                 "File, Open Photo in New Window in the menu bar puts a photo beside the grid. All windows show the same library, and a change in one is in all.",

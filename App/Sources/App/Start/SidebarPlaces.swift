@@ -10,6 +10,7 @@ struct SidebarPlaces: View {
         Section {
             place(.people, "People", "person.2")
             place(.map, "Map", "map")
+            place(.brackets, "HDR Brackets", "square.stack.3d.down.right")
         }
     }
 

@@ -67,6 +67,16 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom))
         doubleTap.numberOfTapsRequired = 2
         addGestureRecognizer(doubleTap)
+        for (way, by) in [(UISwipeGestureRecognizer.Direction.left, 1), (.right, -1)] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
+            swipe.direction = way
+            swipe.allowedTouchTypes = [UITouch.TouchType.direct.rawValue as NSNumber]
+            addGestureRecognizer(swipe)
+            steps[swipe] = by
+        }
+        rest.addTarget(self, action: #selector(rested))
+        rest.minimumPressDuration = 0.25
+        addGestureRecognizer(rest)
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
         tool.delegate = toolRules
         tool.isEnabled = false
@@ -256,6 +266,34 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
         follow(true)
         isAnimating = true
         setZoomScale(to, animated: true)
+    }
+
+    // MARK: Swiping and holding
+
+    private var steps: [UIGestureRecognizer: Int] = [:]
+    private let rest = UILongPressGestureRecognizer()
+
+    /// Both are for the photo itself: a finger the tool in use has taken draws, and one on a photo zoomed in pans.
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        if steps[gesture] != nil { return !tool.isTracking && zoomScale < 1.01 }
+        if gesture === rest { return !tool.isTracking && !isZooming }
+        return super.gestureRecognizerShouldBegin(gesture)
+    }
+
+    @objc private func swiped(_ swipe: UISwipeGestureRecognizer) { if let by = steps[swipe] { editor.step(by) } }
+
+    @objc private func rested(_ rest: UILongPressGestureRecognizer) {
+        switch rest.state {
+        case .began: editor.holdsBefore = true
+        case .ended, .cancelled, .failed: editor.holdsBefore = false
+        default: break
+        }
+    }
+
+    /// Three fingers with VoiceOver.
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        guard zoomScale < 1.01, direction == .left || direction == .right else { return super.accessibilityScroll(direction) }
+        return editor.step(direction == .left ? 1 : -1)
     }
 
     /// Between fitting and 100 %, around the finger.
