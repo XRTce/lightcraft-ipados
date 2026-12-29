@@ -1,0 +1,3 @@
+[env]
+# As in LightCraft: debug test threads overflow the default 2 MiB stack.
+RUST_MIN_STACK = "16777216"

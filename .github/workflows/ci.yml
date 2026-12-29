@@ -1,0 +1,97 @@
+name: CI
+
+# Every change goes through this: pull requests, main, a new LightCraft (update.yml) and a release (release.yml).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', docs/**, .github/ISSUE_TEMPLATE/**]
+  pull_request:
+    paths-ignore: ['**.md', docs/**, .github/ISSUE_TEMPLATE/**]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref: { type: string, required: true }
+      engine_update: { type: boolean, default: false }
+    outputs:
+      parity: { value: '${{ jobs.bridge.outputs.parity }}' }
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  bridge:
+    name: Bridge (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      parity: ${{ steps.parity.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.ref }}', submodules: true, persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: bridge }
+      - run: cargo fmt --check
+        working-directory: bridge
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: bridge
+      # A new LightCraft may bring a new desktop shortcut. That is a gap, not a fault, so it does not hold an engine
+      # update back; update.yml opens an issue for it. Everywhere else it fails like any other test.
+      - run: cargo test --locked -- ${{ inputs.engine_update && '--skip every_desktop_shortcut_has_an_answer' || '' }}
+        working-directory: bridge
+      - id: parity
+        if: inputs.engine_update
+        continue-on-error: true
+        run: cargo test --locked --lib every_desktop_shortcut_has_an_answer
+        working-directory: bridge
+
+  build:
+    name: App (build)
+    # Intel: GitHub cancels jobs for its ARM Macs when none is free, for days in December 2026.
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.ref }}', submodules: true, persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: bridge }
+      - run: scripts/ci-tools.sh
+      - run: scripts/generate.sh sim
+      - name: Build the app and its tests
+        run: |
+          xcodebuild build-for-testing -project App/LightCraftPad.xcodeproj -scheme LightCraftPad \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- ARCHS="$(uname -m)" -quiet
+          tar -C build/DerivedData/Build -czf build/products.tgz Products
+      - uses: actions/upload-artifact@v7
+        with: { name: products, path: build/products.tgz, retention-days: 3 }
+
+  test:
+    name: App (${{ matrix.part.name }})
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: unit, only: LightCraftPadTests }
+          - { name: library, only: LightCraftPadUITests/LibraryTests LightCraftPadUITests/LibraryActionsTests LightCraftPadUITests/SmokeTests LightCraftPadUITests/ShellTests }
+          - { name: editor, only: LightCraftPadUITests/EditTests LightCraftPadUITests/ToolsTests LightCraftPadUITests/ToolTourTests }
+          - { name: in and out, only: LightCraftPadUITests/OutputTests LightCraftPadUITests/DeliveryTests LightCraftPadUITests/InfoTests LightCraftPadUITests/DataScreensTests }
+          - { name: languages and sizes, only: LightCraftPadUITests/GermanTests LightCraftPadUITests/LookTests }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
+      - uses: actions/download-artifact@v7
+        with: { name: products, path: build }
+      - run: scripts/test-built.sh ${{ matrix.part.only }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'results ${{ matrix.part.name }}', path: build/results, if-no-files-found: ignore }

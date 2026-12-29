@@ -1,0 +1,83 @@
+name: Release
+
+# An unsigned .ipa for SideStore or AltStore, which sign it with the person's own Apple Account.
+# Every Monday, if main has changed since the last release and the repository variable AUTO_RELEASE is "true".
+# By hand: a build to try; with "publish" also a release.
+on:
+  schedule: [{ cron: '43 5 * * 1' }]
+  workflow_dispatch:
+    inputs:
+      publish: { description: 'Publish it as a release', type: boolean, default: false }
+      version: { description: 'Version, such as 0.2.0 (empty: the next one)', default: '' }
+
+permissions:
+  contents: read
+
+concurrency: { group: release, cancel-in-progress: false }
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          AUTO: ${{ vars.AUTO_RELEASE }}
+          PUBLISH: ${{ inputs.publish }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          last=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          go=true publish=$PUBLISH
+          if [ "$EVENT" = schedule ]; then
+            publish=true
+            [ "$AUTO" = true ] || go=false
+            # (words alone make no new app)
+            if [ -n "$last" ] && git diff --quiet "$last" HEAD -- App bridge engine scripts; then go=false; fi
+          fi
+          if [ -z "$VERSION" ]; then
+            if [ -n "$last" ]; then VERSION=$(echo "${last#v}" | awk -F. '{ print $1"."$2"."$3+1 }'); else VERSION=0.1.0; fi
+          fi
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION" >&2; exit 1; }
+          { echo "go=$go"; echo "publish=${publish:-false}"; echo "version=$VERSION"; echo "sha=$(git rev-parse HEAD)"; } | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.go == 'true' && needs.plan.outputs.publish == 'true'
+    uses: ./.github/workflows/ci.yml
+    with: { ref: '${{ needs.plan.outputs.sha }}' }
+
+  ipa:
+    needs: [plan, test]
+    if: always() && needs.plan.outputs.go == 'true' && (needs.test.result == 'success' || (needs.plan.outputs.publish != 'true' && needs.test.result == 'skipped'))
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    permissions: { contents: write }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ needs.plan.outputs.sha }}', submodules: true, persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: bridge }
+      - run: scripts/ci-tools.sh
+      # (above the numbers of the builds made by hand before this repository)
+      - run: echo "BUILD=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - run: scripts/build-ipa.sh "$VERSION" "$BUILD"
+      - uses: actions/upload-artifact@v7
+        with: { name: LightCraftPad-unsigned, path: build/LightCraftPad-unsigned.ipa }
+      - name: Publish
+        if: needs.plan.outputs.publish == 'true'
+        working-directory: build
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          ../scripts/sidestore-source.py LightCraftPad-unsigned.ipa "$VERSION" "$BUILD" "$GITHUB_REPOSITORY" "v$VERSION" > source.json
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "LightCraft for iPad $VERSION (community build)" --generate-notes LightCraftPad-unsigned.ipa source.json

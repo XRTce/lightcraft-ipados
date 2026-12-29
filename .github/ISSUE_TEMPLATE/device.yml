@@ -1,0 +1,10 @@
+name: Tried on a real iPad
+description: What a simulator cannot show (see ROADMAP.md)
+labels: [device]
+body:
+  - type: input
+    attributes: { label: iPad, iPadOS and app version, placeholder: 'iPad Pro M5, iPadOS 26.2, 0.1.0 (101)' }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What did you try, and how did it go?, description: 'With numbers where you have them: how many photos, how long.' }
+    validations: { required: true }

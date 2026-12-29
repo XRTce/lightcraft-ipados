@@ -1,0 +1,30 @@
+name: Accessibility audit
+
+# Xcode's audit of the main screens. It fails today (text sizes and contrast, partly in the system's own bars), so it has a
+# run of its own instead of keeping everything else red. Nothing is taken out of it; making it pass is open work.
+on:
+  schedule: [{ cron: '11 3 1 * *' }]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with: { submodules: true, persist-credentials: false }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: bridge }
+      - run: scripts/ci-tools.sh
+      - run: scripts/generate.sh sim
+      - run: |
+          xcodebuild build-for-testing -project App/LightCraftPad.xcodeproj -scheme LightCraftPad \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- ARCHS="$(uname -m)" -quiet
+      - run: scripts/test-built.sh LightCraftPadUITests/AccessibilityTests
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: audit, path: build/results, if-no-files-found: ignore }

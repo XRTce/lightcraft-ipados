@@ -1,0 +1,33 @@
+{
+  "de": {
+    "Auto-Stack": "Automatisch stapeln",
+    "Cat Eye": "Katzenauge",
+    "Choose Lens Profile": "Objektivprofil auswählen",
+    "Clear Mask Point Color": "Punktfarben der Maske löschen",
+    "Crop to Frame": "Auf Filmbild zuschneiden",
+    "Delete Mask Point Color": "Punktfarbe der Maske löschen",
+    "Denoise Model": "Entrauschungsmodell",
+    "Duplicate Album": "Album duplizieren",
+    "Fill locations in view": "Ortsnamen ergänzen",
+    "Flip": "Spiegeln",
+    "HDR merge": "HDR-Zusammenfügung",
+    "Lens Blur Bokeh": "Objektivunschärfe: Bokeh",
+    "Lens Blur Focus Brush": "Objektivunschärfe: Fokuspinsel",
+    "Lens Blur Subject": "Objektivunschärfe: Motiv",
+    "Mask Point Color": "Punktfarbe der Maske",
+    "Measure Roll": "Film messen",
+    "Merge People": "Personen zusammenführen",
+    "Negative Measurement": "Messung des Negativs",
+    "New Quick Collection": "Neue Schnellsammlung",
+    "No full correction": "Keine vollständige Korrektur",
+    "No level correction": "Keine waagerechte Korrektur",
+    "No perspective correction": "Keine Perspektivkorrektur",
+    "No vertical correction": "Keine vertikale Korrektur",
+    "Relink Moved Photos": "Verschobene Fotos neu verknüpfen",
+    "Remove GPS Coordinates": "GPS-Koordinaten entfernen",
+    "Remove Missing Photos": "Fehlende Fotos entfernen",
+    "Reset All Wheels": "Alle Farbräder zurücksetzen",
+    "Reset Lens Blur Brush": "Pinsel der Objektivunschärfe zurücksetzen",
+    "Set GPS Coordinates": "GPS-Koordinaten festlegen"
+  }
+}

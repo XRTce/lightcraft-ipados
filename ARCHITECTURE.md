@@ -1,0 +1,40 @@
+# Architecture
+
+```text
+SwiftUI scenes, UIKit where it is faster (grid), CAMetalLayer (loupe), Pencil, ImageCaptureCore, PhotoKit
+        │  App/Sources/<Feature>/
+Engine.swift       queues: commands (serial), loupe, thumbnails; async API for the UI
+        │  generated Swift (UniFFI)
+bridge/            Core: execute(id, json), renders, grid rows; little behaviour of its own
+        │  path dependency
+engine/            LightCraft, unmodified, a submodule pinned to one commit
+```
+
+- `bridge/` is its own Cargo workspace. Its lock file is seeded from LightCraft's, so the app ships the versions LightCraft tested.
+- `App/project.yml` generates the Xcode project with XcodeGen; the project itself is not committed.
+- The library is a folder in the app's Documents, visible in Files. The engine owns its format.
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| SwiftUI and UIKit, not the desktop's egui interface | Text, menus, Pencil, accessibility and multitasking as iPadOS does them. The price is a second interface |
+| UniFFI, not a hand-written C interface | Safe and generated. MPL-2.0, used unmodified |
+| iPadOS 26 at least | One design language, the system's menu bar and continued background tasks |
+| No Swift dependencies | Apple's frameworks cover the need |
+| Nothing that needs a paid developer account | Builds are unsigned and signed by each person with SideStore |
+| HEIC through the engine's `heif` feature | Works from file paths. Look at HEVC patents again before any store release |
+
+## How it keeps itself up to date
+
+| Workflow | When | What |
+|---|---|---|
+| `update.yml` | daily | Moves `engine/` to the newest stable LightCraft on a branch, runs all of `ci.yml` on it, then moves `main` there. If a test fails, `main` stays and an issue is opened |
+| `ci.yml` | pull request, `main`, update, release | Bridge: format, clippy, tests. App: unit and UI tests in five parts |
+| `release.yml` | weekly, or by hand | Tests, builds the `.ipa`, publishes it with its SideStore source. Weekly only if the repository variable `AUTO_RELEASE` is `true` and the app changed |
+| `accessibility.yml` | monthly | Xcode's accessibility audit. **It fails today** |
+
+- An engine update does not wait for one test, `every_desktop_shortcut_has_an_answer`: a new shortcut on the desktop is a gap in the app, not a
+  fault. It still runs, and an issue is opened when it fails. In pull requests it counts like every other test.
+- `LibraryScaleTests` and `MetricsTests` measure speed, which means little on shared machines. Run them on your own Mac.
+- GitHub stops scheduled workflows in a public repository after 60 days without a commit. If that happens, press *Enable* in the Actions tab.

@@ -1,0 +1,5 @@
+/build/
+/bridge/target/
+/App/*.xcodeproj/
+/App/Info.plist
+.DS_Store

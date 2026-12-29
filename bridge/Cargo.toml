@@ -1,0 +1,61 @@
+# A workspace of its own beside LightCraft's (../engine). Cargo.lock is seeded from LightCraft's by ../scripts/sync-lock.sh.
+[workspace]
+members = [".", "bindgen"]
+resolver = "3"
+
+[package]
+name = "lightcraft-ipad"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+publish = false
+description = "LightCraft on iPad: the engine as a static library with Swift bindings (UniFFI)"
+
+[lib]
+name = "lightcraft_ipad"
+# staticlib: linked into the app; cdylib: read by bindgen on the host; lib: tests
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[dependencies]
+lightcraft-engine = { path = "../engine/crates/engine", features = ["denoise", "rawnind-model"] }
+lightcraft-color = { path = "../engine/crates/color" }
+lightcraft-film = { path = "../engine/crates/film" }
+lightcraft-geom = { path = "../engine/crates/geom" }
+lightcraft-raster = { path = "../engine/crates/raster" }
+lightcraft-slideshow = { path = "../engine/crates/slideshow" }
+# the engine's content hash
+lightcraft-preview = { path = "../engine/crates/preview" }
+# HEIC is what iPads and iPhones write
+lightcraft-codecs = { path = "../engine/crates/codecs", features = ["heif"] }
+# the client alone: the engine's own list of servers keeps API keys in a file
+lightcraft-immich = { path = "../engine/crates/immich" }
+serde = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"
+# MPL-2.0, used unmodified. Exact: the generated Swift refuses to load against another release.
+uniffi = { version = "=0.32.2", default-features = false }
+
+[dev-dependencies]
+lightcraft-merge = { path = "../engine/crates/merge" }
+lightcraft-raw = { path = "../engine/crates/raw" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+panic = "warn"
+wildcard_imports = "deny"
+
+# Same speed-ups as the root workspace: an unoptimised engine is too slow to test with.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"

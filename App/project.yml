@@ -1,0 +1,118 @@
+# XcodeGen project. The .xcodeproj is generated and never committed: run ../scripts/generate.sh.
+name: LightCraftPad
+options:
+  bundleIdPrefix: io.github.xrtce
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    TARGETED_DEVICE_FAMILY: "2"
+    SUPPORTS_MACCATALYST: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+targets:
+  # The generated bindings get a module of their own, so their isolation rules are not the app's.
+  LightCraftBridge:
+    type: library.static
+    platform: iOS
+    sources: [../build/Generated]
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SWIFT_VERSION: "5.0"
+    dependencies:
+      - framework: ../build/LightCraftBridgeFFI.xcframework
+        embed: false
+  LightCraftPad:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: Resources
+        excludes: [ATTRIBUTION.md]
+      # From scripts/licenses.py (generate.sh).
+      - path: ../build/Licenses.json
+        optional: true
+        buildPhase: resources
+      # From scripts/engine-texts.py (generate.sh).
+      - path: ../build/Engine.xcstrings
+        optional: true
+        buildPhase: resources
+    dependencies:
+      - target: LightCraftBridge
+      - framework: ../build/LightCraftBridgeFFI.xcframework
+        embed: false
+      # What the Rust static library calls.
+      - sdk: Metal.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_EMIT_LOC_STRINGS: YES
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: LightCraft
+        CFBundleLocalizations: [en, de]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        NSLocalNetworkUsageDescription: LightCraft connects to the photo server you add, to import photos from it.
+        LSSupportsOpeningDocumentsInPlace: true
+        # Photos and albums dragged inside the app (LibraryDrag).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.xrtce.lightcraft.library-drag
+            UTTypeDescription: LightCraft photos
+            UTTypeConformsTo: [public.data]
+        NSPhotoLibraryUsageDescription: LightCraft imports the originals of photos you choose, and puts exports into the album you name.
+        NSPhotoLibraryAddUsageDescription: LightCraft adds the photos you export to your library.
+        NSCameraUsageDescription: LightCraft imports photos from a camera you connect with a cable. It does not use the iPad's own cameras.
+        # Long exports, merges and imports go on in the background. The first entry names them (BackgroundWork).
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).work.*]
+        UIBackgroundModes: [processing]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Photo
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.camera-raw-image, com.adobe.raw-image, public.image, io.github.xrtce.lightcraft.raw]
+        # Raw formats the engine reads and iPadOS has no type for, or not on every version.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.xrtce.lightcraft.raw
+            UTTypeDescription: Raw Photo
+            UTTypeConformsTo: [public.camera-raw-image]
+            UTTypeTagSpecification: { public.filename-extension: [x3f, iiq, mos, kdc, mef, erf, ori, rwl, nrw, 3fr, fff, srf, sr2, mrw] }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  LightCraftPadTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: LightCraftPad }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+  LightCraftPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    # (the fixtures are the unit tests')
+    sources: [UITests, Tests/TestMedia.swift]
+    dependencies: [{ target: LightCraftPad }]
+    # XCTestCase's initialisers are nonisolated; the test methods opt in to the main actor.
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }
+schemes:
+  LightCraftPad:
+    build: { targets: { LightCraftPad: all } }
+    run: { config: Debug }
+    test:
+      # (the tests look for English texts, whatever the simulator speaks; GermanTests asks for German)
+      language: en
+      targets: [LightCraftPadTests, LightCraftPadUITests]
+      commandLineArguments: { "-demo": true }

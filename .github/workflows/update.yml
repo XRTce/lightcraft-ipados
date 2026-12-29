@@ -1,0 +1,80 @@
+name: Follow LightCraft
+
+# Every day: is there a new stable LightCraft? Then build the app on it and run the tests. All good: it goes to main.
+# Not good: an issue says so, with the branch, and main stays as it is.
+on:
+  schedule: [{ cron: '17 4 * * *' }]
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'LightCraft tag (empty: the newest release)', default: '' }
+
+permissions:
+  contents: read
+
+concurrency: { group: update, cancel-in-progress: false }
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    outputs:
+      tag: ${{ steps.move.outputs.tag }}
+      branch: ${{ steps.move.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, submodules: true }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - id: move
+        env: { TAG: '${{ inputs.tag }}', EVENT: '${{ github.event_name }}' }
+        run: |
+          tag=$(scripts/update-engine.sh ${TAG:+"$TAG"})
+          [ -n "$tag" ] || { echo "Nothing new." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          branch=engine/$tag
+          # Tried already on this main? Then a person is needed, not another run.
+          if [ "$EVENT" = schedule ] && git fetch -q --depth 2 origin "$branch" 2>/dev/null &&
+             [ "$(git rev-parse FETCH_HEAD^)" = "$(git rev-parse HEAD)" ]; then
+            echo "$tag was tried on this main." >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -q -c "$branch"
+          git commit -qam "LightCraft $tag"
+          git push -qf origin "$branch"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: prepare
+    if: needs.prepare.outputs.tag != ''
+    uses: ./.github/workflows/ci.yml
+    with: { ref: '${{ needs.prepare.outputs.branch }}', engine_update: true }
+
+  finish:
+    needs: [prepare, test]
+    if: always() && needs.prepare.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, issues: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      BRANCH: ${{ needs.prepare.outputs.branch }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ needs.prepare.outputs.branch }}', fetch-depth: 0 }
+      - name: To main
+        if: needs.test.result == 'success'
+        run: git push origin "HEAD:main" && git push origin --delete "$BRANCH"
+      - name: Say what is missing
+        run: |
+          say() { # title, text: one open issue per title
+            [ -n "$(gh issue list --state open --limit 200 --json title --jq ".[] | select(.title == \"$1\") | .title")" ] || gh issue create --title "$1" --body "$2" --label "help wanted"
+          }
+          if [ "${{ needs.test.result }}" != success ]; then
+            say "The app does not work with LightCraft $TAG yet" "The tests failed on the branch \`$BRANCH\`: $RUN
+
+          main stays on the LightCraft before it. To help: check out the branch, fix what fails, and open a pull request into main."
+          elif [ "${{ needs.test.outputs.parity }}" = failure ]; then
+            say "LightCraft $TAG has a desktop shortcut the app does not know" "The log names it (step \"parity\" of the job *Bridge*): $RUN
+
+          Add a line for it to \`App/Sources/App/Keyboard/Shortcuts.swift\`: what it does on iPad, or why it does nothing."
+          fi

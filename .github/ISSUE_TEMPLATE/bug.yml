@@ -1,0 +1,15 @@
+name: Something does not work
+description: A fault in the iPad app
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What did you do, and what happened?, description: 'What you tapped, what you expected, what came instead. A screenshot helps.' }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version, description: 'In the app: Settings', placeholder: 0.1.0 (101) }
+    validations: { required: true }
+  - type: input
+    attributes: { label: iPad and iPadOS, placeholder: 'iPad Air M4, iPadOS 26.2' }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Camera and file format, description: If it is about certain photos, placeholder: 'Panasonic S5 II, RW2' }
