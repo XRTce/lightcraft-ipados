@@ -72,7 +72,10 @@ struct RuleTests {
 
 struct CullTests {
     @Test func burstsStayInOneBatch() {
-        let photos = (0..<60).map { (id: UInt64($0), taken: Double?(Double($0 / 20) * 1000 + Double($0 % 20))) }
+        let photos: [(id: UInt64, taken: Double?)] = (0..<60).map { (at: Int) in
+            let burst = at / 20, within = at % 20
+            return (id: UInt64(at), taken: Double(burst * 1000 + within))
+        }
         let batches = CullPlan.batches(photos.shuffled(), size: 12)
         #expect(batches.flatMap { $0 } == photos.map(\.id))
         for burst in 0..<3 { #expect(batches.filter { $0.contains { $0 / 20 == burst } }.count == 1) }

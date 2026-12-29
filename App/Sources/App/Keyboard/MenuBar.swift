@@ -6,7 +6,13 @@ struct AppMenus: Commands {
     @FocusedValue(\.router) private var focused
     private var router: Router? { focused ?? FrontWindow.shared.router }
 
+    // (in two parts: ten are the most for the builder of Xcode 26)
     var body: some Commands {
+        fileAndEdit
+        photosAndTools
+    }
+
+    @CommandsBuilder private var fileAndEdit: some Commands {
         CommandGroup(replacing: .newItem) { MenuItems(.file, router, library) }
         CommandGroup(replacing: .printItem) {}
         CommandGroup(replacing: .importExport) {}
@@ -20,6 +26,9 @@ struct AppMenus: Commands {
             MenuItems(.edit, router, library, in: 2..<Int.max)
         }
         CommandGroup(replacing: .textEditing) {}
+    }
+
+    @CommandsBuilder private var photosAndTools: some Commands {
         CommandMenu("Photo") {
             MenuItems(.photo, router, library)
             Divider()

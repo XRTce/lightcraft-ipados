@@ -16,7 +16,8 @@ struct ArrowKeys: UIViewRepresentable {
         view.onPress = onPress
         view.deletes = deletes
         view.leaves = leaves
-        view.onEnd = { isOn = false }
+        let taken = $isOn
+        view.onEnd = { taken.wrappedValue = false }
         guard isOn != view.isFirstResponder else { return }
         // (not while SwiftUI updates its views)
         let isOn = isOn

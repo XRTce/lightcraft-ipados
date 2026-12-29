@@ -26,7 +26,7 @@ Once there is a [release](../../releases), add this source and updates show up b
 
 ## Build
 
-On a Mac with Xcode 27 or newer and [Homebrew](https://brew.sh):
+On a Mac with Xcode 26.6 or newer and [Homebrew](https://brew.sh):
 
 ```sh
 git clone --recurse-submodules https://github.com/XRTce/lightcraft-ipados && cd lightcraft-ipados
