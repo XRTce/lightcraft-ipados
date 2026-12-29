@@ -56,7 +56,7 @@ jobs:
   ipa:
     needs: [plan, test]
     if: always() && needs.plan.outputs.go == 'true' && (needs.test.result == 'success' || (needs.plan.outputs.publish != 'true' && needs.test.result == 'skipped'))
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 120
     permissions: { contents: write }
     env:

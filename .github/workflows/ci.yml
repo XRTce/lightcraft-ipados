@@ -52,8 +52,8 @@ jobs:
 
   build:
     name: App (build)
-    # Intel: GitHub cancels jobs for its ARM Macs when none is free, for days in December 2026.
-    runs-on: macos-26-intel
+    # The app needs Xcode 27 (scripts/ci-tools.sh picks it). GitHub cancels jobs here when no such Mac is free: run them again.
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
@@ -75,7 +75,7 @@ jobs:
   test:
     name: App (${{ matrix.part.name }})
     needs: build
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -89,8 +89,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ inputs.ref }}', persist-credentials: false }
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with: { name: products, path: build }
+      - run: scripts/ci-tools.sh
       - run: scripts/test-built.sh ${{ matrix.part.only }}
       - uses: actions/upload-artifact@v7
         if: always()

@@ -69,7 +69,10 @@ jobs:
           say() { # title, text: one open issue per title
             [ -n "$(gh issue list --state open --limit 200 --json title --jq ".[] | select(.title == \"$1\") | .title")" ] || gh issue create --title "$1" --body "$2" --label "help wanted"
           }
-          if [ "${{ needs.test.result }}" != success ]; then
+          if [ "${{ needs.test.result }}" = cancelled ]; then
+            # (no Mac was free: without the branch, tomorrow's run tries again)
+            git push origin --delete "$BRANCH"
+          elif [ "${{ needs.test.result }}" != success ]; then
             say "The app does not work with LightCraft $TAG yet" "The tests failed on the branch \`$BRANCH\`: $RUN
 
           main stays on the LightCraft before it. To help: check out the branch, fix what fails, and open a pull request into main."
