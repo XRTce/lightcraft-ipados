@@ -70,7 +70,8 @@ struct ExportSheet: View {
                 exporter.start(photos, jobs, bytes: bytes ?? 0)
                 dismiss()
             }
-            .disabled(jobs.isEmpty || exporter.isRunning || (exporter.destination == .folder && exporter.folder == nil))
+            .disabled(jobs.isEmpty || exporter.isRunning || (exporter.destination == .folder && exporter.folder == nil)
+                || (exporter.destination == .immich && exporter.immich == nil))
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("export-start")
         }
@@ -154,6 +155,7 @@ struct ExportSheet: View {
                 Text("Photos").tag(ExportModel.Destination.photos)
                 Text("Folder").tag(ExportModel.Destination.folder)
                 Text("Share").tag(ExportModel.Destination.share)
+                Text(verbatim: "Immich").tag(ExportModel.Destination.immich)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("export-destination")
@@ -166,6 +168,7 @@ struct ExportSheet: View {
                 }
                 .accessibilityIdentifier("export-folder")
             case .share: EmptyView()
+            case .immich: ImmichDestination(photos: photos, settings: several == nil ? $exporter.settings : nil)
             }
         } footer: {
             VStack(alignment: .leading) {

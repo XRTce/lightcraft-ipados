@@ -16,6 +16,8 @@ struct PhotoGrid: UIViewControllerRepresentable {
         var missing: Set<UInt64>
         /// Of the missing ones those with a smart preview.
         var standIns: Set<UInt64> = []
+        /// Those with something to tell; the others are where they belong.
+        var sync: [UInt64: SyncedPhoto.State] = [:]
         /// The album whose photos can be put in order by dragging.
         var orderedAlbum: UInt64?
         var style: GridStyle
@@ -214,7 +216,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         cell.show(
             PhotoCell.Contents(
                 photo: photo, version: contents.version(id), stack: stackMark(photo), isMissing: contents.missing.contains(id),
-                hasStandIn: contents.standIns.contains(id),
+                hasStandIn: contents.standIns.contains(id), sync: contents.sync[id],
                 isSelecting: contents.isSelecting),
             pixels: pixels, engine: contents.engine, onStack: { [weak self] in self?.library.run(.toggleStack([$0])) })
     }

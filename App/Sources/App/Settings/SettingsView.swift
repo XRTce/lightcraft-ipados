@@ -21,7 +21,9 @@ struct SettingsView: View {
                     link("Library Upkeep", "wrench.and.screwdriver", "upkeep") { LibraryUpkeepView() }
                     link("Library Backup", "externaldrive.badge.timemachine", "backup") { BackupView() }
                     link("Photos on Drives", "externaldrive", "storage") { StorageView() }
-                    link("Photo Servers", "network", "servers") { ServersView(library: library) }
+                    link("Photo Servers", "network", "servers") { ServersView() }
+                    link("Sync", "arrow.triangle.2.circlepath.icloud", "sync") { SyncView() }
+                    link("Outbox", "tray.and.arrow.up", "outbox") { OutboxView() }
                 } header: {
                     Text("Library").foregroundStyle(Design.quiet)
                 }

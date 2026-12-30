@@ -10,6 +10,8 @@ final class PhotoCell: UICollectionViewCell {
         var isMissing = false
         /// Missing, but its smart preview is here: it can be edited.
         var hasStandIn = false
+        /// On its way to the person's server, or refused by it.
+        var sync: SyncedPhoto.State?
         /// Taps choose photos instead of opening them.
         var isSelecting = false
     }
@@ -264,6 +266,7 @@ private final class MarksLabel: UILabel {
         if photo.edited, !isShort { symbols.append(("slider.horizontal.3", .white)) }
         if photo.video { symbols.append(("video.fill", .white)) }
         if contents.isMissing { symbols.append(contents.hasStandIn ? ("externaldrive.badge.xmark", .white) : ("questionmark.folder.fill", .systemYellow)) }
+        if let sync = contents.sync { symbols.append((SyncText.symbol(sync), sync == .failed ? .systemYellow : .white)) }
         isHidden = symbols.isEmpty
         guard !symbols.isEmpty else { return }
         let key = symbols.map(\.0).joined() + (photo.label ?? "") + (isShort ? "\(stars)" : "") + traitCollection.preferredContentSizeCategory.rawValue

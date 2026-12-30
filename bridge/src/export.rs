@@ -26,6 +26,8 @@ pub struct ExportFailure {
 #[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
 pub struct ExportSummary {
     pub files: Vec<String>,
+    /// Which photo each of `files` shows.
+    pub photos: Vec<u64>,
     pub bytes: u64,
     /// Left out because a file of that name was there, as asked.
     pub skipped: u64,
@@ -158,7 +160,8 @@ impl Core {
             .map_err(CoreError::Command)?;
 
         let mut summary = ExportSummary { cancelled: cancel.load(Ordering::Relaxed), ..Default::default() };
-        for r in &results {
+        // (one for each photo, in their order)
+        for (r, id) in results.iter().zip(&ids) {
             if let Some(error) = r["error"].as_str() {
                 if error == CANCELLED {
                     continue;
@@ -167,6 +170,7 @@ impl Core {
                 summary.failed.push(ExportFailure { photo: r["photo"].as_u64(), name, reason: error.to_owned() });
             } else if let Some(path) = r["path"].as_str() {
                 summary.files.push(path.to_owned());
+                summary.photos.push(id.0);
                 summary.bytes += sizes.get(path).copied().or(r["bytes"].as_u64()).unwrap_or_default();
             } else {
                 summary.skipped += 1;

@@ -36,6 +36,13 @@ pub struct SyncStamps {
     pub info: u64,
 }
 
+/// Of the LightCraft in this app: an older one does not write over the edits of a newer one.
+#[uniffi::export]
+pub fn engine_version() -> String {
+    let versions = include_str!("../../engine/Cargo.toml").lines().find_map(|line| line.strip_prefix("version = "));
+    versions.unwrap_or_default().trim_matches('"').to_owned()
+}
+
 /// The fields of the metadata a person gives. The rest is in the file.
 const TEXTS: [&str; 16] = [
     "title",
@@ -271,6 +278,11 @@ mod tests {
         run(&a, "library.select", json!({"ids": [photo]}));
         run(&b, "library.select", json!({"ids": [photo]}));
         (a, b, photo)
+    }
+
+    #[test]
+    fn the_engine_has_a_version() {
+        assert!(engine_version().split('.').count() == 3 && engine_version().split('.').all(|n| n.parse::<u32>().is_ok()), "{}", engine_version());
     }
 
     #[test]

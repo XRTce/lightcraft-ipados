@@ -10,6 +10,8 @@ struct LightCraftPadApp: App {
     @State private var storage: StorageModel
     @State private var exporter: ExportModel
     @State private var merger: MergeModel
+    @State private var servers: ServerModel
+    @State private var sync: SyncModel
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -19,7 +21,11 @@ struct LightCraftPadApp: App {
         _importer = State(initialValue: ImportModel(library: model))
         _backup = State(initialValue: BackupModel(library: model))
         _storage = State(initialValue: StorageModel(library: model))
-        let exporter = ExportModel(library: model)
+        let servers = ServerModel(library: model)
+        let sync = SyncModel(library: model, servers: servers)
+        _servers = State(initialValue: servers)
+        _sync = State(initialValue: sync)
+        let exporter = ExportModel(library: model, outbox: sync.outbox)
         _exporter = State(initialValue: exporter)
         _merger = State(initialValue: MergeModel(library: model))
         AppDelegate.library = model
@@ -64,9 +70,13 @@ struct LightCraftPadApp: App {
             }
             .task(id: model.engine == nil) { if model.engine != nil { await model.ahead.load(model) } }
             .task(id: phase) { if phase == .active { await storage.watch() } }
+            .task(id: phase) { if phase == .active { await sync.watch() } }
+            .onChange(of: phase) { if phase == .background { Task { await sync.enterBackground() } } }
             .preferredColorScheme(Self.demoLook)
             .environment(exporter)
             .environment(merger)
+            .environment(servers)
+            .environment(sync)
             .followsLifecycle(of: model, phase: phase)
     }
 }

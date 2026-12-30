@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 /// window closes.
 @Observable
 final class ExportModel {
-    nonisolated enum Destination: String, CaseIterable, Identifiable, Codable { case folder, photos, share; var id: Self { self } }
+    nonisolated enum Destination: String, CaseIterable, Identifiable, Codable { case folder, photos, share, immich; var id: Self { self } }
 
     nonisolated struct Job: Codable {
         /// Of the preset, when several run: its files get a folder of that name.
@@ -22,12 +22,14 @@ final class ExportModel {
         let destination: Destination
         let folder: SavedFolder?
         let album: String
+        var immich: ImmichTarget?
 
         var place: String {
             switch destination {
             case .folder: folder?.name ?? ""
             case .photos: album.isEmpty ? String(localized: "Photos") : album
             case .share: String(localized: "Share")
+            case .immich: immich.map { $0.album.isEmpty ? "Immich" : $0.album } ?? ""
             }
         }
     }
@@ -52,9 +54,12 @@ final class ExportModel {
     var shared: Shared?
 
     private let library: LibraryModel
+    private let outbox: Outbox?
+    /// Where in Immich. The sheet fills it in, as the album depends on the photos.
+    var immich: ImmichTarget?
 
-    init(library: LibraryModel) {
-        self.library = library
+    init(library: LibraryModel, outbox: Outbox? = nil) {
+        (self.library, self.outbox) = (library, outbox)
         let defaults = UserDefaults.standard
         settings = Self.saved("exportSettings") ?? ExportSettings(values: ["format": "jpeg", "quality": 90])
         folder = Self.saved("exportFolder")
@@ -115,7 +120,9 @@ final class ExportModel {
 
     /// Export to ``destination``. `bytes`: about what the files will take, if known.
     func start(_ photos: [UInt64], _ jobs: [Job], bytes: UInt64) {
-        start(photos, Last(jobs: jobs, destination: destination, folder: folder, album: album.trimmingCharacters(in: .whitespacesAndNewlines)), bytes: bytes)
+        start(
+            photos, Last(jobs: jobs, destination: destination, folder: folder, album: album.trimmingCharacters(in: .whitespacesAndNewlines), immich: destination == .immich ? immich : nil),
+            bytes: bytes)
     }
 
     /// With the settings and to the place of the last export.
@@ -145,6 +152,15 @@ final class ExportModel {
                     let done = try await run(photos, jobs, to: staging)
                     if done.files.isEmpty { Staging.remove(staging) } else { shared = Shared(files: done.files, folder: staging) }
                     if !done.isClean { report = done }
+                case .immich:
+                    guard let target = export.immich, let outbox else { throw Problem(String(localized: "Choose a server to export to.")) }
+                    let staging = try outbox.newFolder()
+                    try staging.checkSpace(for: bytes)
+                    let done = try await run(photos, jobs, to: staging)
+                    let times = library.photos.compactMap { photo in photo.captured.flatMap(EngineLibrary.date).map { (photo.id, $0) } }
+                    try outbox.add(done, from: staging, to: target, taken: Dictionary(times) { $1 })
+                    if done.files.isEmpty { Staging.remove(staging) }
+                    if !done.isClean { report = done } else { say(String(localized: "Exported. Sending goes on in the background.")) }
                 }
             }
         }
@@ -171,7 +187,7 @@ final class ExportModel {
                     let safe = String(name.map { "/\\{}:".contains($0) ? "-" : $0 })
                     options["subfolder"] = JSON(inside.isEmpty ? safe : "\(safe)/\(inside)")
                 }
-                report.add(try await engine.export(photos, options: .object(options), to: folder))
+                report.add(try await engine.export(photos, options: .object(options), to: folder), preset: job.preset)
                 finished += photos.count
             }
             report.cancelled = report.cancelled || isStopping

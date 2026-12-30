@@ -3,9 +3,12 @@ import LightCraftBridge
 
 /// What an export did, all its presets together.
 nonisolated struct ExportReport: Equatable, Sendable {
+    struct Origin: Equatable, Sendable { let photo: UInt64; let preset: String? }
     struct Failure: Equatable, Sendable { let name: String; let reason: String }
 
     var files: [URL] = []
+    /// The photo each of `files` shows, and the preset it was made with.
+    var origins: [URL: Origin] = [:]
     var bytes: UInt64 = 0
     var skipped = 0
     var failed: [Failure] = []
@@ -13,8 +16,9 @@ nonisolated struct ExportReport: Equatable, Sendable {
     /// Things that went differently than asked, in words.
     var notes: [String] = []
 
-    mutating func add(_ summary: ExportSummary) {
+    mutating func add(_ summary: ExportSummary, preset: String? = nil) {
         files += summary.files.map { URL(filePath: $0) }
+        for (file, photo) in zip(summary.files, summary.photos) { origins[URL(filePath: file)] = Origin(photo: photo, preset: preset) }
         bytes += summary.bytes
         skipped += Int(clamping: summary.skipped)
         failed += summary.failed.map { Failure(name: $0.name, reason: translated($0.reason)) }

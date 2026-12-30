@@ -22,12 +22,14 @@ struct SidebarPlaces: View {
 /// Shows that something runs in the background, what, and stops it.
 struct ActivityButton: View {
     let library: LibraryModel
+    @Environment(SyncModel.self) private var sync
     @State private var isOpen = false
 
     var body: some View {
-        if !library.tasks.isEmpty {
+        let count = library.tasks.count + sync.running
+        if count > 0 {
             Button { isOpen = true } label: {
-                Label { Text("\(library.tasks.count) running") } icon: { Image(systemName: "progress.indicator").symbolEffect(.variableColor.iterative, isActive: true) }
+                Label { Text("\(count) running") } icon: { Image(systemName: "progress.indicator").symbolEffect(.variableColor.iterative, isActive: true) }
                     .labelStyle(.titleAndIcon)
             }
             .popover(isPresented: $isOpen) { ActivityList().environment(library).frame(minWidth: 340, idealWidth: 380).presentationCompactAdaptation(.popover) }
@@ -38,10 +40,11 @@ struct ActivityButton: View {
 
 struct ActivityList: View {
     @Environment(LibraryModel.self) private var library
+    @Environment(SyncModel.self) private var sync
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if library.tasks.isEmpty { Text("Nothing is running.").foregroundStyle(Design.quiet) }
+            if library.tasks.isEmpty, sync.running == 0 { Text("Nothing is running.").foregroundStyle(Design.quiet) }
             ForEach(library.tasks, id: \.id) { task in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -63,8 +66,22 @@ struct ActivityList: View {
                     }
                 }
             }
+            if sync.outbox.waiting > 0 {
+                transfer(counted("Sending ^[\(sync.outbox.waiting) export](inflect: true) to Immich"), sync.outbox.progress, sync.outbox.pause)
+            }
+            if sync.isMoving, sync.count(.sending) > 0 {
+                transfer(counted("Sending originals: ^[\(sync.count(.waiting) + sync.count(.sending)) photo](inflect: true) left"), nil, sync.problem)
+            }
             if library.tasks.count(where: \.cancellable) > 1 { Button("Stop All", role: .destructive) { library.run(.stopAllTasks) }.frame(minHeight: Design.row) }
         }
         .padding()
+    }
+
+    private func transfer(_ title: String, _ part: Double?, _ note: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline).monospacedDigit()
+            if let part { ProgressView(value: part) } else { ProgressView().progressViewStyle(.linear) }
+            if let note { Text(note).font(.footnote).foregroundStyle(Design.quiet) }
+        }
     }
 }

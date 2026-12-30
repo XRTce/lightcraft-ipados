@@ -1,0 +1,185 @@
+import SwiftUI
+
+/// Settings ▸ Sync: originals and edits in the person's own Immich.
+struct SyncView: View {
+    @Environment(SyncModel.self) private var sync
+    @Environment(ServerModel.self) private var servers
+    @Environment(LibraryModel.self) private var library
+    @State private var adding = false
+    @State private var asking: Question?
+    @State private var isWorking = false
+    @State private var problem: String?
+    @State private var turningOff = false
+    @State private var name = SyncModel.deviceName
+
+    private struct Question: Identifiable { let server: SavedServer; let photos: Int; let bytes: UInt64; var id: String { server.id } }
+
+    var body: some View {
+        @Bindable var sync = sync
+        Form {
+            if let server = sync.server {
+                Section { status(server) }
+                Section {
+                    Toggle("Pause", isOn: $sync.settings.isPaused).accessibilityIdentifier("sync-pause")
+                    Toggle("Only on Wi-Fi", isOn: $sync.settings.onlyWiFi)
+                    Picker("Send Originals", selection: $sync.settings.originals) {
+                        Text("All Photos").tag(SyncSettings.Originals.all)
+                        Text("Chosen Albums").tag(SyncSettings.Originals.albums)
+                        Text("None").tag(SyncSettings.Originals.none)
+                    }
+                    if sync.settings.originals == .albums { albums }
+                    Toggle("Make My Albums There Too", isOn: $sync.settings.makesAlbums)
+                    Toggle("Keep Originals in the Archive", isOn: $sync.settings.archives)
+                } header: {
+                    Text("Originals").foregroundStyle(Design.quiet)
+                } footer: {
+                    Text("In the archive they don't show in Immich's timeline, so that it has your finished pictures only.").foregroundStyle(Design.quiet)
+                }
+                Section {
+                    TextField("Name", text: $name).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name")
+                    ForEach(sync.devices) { device in
+                        LabeledContent { Text(device.time, format: .relative(presentation: .named)) } label: {
+                            Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad")
+                        }
+                    }
+                } header: {
+                    Text("This iPad and Other Devices").foregroundStyle(Design.quiet)
+                } footer: {
+                    Text("The name tells you on other devices where an edit was made.").foregroundStyle(Design.quiet)
+                }
+                Section {
+                    Button("Turn Off Sync…", role: .destructive) { turningOff = true }.accessibilityIdentifier("sync-off")
+                } footer: {
+                    Text("Immich alone is no backup: edits lie in its database, originals in its folders, and both need to be backed up. Keep the library's own backup too.").foregroundStyle(Design.quiet)
+                }
+            } else {
+                Section {
+                    ForEach(servers.servers) { server in
+                        Button { Task { await ask(server) } } label: { LabeledContent("Sync with \(server.name)") { if isWorking { ProgressView() } } }
+                            .disabled(isWorking).accessibilityIdentifier("sync-on")
+                    }
+                    Button("Add Server…", systemImage: "plus") { adding = true }
+                } footer: {
+                    Text("Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
+                }
+            }
+            if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("sync-problem") }
+        }
+        .navigationTitle("Sync")
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { SyncModel.deviceName = name }
+        .sheet(isPresented: $adding) { ServerForm(server: nil) }
+        .confirmationDialog(
+            "Send the Photos That Are Here Too?", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking
+        ) { question in
+            Button("Send All") { turnOn(question.server, present: true) }
+            Button("Only New Ones") { turnOn(question.server, present: false) }
+        } message: { question in
+            Text("\(question.photos) photos, \(size(question.bytes)). Those the server has already are not sent again.")
+        }
+        .confirmationDialog("Turn Off Sync?", isPresented: $turningOff, titleVisibility: .visible) {
+            Button("Turn Off", role: .destructive) { sync.turnOff() }
+        } message: {
+            Text("All photos and edits stay here and on the server. Changes from now on stay on this iPad.")
+        }
+    }
+
+    @ViewBuilder private func status(_ server: SavedServer) -> some View {
+        LabeledContent(server.name) { if sync.isMoving { ProgressView() } else if sync.problem == nil, sync.lastSync != nil { Image(systemName: "checkmark").accessibilityLabel("Up to date") } }
+        if let problem = sync.problem { Label(problem, systemImage: "wifi.exclamationmark").font(.footnote).accessibilityIdentifier("sync-trouble") }
+        LabeledContent("In Immich", value: sync.count(.there), format: .number).accessibilityIdentifier("sync-there")
+        let waiting = sync.count(.waiting) + sync.count(.sending)
+        if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit() } }
+        let failed = sync.photos.values.filter { $0.state == .failed }
+        if !failed.isEmpty {
+            VStack(alignment: .leading) {
+                Text(counted("^[\(failed.count) photo](inflect: true) could not be sent"))
+                ForEach(Array(Set(failed.compactMap(\.reason))).sorted().prefix(3), id: \.self) { Text($0).font(.footnote).foregroundStyle(.red) }
+                Button("Try Again") { sync.retryAll() }.buttonStyle(.borderless).frame(minHeight: Design.row).accessibilityIdentifier("sync-retry")
+            }
+        }
+        if let version = sync.needsUpdate {
+            Label("Some photos were edited with LightCraft \(version). They look right here, but changes to them stay on this iPad until you update the app.", systemImage: "arrow.down.app").font(.footnote)
+        }
+        if !sync.missingRights.isEmpty { Label("The API key lacks: \(sync.missingRights.joined(separator: ", "))", systemImage: "key").font(.footnote) }
+    }
+
+    private var albums: some View {
+        ForEach(library.albums.ordinary) { album in
+            Toggle(album.name, isOn: Binding { sync.settings.albums.contains(album.name) } set: {
+                if $0 { sync.settings.albums.insert(album.name) } else { sync.settings.albums.remove(album.name) }
+            })
+            .padding(.leading)
+        }
+    }
+
+    private func ask(_ server: SavedServer) async {
+        isWorking = true
+        defer { isWorking = false }
+        let (photos, bytes) = await sync.countOfPresent()
+        if photos == 0 { turnOn(server, present: true) } else { asking = Question(server: server, photos: photos, bytes: bytes) }
+    }
+
+    private func turnOn(_ server: SavedServer, present: Bool) {
+        isWorking = true
+        Task {
+            do { try await sync.turnOn(server, present: present); problem = nil } catch { problem = text(of: error) }
+            isWorking = false
+        }
+    }
+}
+
+private extension [Album] {
+    /// Those that hold photos the person put in, whatever folder they are in.
+    var ordinary: [Album] { flatMap { $0.folder ? $0.children.ordinary : $0.smart == true ? [] : [$0] } }
+}
+
+/// In the information panel: where else the photo is.
+struct SyncSection: View {
+    let photo: UInt64
+    @Environment(SyncModel.self) private var sync
+
+    var body: some View {
+        if sync.isOn {
+            PanelSection(String(localized: "Immich"), id: "info.sync", isOpen: true) {
+                VStack(alignment: .leading, spacing: 4) {
+                    let synced = sync.photos[photo]
+                    Label(SyncText.state(synced), systemImage: SyncText.symbol(synced?.state)).font(.subheadline).accessibilityIdentifier("info-sync")
+                    if let reason = synced?.reason { Text(reason).font(.footnote).foregroundStyle(.red) }
+                    switch synced?.state {
+                    case .failed: Button("Try Again") { sync.sendNow([photo]) }.frame(minHeight: Design.row)
+                    case .left, .gone, nil: Button("Send to Immich") { sync.sendNow([photo]) }.frame(minHeight: Design.row).accessibilityIdentifier("info-send")
+                    case .trashed: Button("Put Back in Immich") { sync.restoreInImmich(photo) }.frame(minHeight: Design.row)
+                    default: EmptyView()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+nonisolated enum SyncText {
+    static func state(_ photo: SyncedPhoto?) -> String {
+        if photo?.isFreed == true { return String(localized: "The original is only in Immich") }
+        return switch photo?.state {
+        case .waiting: String(localized: "Waiting to be sent")
+        case .sending: String(localized: "Being sent")
+        case .there: String(localized: "In Immich")
+        case .failed: String(localized: "Could not be sent")
+        case .trashed: String(localized: "In Immich's trash")
+        case .gone: String(localized: "No longer in Immich")
+        case .left, nil: String(localized: "Only on this iPad")
+        }
+    }
+
+    static func symbol(_ state: SyncedPhoto.State?) -> String {
+        switch state {
+        case .waiting, .sending: "arrow.up.circle"
+        case .there: "checkmark.icloud"
+        case .failed: "exclamationmark.icloud"
+        case .trashed, .gone: "xmark.icloud"
+        case .left, nil: "ipad"
+        }
+    }
+}

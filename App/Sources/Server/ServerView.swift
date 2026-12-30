@@ -3,12 +3,13 @@ import SwiftUI
 
 /// The photo servers, to add, open and remove.
 struct ServersView: View {
-    @State private var model: ServerModel
+    @Environment(ServerModel.self) private var model
+    @Environment(LibraryModel.self) private var library
     @State private var adding = false
     @State private var removing: SavedServer?
     @State private var newKey: SavedServer?
-
-    init(library: LibraryModel) { _model = State(initialValue: ServerModel(library: library)) }
+    @State private var moving: SavedServer?
+    @State private var away = ""
 
     var body: some View {
         List {
@@ -23,6 +24,7 @@ struct ServersView: View {
                     .accessibilityIdentifier("server")
                     .contextMenu {
                         Button("New Key…", systemImage: "key") { newKey = server }
+                        Button("Address Away from Home…", systemImage: "globe") { (moving, away) = (server, server.away ?? "") }
                         Button("Remove", systemImage: "trash", role: .destructive) { removing = server }
                     }
                     .swipeActions { Button("Remove", role: .destructive) { removing = server } }
@@ -36,6 +38,13 @@ struct ServersView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $adding) { ServerForm(server: nil).environment(model) }
         .sheet(item: $newKey) { ServerForm(server: $0).environment(model) }
+        .alert("Address Away from Home", isPresented: Binding { moving != nil } set: { if !$0 { moving = nil } }, presenting: moving) { server in
+            TextField(text: $away, prompt: Text(verbatim: "https://photos.example.com")) { Text("Address") }.keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Save") { do { try model.setAway(away, for: server) } catch { library.failure = text(of: error) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { server in
+            Text("Used when \(server.address) doesn't answer.")
+        }
         .confirmationDialog("Remove This Server?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { server in
             Button("Remove", role: .destructive) { model.remove(server) }
         } message: { _ in
@@ -44,7 +53,7 @@ struct ServersView: View {
     }
 }
 
-private struct ServerForm: View {
+struct ServerForm: View {
     let server: SavedServer?
     @Environment(ServerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -75,6 +84,13 @@ private struct ServerForm: View {
                     if !address.isEmpty, isUnprotected { Text("This address is not encrypted: the key and the photos can be read by others on the network.").foregroundStyle(Design.quiet) }
                 }
                 if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("server-problem") }
+                Section {
+                    DisclosureGroup("Rights the Key Needs") {
+                        Text(verbatim: Immich.rights.joined(separator: "\n")).font(.footnote.monospaced()).textSelection(.enabled)
+                    }
+                } footer: {
+                    Text("Create the key in Immich under Account Settings, API Keys. “All” is enough; for sending and sync alone these will do.").foregroundStyle(Design.quiet)
+                }
             }
             .navigationTitle(server == nil ? "Add Server" : "New Key")
             .navigationBarTitleDisplayMode(.inline)
@@ -102,7 +118,7 @@ private struct ServerForm: View {
     }
 }
 
-private func serverText(_ error: any Error) -> String {
+func serverText(_ error: any Error) -> String {
     switch error as? ServerError {
     case .KeyRejected: String(localized: "The server did not accept the key. It may have expired: create a new one on the server and enter it here.")
     case .Failed(let message): message

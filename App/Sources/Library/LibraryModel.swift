@@ -284,7 +284,13 @@ final class LibraryModel {
 
     // MARK: Following the engine
 
+    /// Told of every change, for the sync.
+    @ObservationIgnored var follower: ((Changes) -> Void)?
+    /// A backup was put back into it.
+    @ObservationIgnored var restored: (() -> Void)?
+
     private func apply(_ changes: Changes, _ engine: Engine) async throws {
+        follower?(changes)
         if changes.allPhotos || changes.renders { version += 1 }
         if isDragging, editors > 0 {
             if !changes.photos.isEmpty { steps += 1 }

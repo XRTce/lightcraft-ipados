@@ -12,6 +12,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         if builder.system == .main { builder.remove(menu: .open) }
     }
 
+    /// Uploads ended while the app was closed.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        Uploads.whenDone = completionHandler
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
         if session.role == .windowExternalDisplayNonInteractive { configuration.delegateClass = ExternalDisplayDelegate.self }

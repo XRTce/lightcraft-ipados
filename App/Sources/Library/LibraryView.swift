@@ -15,6 +15,7 @@ struct LibraryView: View {
     /// Beside the sidebar; the toolbar has as much room.
     @State private var room = Double.infinity
     @Environment(StorageModel.self) private var storage
+    @Environment(SyncModel.self) private var sync
     @Environment(ExportModel.self) private var exporter
     @Environment(MergeModel.self) private var merger
     @Environment(\.scenePhase) private var phase
@@ -97,7 +98,7 @@ struct LibraryView: View {
         let missing = Set(storage.offline.map(\.id))
         return PhotoGrid.Contents(
             engine: library.engine, photos: library.photos, groups: library.groups, selection: library.state.selection, source: PhotoSource(library.state),
-            version: { all + each[$0, default: 0] }, missing: missing, standIns: storage.standIns, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
+            version: { all + each[$0, default: 0] }, missing: missing, standIns: storage.standIns, sync: sync.marks, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
             isSelecting: isSelecting, bars: covered)
     }
 
@@ -272,6 +273,7 @@ struct LibraryView: View {
 private struct SelectionBar: View {
     @Environment(LibraryModel.self) private var library
     @Environment(StorageModel.self) private var storage
+    @Environment(SyncModel.self) private var sync
     let perform: (PhotoAction.Effect) -> Void
     @State private var adjusting = false
 

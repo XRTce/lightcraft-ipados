@@ -1,7 +1,8 @@
 import Foundation
 import Security
 
-/// Keys of photo servers. They stay on this iPad: neither backups nor other devices get them.
+/// Keys of photo servers. They stay on this iPad: neither backups nor other devices get them. Uploads that end while the iPad is
+/// locked read them too, so they can be read from the first unlock after a start on.
 nonisolated enum Keychain {
     private static let service = "photo-server"
 
@@ -21,7 +22,7 @@ nonisolated enum Keychain {
         try remove(account)
         var item = query(account)
         item[kSecValueData] = Data(value.utf8)
-        item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw Failure(status: status) }
     }
@@ -34,6 +35,11 @@ nonisolated enum Keychain {
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = found as? Data else { throw Failure(status: status) }
         return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Keys that an older version of the app kept for an unlocked iPad only.
+    static func openForUploads(_ account: String) {
+        SecItemUpdate(query(account) as CFDictionary, [kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly] as CFDictionary)
     }
 
     static func remove(_ account: String) throws {

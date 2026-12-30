@@ -1,11 +1,14 @@
 import Foundation
 import LightCraftBridge
+import Network
 import Observation
 
 /// A photo server the person added. Its key is only in the Keychain.
 nonisolated struct SavedServer: Codable, Hashable, Identifiable, Sendable {
     var name: String
     let address: String
+    /// Where it is reached when not at home.
+    var away: String?
     var id: String { address }
 
     /// What was typed as an address the server client takes: `photos.local:2283` means `http://photos.local:2283`.
@@ -19,7 +22,7 @@ nonisolated struct SavedServer: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// The photo server screens: the servers, and one server's albums and photos.
+/// The person's photo servers: their screens, and the way to them for uploads and sync.
 @Observable
 final class ServerModel {
     private let library: LibraryModel
@@ -33,6 +36,52 @@ final class ServerModel {
         self.library = library
         let saved = UserDefaults.standard.data(forKey: Self.key)
         servers = saved.flatMap { try? JSONDecoder().decode([SavedServer].self, from: $0) } ?? []
+        for server in servers { Keychain.openForUploads(server.address) }
+        monitor.pathUpdateHandler = { [weak self] path in
+            Task { @MainActor in
+                self?.reached = [:]
+                self?.isOnline = path.status == .satisfied
+                self?.isCostly = path.isExpensive
+                self?.networkChanged?()
+            }
+        }
+        monitor.start(queue: .main)
+    }
+
+    // MARK: The way there
+
+    @ObservationIgnored private let monitor = NWPathMonitor()
+    private(set) var isOnline = true
+    /// Mobile data, or another device's.
+    private(set) var isCostly = false
+    @ObservationIgnored var networkChanged: (() -> Void)?
+    /// Which address answered, on this network.
+    @ObservationIgnored private var reached: [String: String] = [:]
+
+    func server(_ address: String?) -> SavedServer? { servers.first { $0.address == address } }
+
+    /// By the address that answers: at home the one there, else the other.
+    func immich(_ server: SavedServer) async throws -> Immich {
+        guard let key = try Keychain.value(for: server.address) else { throw ImmichError.keyRejected }
+        guard let home = Immich(address: server.address, key: key) else { throw ImmichError.notFound }
+        guard let other = server.away, let away = Immich(address: other, key: key) else { return home }
+        if let known = reached[server.address] { return known == other ? away : home }
+        if await home.answers(within: 3) { reached[server.address] = server.address; return home }
+        if await away.answers(within: 10) { reached[server.address] = other; return away }
+        throw ImmichError.unreachable(String(localized: "Neither of its two addresses answers."))
+    }
+
+    /// The address that was used last did not answer.
+    func forgetWay(to server: SavedServer) { reached[server.address] = nil }
+
+    /// `nil` or empty: only one address.
+    func setAway(_ typed: String?, for server: SavedServer) throws {
+        guard let index = servers.firstIndex(where: { $0.address == server.address }) else { return }
+        let typed = typed?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !typed.isEmpty, SavedServer.address(from: typed) == nil { throw Problem(String(localized: "This is not the address of a server. It looks like https://photos.example.com.")) }
+        servers[index].away = typed.isEmpty ? nil : SavedServer.address(from: typed)
+        reached = [:]
+        save()
     }
 
     /// Add a server that answers and takes the key, or give a known one a new key.
@@ -44,7 +93,7 @@ final class ServerModel {
         _ = try await Self.reach { try PhotoServer(address: address, key: key).check() }
         try Keychain.set(key, for: address)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let server = SavedServer(name: name.isEmpty ? URLComponents(string: address)?.host ?? address : name, address: address)
+        let server = SavedServer(name: name.isEmpty ? URLComponents(string: address)?.host ?? address : name, address: address, away: self.server(address)?.away)
         servers = servers.filter { $0.address != address } + [server]
         save()
     }
@@ -77,6 +126,13 @@ final class ServerModel {
         await library.report { result = try await engine.importPhotos(photos, from: server, album: album) }
         importing = false
     }
+
+    #if DEBUG
+    func addForTests(_ address: String) {
+        try? Keychain.set("test-key", for: address)
+        servers = [SavedServer(name: "Test", address: address)]
+    }
+    #endif
 
     private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(servers), forKey: Self.key) }
 }

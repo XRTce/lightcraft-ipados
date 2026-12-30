@@ -416,6 +416,22 @@ nonisolated final class Engine: Sendable {
         return try await on(output) { [core] in try core.exportSample(ids: photos, params: json) }
     }
 
+    // MARK: Sync
+
+    func syncPhotos() async throws -> [SyncPhoto] { try await on(commands) { [core] in core.syncPhotos() } }
+    func syncStamps(_ photos: [UInt64]) async throws -> [SyncStamps] { try await on(commands) { [core] in core.syncStamps(ids: photos) } }
+    func syncDevelop(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncDevelop(photo: photo) } }
+    func syncInfo(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncInfo(photo: photo) } }
+    func syncEdited(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncEdited(photo: photo) } }
+    /// The XMP that would lie beside its file.
+    func sidecar(of photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncSidecar(photo: photo) } }
+    /// `false`: a slider of the photo is being dragged.
+    func takeDevelop(_ settings: String, for photo: UInt64, label: String) async throws -> Bool {
+        try await on(commands) { [core] in try core.takeDevelop(photo: photo, develop: settings, label: label) }
+    }
+    func takeInfo(_ info: String, for photo: UInt64, label: String) async throws { try await on(commands) { [core] in try core.takeInfo(photo: photo, info: info, label: label) } }
+    func takeCopy(of photo: UInt64, name: String) async throws -> UInt64 { try await on(commands) { [core] in try core.takeCopy(photo: photo, name: name) } }
+
     func allBrackets() async throws -> [Bracket] { try await on(commands) { [core] in core.allBrackets() } }
 
     /// Returns what ``restoreBracketEdits(_:)`` takes to undo it.

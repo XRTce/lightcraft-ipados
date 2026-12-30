@@ -22,6 +22,7 @@ struct InfoPanel: View {
                     InfoTexts(info: info, ids: ids)
                     PanelSection(String(localized: "Keywords"), id: "info.keywords", isOpen: true) { KeywordEditor(info: info, ids: ids) }
                     if ids.count == 1, let photo = ids.first { FacesSection(photo: photo) }
+                    if ids.count == 1, let photo = ids.first { SyncSection(photo: photo) }
                     PlaceSection(info: info, ids: ids)
                     CameraSection(info: info, ids: ids)
                     if ids.count == 1, let photo = ids.first { RecipeSection(photo: photo) }

@@ -22,6 +22,8 @@ private struct OutputModifier: ViewModifier {
     @Environment(ExportModel.self) private var exporter
     @Environment(MergeModel.self) private var merger
     @Environment(LibraryModel.self) private var library
+    @Environment(SyncModel.self) private var sync
+    @State private var linking: Outbox.Parcel?
 
     func body(content: Content) -> some View {
         @Bindable var exporter = exporter
@@ -45,6 +47,16 @@ private struct OutputModifier: ViewModifier {
                         Button("OK") {}
                     } message: {
                         Text($0.message)
+                    }
+            }
+            .background {
+                Color.clear
+                    .sheet(item: $linking) { LinkForm(parcel: $0) }
+                    .alert("Sent to Immich", isPresented: Binding { sync.outbox.arrived != nil && router.isKey } set: { if !$0 { sync.outbox.arrived = nil } }, presenting: sync.outbox.arrived) { parcel in
+                        if parcel.target.albumID != nil { Button("Copy Link…") { linking = parcel } }
+                        Button("OK") {}
+                    } message: { parcel in
+                        Text(([parcel.target.album.isEmpty ? counted("^[\(parcel.total) photo](inflect: true)") : counted("^[\(parcel.total) photo](inflect: true) in “\(parcel.target.album)”")] + parcel.notes).joined(separator: "\n"))
                     }
             }
             .background {
