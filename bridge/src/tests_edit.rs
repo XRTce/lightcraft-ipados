@@ -16,7 +16,7 @@ fn editing() -> (std::sync::Arc<Core>, u64) {
 }
 
 /// What a camera with a Bayer sensor writes: noise around a gradient.
-fn bayer_dng(width: usize, height: usize) -> Vec<u8> {
+pub(crate) fn bayer_dng(width: usize, height: usize) -> Vec<u8> {
     use lightcraft_raw::{BlackLevel, Cfa, ColorData, DngWriteOptions, Orientation, RawData, RawFormat, RawImage, Rect, write_dng};
     let mut noise = 1u32;
     let sample = |i: usize| {

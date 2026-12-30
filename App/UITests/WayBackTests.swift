@@ -50,7 +50,9 @@ final class WayBackTests: XCTestCase {
         XCTAssertTrue(panel.waitForExistence(timeout: 60))
         panel.swipeUp()
         sleep(2)
-        let slider = panel.sliders.allElementsBoundByIndex.first { panel.frame.insetBy(dx: 0, dy: 60).contains($0.frame) }!
+        // (some names are there twice, as Highlights of the light and of the curve)
+        let sliders = panel.sliders.allElementsBoundByIndex.map { (label: $0.label, frame: $0.frame) }
+        let slider = sliders.first { one in panel.frame.insetBy(dx: 0, dy: 60).contains(one.frame) && sliders.count { $0.label == one.label } == 1 }!
         let name = slider.label, at = slider.frame.midY
         app.buttons["tool-presets"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["looks-search"].firstMatch.waitForExistence(timeout: 30))

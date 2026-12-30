@@ -60,7 +60,11 @@ final class LibraryModel {
 
     init(folder: URL? = Engine.libraryFolder) { self.folder = folder }
 
+    /// Of the settled photo: during a drag in the editor it stays, and the drag's steps count in ``steps``.
     func version(of photo: UInt64) -> Int { version + versions[photo, default: 0] }
+    /// Changes during a drag in the editor. Only what shows the edited photo itself follows them: the grid, the filmstrip and
+    /// the metadata would be drawn anew, and thumbnails made, for every step of a slider.
+    private(set) var steps = 0
     /// Pictures can have changed without the engine: a drive came back.
     func redrawAll() { version += 1 }
 
@@ -222,7 +226,7 @@ final class LibraryModel {
     @ObservationIgnored private var values = Values()
 
     /// What of the grid and the sidebar was not brought up to date during the drag.
-    private struct Stale { var library = false; var photos: Set<UInt64> = [] }
+    private struct Stale { var library = false; var photos: Set<UInt64> = []; var versions: Set<UInt64> = [] }
     @ObservationIgnored private var stale = Stale()
 
     @discardableResult
@@ -248,6 +252,8 @@ final class LibraryModel {
         return Task {
             await end.value
             guard !isHeld else { return }
+            for id in stale.versions { versions[id, default: 0] += 1 }
+            stale.versions = []
             isDragging = false
             guard let engine else { return }
             let stale = stale
@@ -280,7 +286,12 @@ final class LibraryModel {
 
     private func apply(_ changes: Changes, _ engine: Engine) async throws {
         if changes.allPhotos || changes.renders { version += 1 }
-        for id in changes.photos { versions[id, default: 0] += 1 }
+        if isDragging, editors > 0 {
+            if !changes.photos.isEmpty { steps += 1 }
+            stale.versions.formUnion(changes.photos)
+        } else {
+            for id in changes.photos { versions[id, default: 0] += 1 }
+        }
         if isDragging {
             // (every step of a slider: only what can have changed)
             if changes.grid || changes.allPhotos || changes.history && !changes.develop && changes.photos.isEmpty { stale.library = true }

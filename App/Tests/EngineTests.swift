@@ -50,6 +50,26 @@ struct EngineTests {
         try await wait { model.history.redo != nil }
     }
 
+    /// The grid, the filmstrip and thumbnails follow a photo's version: a slider must not have them drawn anew at every step.
+    @Test func aDragInTheEditorChangesThePictureAloneUntilItEnds() async throws {
+        let model = LibraryModel()
+        model.start()
+        try await wait { model.develop != nil }
+        let photo = try #require(model.develop?.photo)
+        model.editorAppeared()
+        model.beginDrag()
+        let (version, steps) = (model.version(of: photo), model.steps)
+        for value in [0.3, 0.6, 0.9] {
+            model.set("light.exposure", to: value)
+            try await wait { model.develop?.controls.first { $0.id == "light.exposure" }?.value == value }
+        }
+        #expect(model.steps > steps)
+        #expect(model.version(of: photo) == version)
+        model.endDrag()
+        try await wait { model.version(of: photo) > version }
+        #expect(!model.isDragging)
+    }
+
     private func wait(until condition: () -> Bool) async throws {
         for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
         try #require(condition())

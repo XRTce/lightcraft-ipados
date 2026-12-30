@@ -54,7 +54,8 @@ struct ExternalDisplayView: View {
     private func shown(_ size: CGSize) -> Shown {
         let photo = library.state.selection.active
         return Shown(
-            photo: photo, version: photo.map(library.version) ?? 0, edits: library.edits, values: library.develop?.controls.map(\.value) ?? [], size: size)
+            photo: photo, version: (photo.map(library.version) ?? 0) + library.steps, edits: library.edits,
+            values: library.develop?.controls.map(\.value) ?? [], size: size)
     }
 
     private func render(_ size: CGSize) async {

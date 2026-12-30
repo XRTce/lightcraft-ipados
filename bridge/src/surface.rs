@@ -179,8 +179,15 @@ fn on_screen(result: Render) -> Result<ViewFrame, CoreError> {
         }
         (frame.width, frame.height, Content::Texture(frame.texture))
     } else if let Some((deep, DeepSamples::F32(samples))) = result.rendered.deep.map(|d| ((d.width, d.height), d.samples)) {
-        let one = half(1.0);
-        (deep.0, deep.1, Content::HalfFloat(samples.as_chunks::<3>().0.iter().map(|p| [half(p[0]), half(p[1]), half(p[2]), one]).collect()))
+        let (one, width) = (half(1.0), deep.0.max(1));
+        let samples = samples.as_chunks::<3>().0;
+        let mut halves = vec![[one; 4]; samples.len()];
+        lightcraft_raster::par_rows(&mut halves, width, |y, row| {
+            for (to, p) in row.iter_mut().zip(samples.get(y * width..).unwrap_or_default()) {
+                *to = [half(p[0]), half(p[1]), half(p[2]), one];
+            }
+        });
+        (deep.0, deep.1, Content::HalfFloat(halves))
     } else {
         let image = result.rendered.image;
         (image.width, image.height, Content::Rgba8(image.data))

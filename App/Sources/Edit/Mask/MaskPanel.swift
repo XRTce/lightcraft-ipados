@@ -400,9 +400,7 @@ private struct MaskAdjustments: View {
     private func value(_ key: String) -> Double { mask.adjust[key]?.double ?? 0 }
 
     private func slider(_ control: LocalControl) -> some View {
-        ValueSlider(
-            title: String(localized: control.title), value: value(control.key), range: control.range, neutral: control.neutral, step: control.step,
-            decimals: control.decimals, track: control.track, onChange: { tool.adjust(control.key, $0) }, onDrag: { tool.drag($0) })
+        LocalSlider(tool: tool, control: control, mask: mask.id, value: value(control.key)).equatable()
     }
 
     private func reset(_ keys: [String]) {
@@ -529,6 +527,22 @@ private struct SaveEffectView: View {
             }
         }
         .presentationDetents([.medium])
+    }
+}
+
+/// Drawn again only when its own value changes, not with every step of its neighbours.
+private struct LocalSlider: View, Equatable {
+    let tool: MaskTool
+    let control: LocalControl
+    let mask: Int
+    let value: Double
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.tool === b.tool && a.control.key == b.control.key && a.mask == b.mask && a.value == b.value }
+
+    var body: some View {
+        ValueSlider(
+            title: String(localized: control.title), value: value, range: control.range, neutral: control.neutral, step: control.step,
+            decimals: control.decimals, track: control.track, onChange: { tool.adjust(control.key, $0) }, onDrag: { tool.drag($0) })
     }
 }
 

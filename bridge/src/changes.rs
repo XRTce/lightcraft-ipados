@@ -12,7 +12,7 @@ pub struct Changes {
     /// The photos in view or their order: read `grid` again.
     pub grid: bool,
     /// Photos whose edits or metadata changed, were added or removed: their thumbnails are out of date.
-    /// A slider drag lists its photo only once it ends.
+    /// A slider drag lists its photo at every step.
     pub photos: Vec<u64>,
     /// Any photo may have changed; `photos` is then empty.
     pub all_photos: bool,

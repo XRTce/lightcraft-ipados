@@ -125,7 +125,7 @@ private struct PictureFollower: View {
     private var look: Look {
         let develop = library.develop?.photo == editor.photo ? library.develop : nil
         return Look(
-            photo: editor.photo, version: editor.photo.map(library.version(of:)) ?? 0, values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
+            photo: editor.photo, version: (editor.photo.map(library.version(of:)) ?? 0) + library.steps, values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
     }
 
     var body: some View {

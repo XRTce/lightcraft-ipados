@@ -3,8 +3,9 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use lightcraft_color::Mat3;
 use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::develop::Hdr;
+use lightcraft_engine::develop::{ChannelMixer, DevelopSettings, Hdr, LocalAdjustments, Mask, MixRow, WhiteBalance};
 use lightcraft_engine::media::{RenderJob, ScreenFrame};
 use lightcraft_engine::pipeline::{self, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, PixelWindow, StageCache, geometry::Frame};
 use lightcraft_engine::{Session, gpu, memory};
@@ -180,6 +181,8 @@ pub(crate) struct Stages {
     whole: Arc<StageCache>,
     part: Arc<StageCache>,
     idle: Mutex<Option<Idle>>,
+    /// The white balance the last pictures of a photo were worked out with.
+    balance: Mutex<Option<(u64, WhiteBalance)>>,
 }
 
 /// How long nobody has needed them.
@@ -261,9 +264,93 @@ pub(crate) struct Render {
     pub key: u64,
 }
 
+/// How far a draft's white balance may be from the one it is worked out from (of a colour's value). The tones of the picture come from
+/// before the mixer, so further away they would be off by more than anybody can see.
+const MAX_BALANCE_CHANGE: f64 = 0.08;
+
+/// Of a draft's pixels, every so many count in the histogram of an HDR edit. (Odd, so that it does not follow columns.)
+const DRAFT_HISTOGRAM_STEP: usize = 13;
+
 /// `hdr`: it has other pixels than an ordinary render of the same.
 fn key_of(job: &RenderJob, hdr: bool) -> u64 {
     job.key ^ if hdr { 0x9e37_79b9_7f4a_7c15 } else { 0 }
+}
+
+/// The engine keeps a blurred photo until one of the masks that blur it changes, in whatever way: a mask's Temperature would
+/// cost noise reduction and blur at every step. So a mask that blurs becomes two of the same shape: one that only blurs, and one with
+/// the rest. The picture is the same.
+fn blur_apart(job: &mut RenderJob, long_edge: usize) {
+    let settings = &job.settings;
+    let is_focus = |m: &Mask| settings.lens_blur.enabled && settings.lens_blur.focus_mask == Some(m.id);
+    let blurs = |m: &Mask| !m.adjust.lens_blur_off && m.adjust.lens_blur > 0.0 || is_focus(m);
+    let shown = |m: &&Mask| m.visible && !m.components.is_empty();
+    let extra = settings.masks.iter().filter(shown).filter(|m| blurs(m)).count();
+    // (the engine applies only so many masks, the fewer the larger the photo)
+    if extra == 0 || settings.masks.iter().filter(shown).count() + extra > pipeline::masks::cap_for(long_edge, long_edge) {
+        return;
+    }
+    let mut next = settings.next_mask_id();
+    let mut focus = settings.lens_blur.focus_mask;
+    let mut masks = Vec::with_capacity(settings.masks.len() + extra);
+    for m in &settings.masks {
+        let mut rest = m.clone();
+        if shown(&m) && blurs(m) {
+            let a = &m.adjust;
+            let (lens_blur, lens_blur_off, lens_blur_outside) = (a.lens_blur, a.lens_blur_off, a.lens_blur_outside);
+            let (lens_blur_boost, lens_blur_transition, amount) = (a.lens_blur_boost, a.lens_blur_transition, a.amount);
+            let adjust =
+                LocalAdjustments { lens_blur, lens_blur_off, lens_blur_outside, lens_blur_boost, lens_blur_transition, amount, ..Default::default() };
+            let blur = Mask {
+                id: next,
+                name: String::new(),
+                adjust,
+                disabled_sections: Vec::new(),
+                point_colors: Vec::new(),
+                curve: Default::default(),
+                ..m.clone()
+            };
+            if is_focus(m) {
+                focus = Some(next);
+            }
+            next += 1;
+            masks.push(blur);
+            rest.adjust.lens_blur = 0.0;
+        }
+        masks.push(rest);
+    }
+    let mut new = (**settings).clone();
+    new.masks = masks;
+    new.lens_blur.focus_mask = focus;
+    job.settings = Arc::new(new);
+}
+
+/// A step of the white balance would have the engine measure the photo's noise and reduce it anew, each time. So while a slider
+/// moves, the balance stays what it was (`base`), and the change goes into the channel mixer, which comes right after. `false`: too
+/// far from the base for the same picture, so the job is as it was.
+fn balance_apart(job: &mut RenderJob, base: WhiteBalance) -> bool {
+    let settings = &job.settings;
+    if settings.wb == base {
+        return true;
+    }
+    let mut new = (**settings).clone();
+    new.wb = base;
+    let of = |s: &DevelopSettings| pipeline::local::wb_matrix_for(&job.info, s).map_or(Mat3::IDENTITY, |m| Mat3(m.map(|r| r.map(f64::from))));
+    let Some(undo) = of(&new).inverse() else { return false };
+    let change = of(settings).mul(&undo);
+    if change.0.iter().flatten().zip(Mat3::IDENTITY.0.iter().flatten()).any(|(a, b)| !a.is_finite() || (a - b).abs() > MAX_BALANCE_CHANGE) {
+        return false;
+    }
+    let mixer = if settings.section_enabled("channelMixer") { settings.channel_mixer } else { ChannelMixer::default() };
+    let rows = Mat3(mixer.rows()).mul(&change).0;
+    // (what the mixer can hold)
+    if rows.iter().flatten().any(|v| !v.is_finite() || v.abs() > 200.0) {
+        return false;
+    }
+    let [red, green, blue] = rows.map(|[red, green, blue]| MixRow { red, green, blue });
+    new.channel_mixer = ChannelMixer { red, green, blue };
+    new.disabled_sections.retain(|s| s != "channelMixer");
+    job.settings = Arc::new(new);
+    true
 }
 
 impl Core {
@@ -274,8 +361,9 @@ impl Core {
         let missing = || CoreError::NoPhoto(request.photo);
         let (w, h) = (request.max_width.max(1) as usize, request.max_height.max(1) as usize);
         let mut real = None;
-        let (job, hdr, is_active) = {
+        let (job, hdr, is_active, long_edge) = {
             let mut s = self.lock();
+            let long_edge = s.catalog.photo(id).map_or(0, |p| p.width.max(p.height) as usize);
             let is_active = s.active() == Some(id);
             let hdr = hdr
                 && proof.is_none()
@@ -301,7 +389,7 @@ impl Core {
                 s.loupe_job(id, w, h, request.cropped)
             }
             .ok_or_else(missing)?;
-            (job, hdr, is_active)
+            (job, hdr, is_active, long_edge)
         };
         let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine()).with_proof(proof);
         if matches!(request.overlay, Overlay::WithoutMasks) {
@@ -319,6 +407,15 @@ impl Core {
         }
         // (kept views are sRGB)
         job.view_cache = None;
+        blur_apart(&mut job, long_edge);
+        // (a negative is turned with its balance)
+        if is_active && !request.before && !job.settings.negative.enabled {
+            let mut base = self.stages.balance.lock().unwrap_or_else(PoisonError::into_inner);
+            let is_near = request.draft && base.is_some_and(|(photo, wb)| photo == request.photo && balance_apart(&mut job, wb));
+            if !is_near {
+                *base = Some((request.photo, job.settings.wb));
+            }
+        }
         // (the unedited photo stays as it is, and another photo is rendered once: they must not displace the edited one's)
         if is_active && !request.before {
             job = job.with_stages(self.stages.of(request));
@@ -353,7 +450,12 @@ impl Core {
         let rendered = result.rendered.map_err(CoreError::Render)?;
         // (as the engine shows an HDR edit's: SDR on the left half, what is above white on the right)
         let of_hdr = match rendered.deep.as_ref().map(|d| &d.samples) {
-            Some(DeepSamples::F32(v)) if hdr => Some(lightcraft_raster::Histogram::of_hdr(v.as_chunks::<3>().0, Hdr::MAX_EV_LIMIT as f32)),
+            Some(DeepSamples::F32(v)) if hdr => {
+                let pixels = v.as_chunks::<3>().0;
+                let of = |pixels: &[[f32; 3]]| lightcraft_raster::Histogram::of_hdr(pixels, Hdr::MAX_EV_LIMIT as f32);
+                // (a third of the time of a slider's step: there, a sample of the pixels draws the same curve)
+                Some(if request.draft { of(&pixels.iter().step_by(DRAFT_HISTOGRAM_STEP).copied().collect::<Vec<_>>()) } else { of(pixels) })
+            }
             _ => None,
         };
         let h = of_hdr.as_ref().unwrap_or(&rendered.histogram);
@@ -464,5 +566,104 @@ impl PhotoMap {
                 Some(Position { x: q.x, y: q.y })
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A mask that blurs and one that does not, each with other settings: apart, they make the same picture, and a slider of the
+    /// mask leaves what only blurs as it is.
+    #[test]
+    fn a_mask_and_its_blur_apart_make_the_same_picture() {
+        let core = Core::demo();
+        let id = core.grid()[0].id;
+        let run = |command: &str, p: serde_json::Value| core.execute(command.into(), p.to_string()).unwrap();
+        run("library.select", json!({"ids": [id]}));
+        for (kind, values) in [
+            (
+                json!({"kind": "radial", "center": [0.5, 0.4], "rx": 0.25, "ry": 0.2, "feather": 50.0}),
+                json!({"lens_blur": 60, "lens_blur_boost": 30, "temp": 70, "exposure": 0.8, "amount": 60}),
+            ),
+            (json!({"kind": "luminanceRange"}), json!({"saturation": -60, "clarity": 40})),
+            (
+                json!({"kind": "linear", "start": [0.5, 0.2], "end": [0.5, 0.9]}),
+                json!({"lens_blur": 30, "lens_blur_outside": true, "contrast": 50, "dehaze": 20}),
+            ),
+        ] {
+            run("mask.add", kind);
+            let mask = core.lock().active_mask;
+            run("mask.adjust", json!({"id": mask, "values": values}));
+        }
+        let job = || core.lock().loupe_job(PhotoId(id), 500, 400, true).unwrap();
+        let (whole, mut apart) = (job(), job());
+        blur_apart(&mut apart, 6000);
+        assert_eq!(apart.settings.masks.len(), 5);
+        let blurs = |job: &RenderJob| job.settings.masks.iter().filter(|m| m.adjust.lens_blur > 0.0).cloned().collect::<Vec<_>>();
+        run("mask.adjust", json!({"id": 1, "values": {"temp": -20}}));
+        let mut later = job();
+        blur_apart(&mut later, 6000);
+        assert_eq!(blurs(&later), blurs(&apart));
+        let picture = |mut job: RenderJob| {
+            job.view_cache = None;
+            job.run().rendered.unwrap().image.data
+        };
+        let (a, b) = (picture(whole), picture(apart));
+        let far = a.iter().zip(&b).flat_map(|(a, b)| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b))).max();
+        assert!(far <= Some(1), "they differ by {far:?}");
+        // (a photo so large that the engine would leave masks out keeps them as they are)
+        let mut large = job();
+        blur_apart(&mut large, 20_000);
+        assert_eq!(large.settings.masks.len(), 3);
+    }
+
+    /// While a slider moves, the change of the white balance comes after noise reduction: the picture looks the same, and too far
+    /// from the balance it is worked out from, it is not done.
+    #[test]
+    fn a_step_of_the_white_balance_shows_what_the_whole_development_shows() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.dng");
+        std::fs::write(&file, crate::tests_edit::bayer_dng(1500, 1000)).unwrap();
+        let raw = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+        raw.import_photos(json!({"paths": [file]}).to_string(), None).unwrap();
+        let demo = Core::demo();
+        let ids = |core: &Core, n: usize| core.grid().iter().take(n).map(|p| p.id).collect::<Vec<_>>();
+        for (core, id) in ids(&raw, 1).into_iter().map(|id| (&raw, id)).chain(ids(&demo, 3).into_iter().map(|id| (&demo, id))) {
+            let run = |command: &str, p: serde_json::Value| core.execute(command.into(), p.to_string()).unwrap();
+            run("library.select", json!({"ids": [id]}));
+            run("mask.add", json!({"kind": "luminanceRange", "lo": 0.4, "hi": 0.8}));
+            let mask = core.lock().active_mask;
+            run("mask.adjust", json!({"id": mask, "values": {"exposure": 0.7}}));
+            for (control, value) in [("light.highlights", -60.0), ("light.shadows", 60.0), ("effects.clarity", 40.0)] {
+                core.set_control(control.into(), value).unwrap();
+            }
+            let temp = core.develop().unwrap().controls.iter().find(|c| c.id.starts_with("wb.temp")).unwrap().clone();
+            let job = || {
+                let mut job = core.lock().loupe_job(PhotoId(id), 500, 400, true).unwrap().draft();
+                job.view_cache = None;
+                job
+            };
+            let base = job().settings.wb;
+            let mut done = 0;
+            for share in [-0.3, -0.02, -0.01, 0.01, 0.02, 0.3] {
+                core.set_control(temp.id.clone(), (temp.value + share * (temp.max - temp.min)).clamp(temp.min, temp.max)).unwrap();
+                let mut apart = job();
+                if !balance_apart(&mut apart, base) {
+                    assert_eq!(apart.settings, job().settings);
+                    continue;
+                }
+                done += 1;
+                assert_eq!(apart.settings.wb, base);
+                let picture = |job: RenderJob| job.run().rendered.unwrap().image.data;
+                let (a, b) = (picture(job()), picture(apart));
+                let mut far: Vec<u8> = a.iter().zip(&b).flat_map(|(a, b)| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b))).collect();
+                far.sort_unstable();
+                assert!(far[far.len() * 99 / 100] <= 4, "photo {id}, {share}: {} of 255", far[far.len() * 99 / 100]);
+            }
+            assert!((2..6).contains(&done), "photo {id}: {done} steps were near");
+        }
     }
 }
