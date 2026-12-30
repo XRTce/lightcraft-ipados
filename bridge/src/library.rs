@@ -1,6 +1,7 @@
 //! Keeping the library whole through what iPadOS does to an app: a new container path after an update,
 //! suspension, low memory, and a catalog that cannot be opened.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,9 +64,22 @@ pub(crate) fn save_aspects(s: &Session) -> Result<(), EngineError> {
         .map_err(|e| EngineError::Other(format!("can't write {}: {e}", file.display())))
 }
 
-/// Run a command. One that names its photos works on those, also while no photo is selected: many of the engine's commands
+/// `chosen`, and what lies in the closed stacks they stand for. A closed stack shows as one photo: were only that one deleted,
+/// the next of the stack would take its place. What the filter hides stays: nobody saw it.
+fn whole_stacks(s: &Session, chosen: Vec<PhotoId>) -> Vec<PhotoId> {
+    let mut all = s.catalog.with_collapsed_stacks(&chosen);
+    let chosen: HashSet<_> = chosen.into_iter().collect();
+    all.retain(|id| chosen.contains(id) || s.view_matches(*id));
+    all
+}
+
+/// Run a command. `photo.delete` with `stacks` takes closed stacks whole. One that names its photos works on those, also while no photo is selected: many of the engine's commands
 /// refuse to start without a selection, whatever photos they were given.
 pub(crate) fn execute(s: &mut Session, command: &str, params: &Value) -> Result<Value, EngineError> {
+    if command == "photo.delete" && params["stacks"] == true {
+        let chosen = s.targets(params)?;
+        return execute(s, command, &json!({"ids": whole_stacks(s, chosen).iter().map(|p| p.0).collect::<Vec<_>>()}));
+    }
     let named: Vec<PhotoId> = params["ids"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(PhotoId).collect();
     if named.is_empty() || s.selection != Selection::default() || command == "library.select" {
         return s.execute(command, params);

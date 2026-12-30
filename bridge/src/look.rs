@@ -1,8 +1,13 @@
 //! Trying a preset or profile on a photo without editing it.
 
+use std::collections::BTreeSet;
+
 use lightcraft_engine::catalog::PhotoId;
+use lightcraft_engine::develop::DevelopSettings;
 use lightcraft_engine::media::RenderJob;
 use lightcraft_engine::pipeline::{DisplaySpace, OutputSpace};
+
+use serde_json::Value;
 
 use crate::view::DISPLAY_P3;
 use crate::{Core, CoreError, Pixels};
@@ -46,6 +51,37 @@ impl Core {
         }
     }
 
+    /// All of a photo's settings, for [`Core::take_out_look`]. `None`: no such photo.
+    pub fn settings_text(&self, photo: u64) -> Option<String> {
+        self.lock().develop_of(PhotoId(photo)).map(|d| d.to_json().to_string())
+    }
+
+    /// Put back what a preset changed: every setting that is still as `after` gets its value of `before` again, and one that was
+    /// edited since stays. Both are [`Core::settings_text`]s. One undo step.
+    pub fn take_out_look(&self, photo: u64, before: String, after: String) -> Result<(), CoreError> {
+        let bad = |e: serde_json::Error| CoreError::Command(format!("bad settings: {e}"));
+        let (before, after): (Value, Value) = (serde_json::from_str(&before).map_err(bad)?, serde_json::from_str(&after).map_err(bad)?);
+        let id = PhotoId(photo);
+        self.change(|s| {
+            let Some(now) = s.develop_of(id) else { return (Err(CoreError::Command("the photo is gone".into())), None) };
+            let mut settings = now.to_json();
+            put_back(&mut settings, &before, &after);
+            let settings = DevelopSettings::from_json(&settings).map_err(bad);
+            (settings.and_then(|d| s.set_develop(id, d, "Remove Preset").map_err(|e| CoreError::Command(e.to_string()))), None)
+        })
+    }
+
+    /// Whether [`Core::take_out_look`] would change anything: undo, a reset or later edits can leave nothing of a preset.
+    pub fn has_look(&self, photo: u64, before: String, after: String) -> bool {
+        let (Ok(before), Ok(after)) = (serde_json::from_str(&before), serde_json::from_str(&after)) else { return false };
+        self.lock().develop_of(PhotoId(photo)).is_some_and(|now| {
+            let now = now.to_json();
+            let mut without = now.clone();
+            put_back(&mut without, &before, &after);
+            without != now
+        })
+    }
+
     /// The photo as it would be with `look`, fitting `max_width` x `max_height`, in Display P3. Changes nothing.
     pub fn try_look(&self, photo: u64, look: Look, max_width: u32, max_height: u32) -> Result<Pixels, CoreError> {
         let mut job = self.look_job(photo, look, max_width, max_height)?;
@@ -53,6 +89,27 @@ impl Core {
         job.key ^= DISPLAY_P3;
         job.view_cache = None;
         self.finish(job.run())
+    }
+}
+
+/// In `now`, what is as in `after` becomes as in `before`. Lists (masks, spots, curves) are one setting each.
+fn put_back(now: &mut Value, before: &Value, after: &Value) {
+    let (Value::Object(now), Value::Object(before), Value::Object(after)) = (now, before, after) else { return };
+    let keys: BTreeSet<String> = before.keys().chain(after.keys()).cloned().collect();
+    for key in keys {
+        let (old, new) = (before.get(&key), after.get(&key));
+        if old == new {
+            continue;
+        }
+        if now.get(&key) == new {
+            // (a setting left out is at its default)
+            match old {
+                Some(old) => now.insert(key, old.clone()),
+                None => now.remove(&key),
+            };
+        } else if let (Some(now), Some(old), Some(new)) = (now.get_mut(&key), old, new) {
+            put_back(now, old, new);
+        }
     }
 }
 
@@ -121,5 +178,32 @@ mod tests {
         assert!(core.try_look(photo, Look::Version { index: 9 }, 160, 160).is_err());
         let applied: serde_json::Value = serde_json::from_str(&core.execute("develop.get".into(), String::new()).unwrap()).unwrap();
         assert_eq!(shown(Look::Profile { id: applied["profile"]["id"].as_str().unwrap().into() }), tried);
+    }
+
+    #[test]
+    fn taking_a_preset_out_puts_its_settings_back_and_keeps_later_edits() {
+        let core = Core::demo();
+        let photo = core.grid()[0].id;
+        let run = |id: &str, params: Value| core.execute(id.into(), params.to_string()).unwrap();
+        let settings = || core.settings_text(photo).unwrap();
+        run("library.select", json!({"ids": [photo]}));
+        run("develop.set", json!({"control": "light.exposure", "value": 0.7}));
+        let before = settings();
+        run("preset.apply", json!({"id": "lc.bw-soft"}));
+        let after = settings();
+        assert_ne!(before, after);
+
+        assert!(core.has_look(photo, before.clone(), after.clone()));
+        core.take_out_look(photo, before.clone(), after.clone()).unwrap();
+        assert_eq!(settings(), before);
+        assert!(!core.has_look(photo, before.clone(), after.clone()));
+        run("edit.undo", json!({}));
+        assert_eq!(settings(), after, "one undo step");
+
+        run("develop.set", json!({"control": "light.exposure", "value": -1.5}));
+        core.take_out_look(photo, before.clone(), after).unwrap();
+        assert_ne!(settings(), before, "the later edit stays");
+        run("develop.set", json!({"control": "light.exposure", "value": 0.7}));
+        assert_eq!(settings(), before, "and is all that stayed");
     }
 }

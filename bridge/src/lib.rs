@@ -159,6 +159,8 @@ pub struct Core {
     /// Lock order: `session` before `watch`.
     watch: Mutex<Option<Watch>>,
     stages: view::Stages,
+    /// Of a library that is not on disk.
+    brackets: Mutex<merge::BracketEdits>,
 }
 
 struct Watch {
@@ -170,7 +172,7 @@ struct Watch {
 impl Core {
     fn new(session: Session) -> Arc<Self> {
         surface::offer_device();
-        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None), stages: view::Stages::default() })
+        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None), stages: view::Stages::default(), brackets: Mutex::default() })
     }
 
     /// Run `f` on the session, then tell the listener what it changed, with no lock held.

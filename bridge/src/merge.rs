@@ -1,15 +1,16 @@
 //! HDR and panorama merges without holding the engine.
 
-use std::collections::HashMap;
-use std::path::Path;
-use std::sync::Arc;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, PoisonError};
 
 use lightcraft_engine::activity::Cancel;
 use lightcraft_engine::catalog::query::merged_kind;
-use lightcraft_engine::catalog::{Photo, PhotoId, Source};
+use lightcraft_engine::catalog::{Photo, PhotoId, Source, safe_file};
 use lightcraft_engine::merge::{self, MergeJob, MergeOutput};
-use lightcraft_engine::{EngineError, guard};
+use lightcraft_engine::{EngineError, Session, guard};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{Core, CoreError, Pixels};
@@ -43,6 +44,23 @@ fn check_memory(job: &MergeJob, available: u64) -> Result<(), CoreError> {
 }
 
 impl Core {
+    fn bracket_edits(&self, s: &Session) -> BracketEdits {
+        match BracketEdits::file(s) {
+            // (one that does not read is no reason to show no brackets)
+            Some(file) => std::fs::read(file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default(),
+            None => self.brackets.lock().unwrap_or_else(PoisonError::into_inner).clone(),
+        }
+    }
+
+    fn keep_bracket_edits(&self, s: &Session, edits: BracketEdits) -> Result<(), CoreError> {
+        let Some(file) = BracketEdits::file(s) else {
+            *self.brackets.lock().unwrap_or_else(PoisonError::into_inner) = edits;
+            return Ok(());
+        };
+        let text = serde_json::to_vec(&edits).map_err(|e| CoreError::Command(e.to_string()))?;
+        safe_file::write_atomic(&file, &text).map_err(|e| CoreError::Command(format!("can't write {}: {e}", file.display())))
+    }
+
     fn run_merge(
         &self,
         command: &str,
@@ -85,6 +103,49 @@ pub struct Bracket {
     pub captured: Option<String>,
     /// The HDR photo that was merged from it.
     pub merged: Option<u64>,
+    /// How much brighter each photo was exposed than the middle one, in stops. `None`: its file does not say.
+    pub stops: Vec<Option<f64>>,
+    /// How many photos each of the brackets has that this one seems to consist of: the exposures repeat.
+    pub repeats_after: Option<u32>,
+}
+
+/// What the person changed about the brackets that were found. In the library folder, so that a backup has it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct BracketEdits {
+    /// Brackets as they are, whatever would be found.
+    sets: Vec<Vec<u64>>,
+    /// Photos of no bracket.
+    out: BTreeSet<u64>,
+}
+
+const BRACKET_EDITS: &str = "brackets.json";
+
+impl BracketEdits {
+    fn file(s: &Session) -> Option<PathBuf> {
+        s.library.as_ref().filter(|l| l.on_disk).map(|l| l.dir.join(BRACKET_EDITS))
+    }
+
+    /// The brackets among `ids`. Those of the person count with the photos that are in `ids`.
+    fn apply(&self, s: &Session, ids: &[PhotoId]) -> Vec<Vec<PhotoId>> {
+        let asked: HashSet<u64> = ids.iter().map(|p| p.0).collect();
+        let edited: HashSet<u64> = self.sets.iter().flatten().chain(&self.out).copied().collect();
+        let own = self.sets.iter().map(|set| set.iter().filter(|id| asked.contains(id)).copied().map(PhotoId).collect::<Vec<_>>());
+        let rest: Vec<_> = ids.iter().filter(|p| !edited.contains(&p.0)).copied().collect();
+        // (a stack is found whole, whichever of its photos were asked for)
+        let found = s.catalog.bracket_sets(&rest).into_iter().map(|set| set.into_iter().filter(|p| !edited.contains(&p.0)).collect());
+        own.chain(found).filter(|set| set.len() >= 2).collect()
+    }
+}
+
+/// The smallest group of exposures that repeats through all of `stops`.
+fn repeats_after(stops: &[Option<f64>]) -> Option<u32> {
+    let ev: Vec<f64> = stops.iter().copied().collect::<Option<_>>()?;
+    let n = ev.len();
+    let same = |a: f64, b: f64| (a - b).abs() < 0.2;
+    (2..=n / 2)
+        .find(|&size| n.is_multiple_of(size) && (0..n).all(|i| same(ev[i], ev[i % size])) && (1..size).any(|i| (ev[i] - ev[0]).abs() >= LEAST_STOPS))
+        .map(|size| size as u32)
 }
 
 /// From how many stops on photos of a stack are a bracket and not a burst, as the engine has it for photos outside stacks.
@@ -120,28 +181,70 @@ impl Core {
                 all.push(p.id);
             }
         }
+        let edits = self.bracket_edits(&s);
+        let is_own = |set: &[PhotoId]| edits.sets.iter().any(|own| set.iter().any(|p| own.contains(&p.0)));
         let bracket = |set: Vec<PhotoId>| {
             let photos: Vec<_> = set.iter().filter_map(|id| s.catalog.photo(*id)).collect();
-            let stops = || photos.iter().filter_map(|p| exposure(p));
+            let exposures: Vec<_> = photos.iter().map(|p| exposure(p)).collect();
+            let stops = || exposures.iter().copied().flatten();
             // (a stack can also be a burst, or variants of one photo)
-            let is_bracket = stops().fold(f64::NEG_INFINITY, f64::max) - stops().fold(f64::INFINITY, f64::min) >= LEAST_STOPS;
+            let is_bracket = stops().fold(f64::NEG_INFINITY, f64::max) - stops().fold(f64::INFINITY, f64::min) >= LEAST_STOPS || is_own(&set);
             let first = photos.first().filter(|_| is_bracket)?;
+            let mut sorted: Vec<f64> = stops().collect();
+            sorted.sort_by(f64::total_cmp);
+            let middle = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
             Some(Bracket {
                 photos: set.iter().map(|id| id.0).collect(),
                 name: first.file_name.clone(),
                 captured: first.captured.clone(),
                 merged: photos.iter().filter_map(|p| stem(p)).find_map(|stem| merged.get(&stem).copied()),
+                stops: exposures.iter().map(|ev| ev.map(|ev| ev - middle)).collect(),
+                repeats_after: repeats_after(&exposures),
             })
         };
-        let mut found: Vec<_> = s.catalog.bracket_sets(&all).into_iter().filter_map(bracket).collect();
-        found.sort_by(|a, b| b.captured.cmp(&a.captured));
+        let mut found: Vec<_> = edits.apply(&s, &all).into_iter().filter_map(bracket).collect();
+        found.sort_by(|a, b| b.captured.cmp(&a.captured).then_with(|| a.name.cmp(&b.name)));
         found
     }
 
-    /// The exposure brackets among photos `ids`: stacks, and photos taken right after each other at different exposures.
+    /// From now on the photos `of` make the brackets `sets`, and those in none of them are in no bracket. Returns what
+    /// [`Core::restore_bracket_edits`] takes to undo it.
+    pub fn edit_brackets(&self, of: Vec<u64>, sets: Vec<Vec<u64>>) -> Result<String, CoreError> {
+        let s = self.lock();
+        let old = self.bracket_edits(&s);
+        let mut new = old.clone();
+        for set in &mut new.sets {
+            set.retain(|id| !of.contains(id));
+        }
+        new.sets.extend(sets);
+        new.sets.retain(|set| set.len() >= 2);
+        new.out.extend(of);
+        for id in new.sets.iter().flatten() {
+            new.out.remove(id);
+        }
+        self.keep_bracket_edits(&s, new)?;
+        serde_json::to_string(&old).map_err(|e| CoreError::Command(e.to_string()))
+    }
+
+    /// Back to what [`Core::edit_brackets`] returned; empty: to the brackets as they are found. Returns what undoes this.
+    pub fn restore_bracket_edits(&self, edits: String) -> Result<String, CoreError> {
+        let bad = |e: serde_json::Error| CoreError::Command(e.to_string());
+        let s = self.lock();
+        let old = self.bracket_edits(&s);
+        self.keep_bracket_edits(&s, if edits.is_empty() { BracketEdits::default() } else { serde_json::from_str(&edits).map_err(bad)? })?;
+        serde_json::to_string(&old).map_err(bad)
+    }
+
+    /// Whether the person changed any bracket.
+    pub fn has_bracket_edits(&self) -> bool {
+        self.bracket_edits(&self.lock()) != BracketEdits::default()
+    }
+
+    /// The exposure brackets among photos `ids`: those the person made, stacks, and photos taken right after each other at different exposures.
     pub fn bracket_sets(&self, ids: Vec<u64>) -> Vec<Vec<u64>> {
         let ids: Vec<_> = ids.into_iter().map(PhotoId).collect();
-        self.lock().catalog.bracket_sets(&ids).into_iter().map(|set| set.into_iter().map(|p| p.0).collect()).collect()
+        let s = self.lock();
+        self.bracket_edits(&s).apply(&s, &ids).into_iter().map(|set| set.into_iter().map(|p| p.0).collect()).collect()
     }
 
     /// Merge photos `ids` into a new DNG beside the first one and select it. `command` is `merge.hdr`,

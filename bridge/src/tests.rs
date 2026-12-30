@@ -568,6 +568,65 @@ fn a_bracket_merges_into_a_new_photo_unless_memory_is_short() {
 }
 
 #[test]
+fn a_bracket_can_be_split_and_lose_photos_and_stays_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let shots = dir.path().join("card");
+    std::fs::create_dir(&shots).unwrap();
+    for (i, dng) in lightcraft_merge::synth::bracket_dngs(48, 32, &[-2.0, 0.0, 2.0, -2.0, 0.0, 2.0]).unwrap().into_iter().enumerate() {
+        std::fs::write(shots.join(format!("B{i}.dng")), dng).unwrap();
+    }
+    let library = dir.path().join("Library").to_string_lossy().into_owned();
+    let core = Core::open(library.clone()).unwrap();
+    import(&core, &shots);
+    let brackets = |core: &Core| core.all_brackets().into_iter().map(|b| b.photos).collect::<Vec<_>>();
+    let found = core.all_brackets();
+    assert_eq!((found.len(), found[0].photos.len(), found[0].repeats_after), (1, 6, Some(3)));
+    let six = found[0].photos.clone();
+    let (first, second) = (six[..3].to_vec(), six[3..].to_vec());
+
+    core.edit_brackets(six.clone(), vec![first.clone(), second.clone()]).unwrap();
+    assert_eq!(brackets(&core), [first.clone(), second.clone()]);
+    assert_eq!(core.bracket_sets(six.clone()), [first.clone(), second.clone()], "a merge of all takes them as they are");
+    let undo = core.edit_brackets(first.clone(), vec![first[..2].to_vec()]).unwrap();
+    assert_eq!(brackets(&core), [first[..2].to_vec(), second.clone()], "the photo is in no other bracket either");
+
+    drop(core);
+    let core = Core::open(library).unwrap();
+    assert_eq!(brackets(&core), [first[..2].to_vec(), second.clone()], "after the next start");
+    core.restore_bracket_edits(undo).unwrap();
+    assert_eq!(brackets(&core), [first, second]);
+    core.restore_bracket_edits(String::new()).unwrap();
+    assert_eq!(brackets(&core), [six]);
+    assert!(!core.has_bracket_edits());
+}
+
+#[test]
+fn deleting_a_closed_stack_takes_all_of_it_but_not_what_a_filter_hides() {
+    let core = Core::demo();
+    let all = ids(&core);
+    let (stack, other) = (all[..4].to_vec(), all[4]);
+    run(&core, "stack.group", json!({"ids": stack}));
+    run(&core, "stack.collapseAll", json!({}));
+    let shown = ids(&core);
+    assert_eq!(shown.len(), all.len() - 3);
+    run(&core, "library.select", json!({"ids": [shown[0], other]}));
+    run(&core, "photo.delete", json!({"stacks": true}));
+    assert!(ids(&core).iter().all(|id| !stack.contains(id) && *id != other), "none of them came back");
+    assert_eq!(ids(&core).len(), all.len() - 5);
+    run(&core, "edit.undo", json!({}));
+    assert_eq!(ids(&core).len(), shown.len(), "one undo step");
+
+    run(&core, "photo.rate", json!({"ids": [stack[1]], "rating": 5}));
+    run(&core, "library.filter", json!({"rating": 5}));
+    assert!(ids(&core).contains(&stack[1]));
+    run(&core, "photo.delete", json!({"ids": [stack[1]], "stacks": true}));
+    run(&core, "library.clearFilter", json!({}));
+    run(&core, "stack.expandAll", json!({}));
+    let left = ids(&core);
+    assert!(!left.contains(&stack[1]) && left.contains(&stack[0]) && left.contains(&stack[2]));
+}
+
+#[test]
 fn a_point_on_screen_finds_its_place_on_the_photo_through_crop_rotation_and_lens() {
     use super::{PhotoSpace, Position};
     let core = Core::demo();
