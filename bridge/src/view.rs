@@ -6,12 +6,14 @@ use std::time::{Duration, Instant};
 use lightcraft_color::Mat3;
 use lightcraft_engine::catalog::PhotoId;
 use lightcraft_engine::develop::{ChannelMixer, DevelopSettings, Hdr, LocalAdjustments, Mask, MixRow, WhiteBalance};
-use lightcraft_engine::media::{RenderJob, ScreenFrame};
+use lightcraft_engine::media::{DecodedSource, RenderJob, ScreenFrame, SourceLevel, SourceRef};
 use lightcraft_engine::pipeline::{self, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, PixelWindow, StageCache, geometry::Frame};
 use lightcraft_engine::{Session, gpu, memory};
 use lightcraft_geom::Point;
+use lightcraft_raster::Rgb32f;
 
-use crate::{Core, CoreError, Pixels, SoftProof};
+use crate::original::Need;
+use crate::{Core, CoreError, Pixels, SoftProof, library};
 
 /// Which picture of a photo to render.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -195,6 +197,7 @@ struct Idle {
 /// As in the desktop app: a pause between two sliders is shorter than the first, looking at a photo longer than the second.
 const TRIM_AFTER: Duration = Duration::from_secs(5);
 const CLEAR_AFTER: Duration = Duration::from_secs(60);
+const GIVEN_BACK_AFTER: Duration = Duration::from_millis(150);
 
 impl Stages {
     fn of(&self, request: &ViewRequest) -> Arc<StageCache> {
@@ -230,18 +233,21 @@ impl Stages {
     }
 
     /// Now and then: memory nobody needed for a while goes back, before iPadOS ends other apps, or this one, to get it.
-    pub(crate) fn rest(&self, now: Instant) {
+    /// `true`: all of it went.
+    pub(crate) fn rest(&self, now: Instant) -> bool {
         let mut idle = self.idle();
-        let Some(state) = idle.as_mut() else { return };
+        let Some(state) = idle.as_mut() else { return false };
         let past = now.saturating_duration_since(state.since);
         if past >= CLEAR_AFTER {
             drop(idle);
             self.clear();
+            return true;
         } else if past >= TRIM_AFTER && !state.trimmed {
             state.trimmed = true;
             drop(idle);
             give_back();
         }
+        false
     }
 }
 
@@ -440,10 +446,89 @@ impl Core {
         Ok(Render { rendered, frame: result.frame, histogram, part: None, key })
     }
 
+    /// Before a photo is read from its file: see that there is room, and for a view zoomed in read it no larger than that.
+    fn make_room(&self, job: &mut RenderJob, request: &ViewRequest) -> Result<(), CoreError> {
+        let is_part = job.request.window.is_some();
+        match &job.source {
+            SourceRef::File { .. } => {}
+            SourceRef::Loaded(source) if is_part && job.level == SourceLevel::Full && self.original.is_new(source) => {}
+            _ => return Ok(()),
+        }
+        let need = {
+            let s = self.lock();
+            let id = PhotoId(request.photo);
+            let missing = || CoreError::NoPhoto(request.photo);
+            let photo = s.catalog.photo(id).ok_or_else(missing)?;
+            let native = (u64::from(photo.width), u64::from(photo.height));
+            let picture = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?;
+            let ((w, h), (fw, fh)) = (picture.fit(request.max_width.max(1) as usize, request.max_height.max(1) as usize), picture.native_size());
+            let shown = job.request.window.map_or(w * h, |part| part.w * part.h) as u64;
+            // (of a crop, the original needs as many more pixels as it is larger)
+            let edge = native.0.max(native.1) as f64 * w.max(h) as f64 / fw.max(fh).max(1.0);
+            Need { native, edge: edge as u64, shown, is_double: false }
+        };
+        if matches!(job.source, SourceRef::Loaded(_)) {
+            let available = self.available();
+            if available > 0 && available < need.whole() {
+                // (read again, as large as there is room for)
+                let (on_screen, hdr) = (job.on_screen, job.request.depth == OutputDepth::F32Hdr);
+                job.source = SourceRef::Loaded(Box::new(DecodedSource::new(Arc::new(Rgb32f::new(1, 1)), None)));
+                self.original.clear();
+                self.room_for(need.whole());
+                *job = self.job(request, on_screen, hdr)?.0;
+                return if matches!(job.source, SourceRef::File { .. }) { self.make_room(job, request) } else { Ok(()) };
+            }
+            Ok(())
+        } else if is_part {
+            self.original.provide(job, need, |need| self.room_for(need.whole())).map_err(CoreError::Render)
+        } else {
+            let available = self.available();
+            if available > 0 && available < need.whole() {
+                self.original.clear();
+                self.room_for(need.whole());
+            }
+            Ok(())
+        }
+    }
+
+    pub(crate) fn available(&self) -> u64 {
+        let meter = self.meter.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        meter.map_or(0, |m| m.available())
+    }
+
+    /// Whether there are `bytes` for a while of work beside the editor. Lets go of what the editor would only make faster.
+    pub(crate) fn has_room(&self, bytes: u64) -> bool {
+        let available = self.available();
+        if available == 0 || available >= bytes {
+            return true;
+        }
+        self.original.clear();
+        self.room_for(bytes) >= bytes
+    }
+
+    /// Let go of what can be made again until there are `bytes`, and say how many there are.
+    fn room_for(&self, bytes: u64) -> u64 {
+        self.stages.clear();
+        let mut available = self.available();
+        if available == 0 || available >= bytes {
+            return available;
+        }
+        library::free_memory(&mut self.lock());
+        // (the GPU gives back what it held a moment later)
+        let start = Instant::now();
+        while available < bytes && start.elapsed() < GIVEN_BACK_AFTER {
+            std::thread::sleep(Duration::from_millis(10));
+            give_back();
+            available = self.available();
+        }
+        available
+    }
+
     /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
     pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
-        let (job, hdr, real) = self.job(request, on_screen, hdr)?;
+        let (mut job, hdr, real) = self.job(request, on_screen, hdr)?;
         let key = key_of(&job, hdr);
+        self.make_room(&mut job, request)?;
         let result = job.run();
         self.stages.used(request.part.is_some(), memory::budget());
         self.lock().accept(&result);

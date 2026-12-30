@@ -373,6 +373,8 @@ private struct MaskAdjustments: View {
             section("Detail", "detail")
             blur
         }
+        // (as a section that is off: a hidden mask does nothing)
+        .opacity(mask.visible ? 1 : 0.5)
         .sheet(isPresented: $isSaving, onDismiss: { Task { await loadEffects() } }) {
             SaveEffectView(library: library, mask: mask, brush: tool.hand == .brush ? tool.brush : nil)
         }
@@ -424,7 +426,10 @@ private struct MaskAdjustments: View {
 
     private func slider(_ control: LocalControl) -> some View {
         LocalSlider(tool: tool, control: control, mask: mask.id, value: value(control.key)).equatable()
+            .disabled(control.shapes.map { value($0) == 0 } ?? false)
     }
+
+    private func isOn(_ section: String) -> Bool { !(mask.disabled_sections ?? []).contains(section) }
 
     private func reset(_ keys: [String]) {
         library.run(.adjustMask(mask.id, Dictionary(uniqueKeysWithValues: keys.map { ($0, JSON(0.0)) })))
@@ -432,14 +437,14 @@ private struct MaskAdjustments: View {
 
     private func section(_ title: String.LocalizationValue, _ id: String) -> some View {
         PanelSection(String(localized: title), id: "mask.\(id)", isOpen: id == "tone") {
-            ForEach(LocalControl.all.filter { $0.section == id }) { slider($0) }
+            VStack(spacing: 0) { ForEach(LocalControl.all.filter { $0.section == id }) { slider($0) } }.opacity(isOn(id) ? 1 : 0.5)
         } accessory: {
             eye(id)
         }
     }
 
     private func eye(_ id: String) -> some View {
-        let isOn = !(mask.disabled_sections ?? []).contains(id)
+        let isOn = isOn(id)
         return Button(isOn ? "Turn Section Off" : "Turn Section On", systemImage: isOn ? "eye" : "eye.slash") {
             library.run(.maskSection(mask.id, id, on: !isOn))
         }
@@ -460,6 +465,7 @@ private struct MaskAdjustments: View {
                 }
                 .frame(minHeight: Design.row)
             }
+            .opacity(isOn("pointColor") ? 1 : 0.5)
         } accessory: {
             eye("pointColor")
         }
@@ -493,8 +499,11 @@ private struct MaskAdjustments: View {
 
     private var blur: some View {
         PanelSection(String(localized: "Lens Blur"), id: "mask.blur") {
-            ForEach(LocalControl.all.filter { $0.section == "blur" }) { slider($0) }
-            Toggle("Blur the Outside Instead", isOn: flag("lens_blur_outside", inverted: false)).frame(minHeight: Design.row)
+            VStack(spacing: 0) {
+                ForEach(LocalControl.all.filter { $0.section == "blur" }) { slider($0) }
+                Toggle("Blur the Outside Instead", isOn: flag("lens_blur_outside", inverted: false)).frame(minHeight: Design.row)
+            }
+            .opacity(flag("lens_blur_off", inverted: true).wrappedValue ? 1 : 0.5)
         } accessory: {
             let isOn = flag("lens_blur_off", inverted: true)
             Button(isOn.wrappedValue ? "Turn Section Off" : "Turn Section On", systemImage: isOn.wrappedValue ? "eye" : "eye.slash") { isOn.wrappedValue.toggle() }
@@ -579,6 +588,8 @@ private struct LocalControl: Identifiable {
     var step = 1.0
     var decimals = 0
     var colors: [Color]?
+    /// The slider without which this one does nothing.
+    var shapes: String?
     var id: String { key }
 
     var track: AnyShapeStyle {
@@ -596,10 +607,10 @@ private struct LocalControl: Identifiable {
         LocalControl(key: "tint", title: "Tint", section: "color", colors: [.green, .pink]),
         LocalControl(key: "hue", title: "Hue", section: "color", colors: (0...6).map { Color(hue: Double($0) / 6, saturation: 0.8, brightness: 0.9) }),
         LocalControl(key: "saturation", title: "Saturation", section: "color", colors: [.gray, .red]),
+        LocalControl(key: "color_sat", title: "Tone Strength", section: "color", range: 0...100),
         LocalControl(
             key: "color_hue", title: "Tone Hue", section: "color", range: 0...360,
-            colors: (0...6).map { Color(hue: Double($0) / 6, saturation: 0.8, brightness: 0.9) }),
-        LocalControl(key: "color_sat", title: "Tone Strength", section: "color", range: 0...100),
+            colors: (0...6).map { Color(hue: Double($0) / 6, saturation: 0.8, brightness: 0.9) }, shapes: "color_sat"),
         LocalControl(key: "texture", title: "Texture", section: "effects"),
         LocalControl(key: "clarity", title: "Clarity", section: "effects"),
         LocalControl(key: "dehaze", title: "Dehaze", section: "effects"),
@@ -609,8 +620,8 @@ private struct LocalControl: Identifiable {
         LocalControl(key: "moire", title: "Moiré", section: "detail"),
         LocalControl(key: "defringe", title: "Defringe", section: "detail"),
         LocalControl(key: "lens_blur", title: "Blur Amount", section: "blur", range: 0...100),
-        LocalControl(key: "lens_blur_boost", title: "Highlight Boost", section: "blur", range: 0...100),
-        LocalControl(key: "lens_blur_transition", title: "Transition", section: "blur", range: 0...100),
+        LocalControl(key: "lens_blur_boost", title: "Highlight Boost", section: "blur", range: 0...100, shapes: "lens_blur"),
+        LocalControl(key: "lens_blur_transition", title: "Transition", section: "blur", range: 0...100, shapes: "lens_blur"),
     ]
 }
 

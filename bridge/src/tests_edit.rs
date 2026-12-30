@@ -223,3 +223,275 @@ fn stages_go_when_nobody_needs_them() {
     core.free_stages();
     assert_eq!(core.stages.bytes(), 0);
 }
+
+/// What iPadOS would say, and how often it was asked.
+struct Meter(std::sync::atomic::AtomicU64, std::sync::atomic::AtomicUsize);
+
+impl super::MemoryMeter for Meter {
+    fn available(&self) -> u64 {
+        self.1.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// iPadOS ends an app that takes too much: the original of a zoomed view is loaded once, smaller when there is little room, and
+/// shows the same as all of it does.
+#[test]
+fn a_zoomed_view_makes_do_with_the_memory_there_is() {
+    use super::{Overlay, Part, ViewRequest};
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("large.dng");
+    std::fs::write(&file, bayer_dng(6000, 4000)).unwrap();
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    core.import_photos(json!({"paths": [file]}).to_string(), None).unwrap();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": [id]}));
+    let meter = std::sync::Arc::new(Meter(u64::MAX.into(), 0.into()));
+    core.measure_memory(meter.clone());
+    let asked = || meter.1.swap(0, std::sync::atomic::Ordering::Relaxed);
+    let show = |part: Option<Part>| {
+        let request = ViewRequest {
+            photo: id,
+            max_width: 3200,
+            max_height: 3200,
+            draft: false,
+            cropped: true,
+            before: false,
+            overlay: Overlay::None,
+            part,
+            proof: None,
+        };
+        core.view(request).unwrap().pixels
+    };
+    let view = |x: f64| show(Some(Part { x, y: 0.3, width: 0.25, height: 0.25 }));
+    let sharp = view(0.3);
+    assert!(asked() > 0);
+    view(0.4);
+    assert_eq!(asked(), 0, "a pan needs no more");
+    core.free_memory();
+    meter.0.store(1_000_000_000, std::sync::atomic::Ordering::Relaxed);
+    // (the whole picture leaves the original in the engine's memory)
+    show(None);
+    asked();
+    let small = view(0.3);
+    assert!(asked() > 0);
+    view(0.4);
+    assert_eq!(asked(), 0, "nor here");
+    assert_eq!((small.width, small.height), (sharp.width, sharp.height));
+    let mean = |p: &super::Pixels| p.rgba.iter().map(|v| f64::from(*v)).sum::<f64>() / p.rgba.len() as f64;
+    assert!((mean(&small) - mean(&sharp)).abs() < 2.0, "{} and {}", mean(&small), mean(&sharp));
+    assert!(small.rgba != sharp.rgba, "made from fewer pixels");
+}
+
+/// Exported part by part, a photo is the one exported whole: no seam, the same size, a name of its own.
+#[test]
+fn an_export_without_much_memory_is_the_same() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("photo.dng");
+    std::fs::write(&file, bayer_dng(3600, 2400)).unwrap();
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    core.import_photos(json!({"paths": [file]}).to_string(), None).unwrap();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": [id]}));
+    for (control, value) in [("effects.clarity", 40.0), ("effects.dehaze", 20.0), ("light.shadows", 60.0), ("vignette.amount", -30.0)] {
+        core.set_control(control.into(), value).unwrap();
+    }
+    run(&core, "mask.add", json!({"kind": "radial", "center": [0.5, 0.5], "rx": 0.3, "ry": 0.3, "feather": 50.0}));
+    let mask = run(&core, "develop.get", json!({}))["masks"][0]["id"].clone();
+    run(&core, "mask.adjust", json!({"id": mask, "values": {"exposure": 1.0, "clarity": 30}}));
+    // (with pixels from far away, which not every part of the photo holds)
+    for (i, mode) in ["heal", "clone", "remove"].into_iter().enumerate() {
+        let y = 0.2 + 0.2 * i as f64;
+        run(&core, "spot.add", json!({"mode": mode, "points": [[0.12, y]], "size": 0.03, "feather": 50, "opacity": 100}));
+        run(&core, "spot.update", json!({"index": i, "source": [0.55, y]}));
+    }
+    // (across where two parts meet)
+    run(&core, "mask.adjust", json!({"id": mask, "values": {"lens_blur": 40}}));
+    run(&core, "develop.hdr", json!({"enabled": true}));
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let meter = std::sync::Arc::new(Meter(0.into(), 0.into()));
+    core.measure_memory(meter.clone());
+    for settings in [json!({"format": "png"}), json!({"format": "png", "bitDepth": 16}), json!({"format": "jpeg", "hdr": true, "quality": 95})] {
+        let export = |available: u64| {
+            meter.0.store(available, std::sync::atomic::Ordering::Relaxed);
+            let made = core.export_photos(vec![id], settings.to_string(), out.to_string_lossy().into_owned()).unwrap();
+            assert!(made.failed.is_empty(), "{:?}", made.failed);
+            assert_eq!(made.bytes, std::fs::metadata(&made.files[0]).unwrap().len());
+            (image::open(&made.files[0]).unwrap().into_rgb16(), std::fs::read(&made.files[0]).unwrap(), made.files[0].clone())
+        };
+        let ((whole, whole_file, name), (parts, parts_file, other)) = (export(0), export(2_000_000_000));
+        assert_ne!(name, other);
+        assert_eq!(whole.dimensions(), parts.dimensions());
+        let apart: Vec<_> = whole.as_raw().iter().zip(parts.as_raw()).map(|(a, b)| a.abs_diff(*b) / 257).collect();
+        let (far, mean) = (apart.iter().max().unwrap(), apart.iter().map(|v| f64::from(*v)).sum::<f64>() / apart.len() as f64);
+        // (a JPEG makes more of the least difference, here and there)
+        assert!(*far <= if settings["format"] == "jpeg" { 16 } else { 2 } && mean < 0.2, "{settings}: {far} of 255, {mean} on average");
+        let has_gain_map = |file: &[u8]| file.windows(5).any(|w| w == b"21496");
+        assert_eq!(has_gain_map(&whole_file), has_gain_map(&parts_file));
+    }
+}
+
+/// The middle of a photo, as large as its own pixels, for sharpness and noise.
+fn middle(core: &Core, photo: u64) -> Vec<u8> {
+    use super::{Overlay, Part, ViewRequest};
+    let part = Some(Part { x: 0.2, y: 0.2, width: 0.6, height: 0.6 });
+    let request =
+        ViewRequest { photo, max_width: 900, max_height: 900, draft: false, cropped: true, before: false, overlay: Overlay::None, part, proof: None };
+    core.view(request).unwrap().pixels.rgba
+}
+
+/// Each slider, to its middle and both its ends (a hue is the same at both): it changes the picture, or says that it does nothing yet. With what it shapes, it does.
+#[test]
+fn every_slider_does_something() {
+    let core = Core::demo();
+    let open = |photo: usize| run(&core, "library.select", json!({"ids": [core.grid()[photo].id]}));
+    let look = || middle(&core, core.develop().unwrap().photo);
+    // (one with fringes)
+    open(3);
+    let check = |now: &str, wanted: &dyn Fn(&str) -> bool| {
+        let (base, mut wrong) = (look(), vec![]);
+        for c in core.develop().unwrap().controls.into_iter().filter(|c| wanted(&c.id)) {
+            let changes = [c.min, f64::midpoint(c.min, c.max), c.max].into_iter().filter(|v| *v != c.value).any(|v| {
+                core.set_control(c.id.clone(), v).unwrap();
+                look() != base
+            });
+            core.set_control(c.id.clone(), c.value).unwrap();
+            if changes != c.works {
+                wrong.push(format!("{now}: {} {changes}", c.id));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:?}");
+    };
+    // What needs more than a slider: a switch of its own (below), a lens profile, a model, a screen that shows HDR.
+    let is_elsewhere = |id: &str| {
+        ["hdr.", "bw.", "lensBlur.", "negative.", "enhance.", "optics.profile", "optics.aiDefringe", "profile."].iter().any(|p| id.starts_with(p))
+    };
+    check("untouched", &|id| !is_elsewhere(id));
+    for (control, value) in [
+        ("curve.highlights", 40.0),
+        ("curve.shadows", -40.0),
+        ("grading.shadows.sat", 50.0),
+        ("grading.midtones.sat", 40.0),
+        ("grading.highlights.sat", 50.0),
+        ("grading.highlights.hue", 200.0),
+        ("grading.global.sat", 30.0),
+        ("vignette.amount", -60.0),
+        ("grain.amount", 50.0),
+        ("detail.sharpenAmount", 80.0),
+        ("detail.nrLuminance", 50.0),
+        ("detail.nrColor", 50.0),
+        ("optics.vignetting", 50.0),
+        ("optics.defringePurple", 15.0),
+        ("optics.defringeGreen", 15.0),
+    ] {
+        core.set_control(control.into(), value).unwrap();
+    }
+    check("edited", &|id| !is_elsewhere(id));
+    run(&core, "develop.hdr", json!({"enabled": true}));
+    check("HDR", &|id| id.starts_with("hdr.sdr"));
+    run(&core, "develop.merge", json!({"settings": {"lens_blur": {"enabled": true, "amount": 60}}}));
+    check("lens blur", &|id| id.starts_with("lensBlur."));
+    // Black and white: each colour in one of the photos that have it.
+    let mut idle: Vec<_> = core.develop().unwrap().controls.into_iter().map(|c| c.id).filter(|id| id.starts_with("bw.")).collect();
+    assert!(!idle.is_empty());
+    for photo in 0..4 {
+        open(photo);
+        run(&core, "develop.treatment", json!({"bw": true}));
+        let base = look();
+        idle.retain(|id| {
+            core.set_control(id.clone(), 100.0).unwrap();
+            let is_idle = look() == base;
+            core.set_control(id.clone(), 0.0).unwrap();
+            is_idle
+        });
+    }
+    assert!(idle.is_empty(), "{idle:?}");
+}
+
+#[test]
+fn every_slider_of_a_mask_does_something() {
+    let (core, id) = editing();
+    let look = || middle(&core, id);
+    for hdr in [false, true] {
+        run(&core, "develop.hdr", json!({"enabled": hdr}));
+        // (the second of two, as the last one made is the easy one)
+        for x in [0.4, 0.6] {
+            run(&core, "mask.add", json!({"kind": "radial", "center": [x, 0.5], "rx": 0.4, "ry": 0.4, "feather": 50.0}));
+        }
+        let masks = run(&core, "develop.get", json!({}))["masks"].clone();
+        for mask in masks.as_array().unwrap() {
+            let set = |key: &str, value: f64| run(&core, "mask.adjust", json!({"id": mask["id"], "values": {key: value}}));
+            for key in [
+                "exposure",
+                "contrast",
+                "highlights",
+                "shadows",
+                "whites",
+                "blacks",
+                "temp",
+                "tint",
+                "hue",
+                "saturation",
+                "texture",
+                "clarity",
+                "dehaze",
+                "sharpness",
+                "noise",
+                "moire",
+                "defringe",
+                "grain",
+                "color_sat",
+                "lens_blur",
+            ] {
+                let base = look();
+                set(key, 100.0);
+                assert!(look() != base, "{key}, HDR {hdr}");
+                set(key, 0.0);
+                assert!(look() == base, "{key} back, HDR {hdr}");
+            }
+            for (key, shaped) in
+                [("color_hue", "color_sat"), ("lens_blur_boost", "lens_blur"), ("lens_blur_transition", "lens_blur"), ("amount", "exposure")]
+            {
+                set(shaped, 60.0);
+                let base = look();
+                set(key, 50.0);
+                assert!(look() != base, "{key}, HDR {hdr}");
+                set(shaped, 0.0);
+            }
+        }
+        for mask in masks.as_array().unwrap() {
+            run(&core, "mask.delete", json!({"id": mask["id"]}));
+        }
+    }
+}
+
+/// Several at once without much memory: each file is its own photo, and one that can't be read stops none of the others.
+#[test]
+fn many_exports_without_much_memory_are_each_their_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let photos = [("a", 1200, 800), ("b", 800, 1200), ("gone", 900, 900), ("c", 1000, 600)];
+    let file = |name: &str| dir.path().join(format!("{name}.dng"));
+    for (name, w, h) in photos {
+        std::fs::write(file(name), bayer_dng(w, h)).unwrap();
+    }
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    core.import_photos(json!({"paths": photos.map(|p| file(p.0))}).to_string(), None).unwrap();
+    std::fs::remove_file(file("gone")).unwrap();
+    core.free_memory();
+    let ids: Vec<_> = core.grid().iter().map(|p| p.id).collect();
+    assert_eq!(ids.len(), 4);
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    core.measure_memory(std::sync::Arc::new(Meter(400_000_000.into(), 0.into())));
+    for round in 1..=2 {
+        let made = core.export_photos(ids.clone(), json!({"format": "jpeg"}).to_string(), out.to_string_lossy().into_owned()).unwrap();
+        assert_eq!((made.files.len(), made.failed.len()), (3, 1), "{made:?}");
+        for path in &made.files {
+            let name = std::path::Path::new(path).file_name().unwrap().to_string_lossy().into_owned();
+            let (_, w, h) = photos.iter().find(|p| name.starts_with(p.0)).unwrap();
+            assert_eq!(image::image_dimensions(path).unwrap(), (*w as u32, *h as u32), "{name}");
+        }
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 3 * round, "nothing replaced, nothing left over");
+    }
+}

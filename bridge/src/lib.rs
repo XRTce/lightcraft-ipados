@@ -23,7 +23,9 @@ mod library;
 mod listing;
 mod look;
 mod merge;
+mod original;
 mod output;
+mod parts;
 mod people;
 mod proof;
 mod scope;
@@ -46,6 +48,7 @@ pub use info::{InfoField, InfoKeyword, KeywordMarks, PhotoInfo, Place, TrackLine
 pub use library::{CatalogSummary, set_library_aside};
 pub use listing::{ListedFile, can_import};
 pub use look::{Look, PresetGroups};
+pub use original::MemoryMeter;
 pub use output::{Slide, SlideMotion, name_example, slide_motion};
 pub use people::{FaceBox, Person};
 pub use proof::{ProofProfile, SoftProof};
@@ -159,6 +162,8 @@ pub struct Core {
     /// Lock order: `session` before `watch`.
     watch: Mutex<Option<Watch>>,
     stages: view::Stages,
+    original: original::Original,
+    meter: Mutex<Option<Arc<dyn MemoryMeter>>>,
     /// Of a library that is not on disk.
     brackets: Mutex<merge::BracketEdits>,
 }
@@ -172,7 +177,14 @@ struct Watch {
 impl Core {
     fn new(session: Session) -> Arc<Self> {
         surface::offer_device();
-        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None), stages: view::Stages::default(), brackets: Mutex::default() })
+        Arc::new(Self {
+            session: Mutex::new(session),
+            watch: Mutex::new(None),
+            stages: view::Stages::default(),
+            original: original::Original::default(),
+            meter: Mutex::default(),
+            brackets: Mutex::default(),
+        })
     }
 
     /// Run `f` on the session, then tell the listener what it changed, with no lock held.
@@ -247,13 +259,19 @@ impl Core {
 
     /// Call on a memory warning: empties the caches.
     pub fn free_memory(&self) {
-        self.stages.clear();
+        self.free_stages();
         library::free_memory(&mut self.lock());
     }
 
     /// Let go of what only the next slider step needs: the editor was closed, or the app goes to the background.
     pub fn free_stages(&self) {
+        self.original.clear();
         self.stages.clear();
+    }
+
+    /// Ask `meter` before something large is loaded.
+    pub fn measure_memory(&self, meter: Arc<dyn MemoryMeter>) {
+        *self.meter.lock().unwrap_or_else(PoisonError::into_inner) = Some(meter);
     }
 
     /// Most of what the engine may keep in memory. Its own guess, a quarter of the memory, does not know iPadOS and assumes a
@@ -292,7 +310,9 @@ impl Core {
     /// Keep background work going: starts waiting tasks and takes in finished work. Call it about four times a
     /// second while it returns `true`, else every second or two.
     pub fn tick(&self, pace: Pace) -> Result<bool, CoreError> {
-        self.stages.rest(std::time::Instant::now());
+        if self.stages.rest(std::time::Instant::now()) {
+            self.original.clear();
+        }
         self.change(|s| match tasks::pump(s, pace) {
             Ok((pictures, busy)) => (Ok(busy), Some(pictures)),
             Err(e) => (Err(CoreError::Command(e.to_string())), None),

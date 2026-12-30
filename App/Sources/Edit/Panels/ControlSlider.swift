@@ -22,6 +22,7 @@ struct ControlSlider: View, Equatable {
             step: control.step, decimals: Int(control.decimals), track: control.track.style,
             position: isKelvin ? { sliderPosition(id: id, value: $0) } : nil, valueAt: isKelvin ? { sliderValue(id: id, position: $0) } : nil,
             onChange: { library.set(id, to: $0) }, onDrag: drag, onReset: { library.reset(id) })
+            .disabled(!control.works)
     }
 
     private func drag(_ begins: Bool) {

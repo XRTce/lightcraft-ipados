@@ -6,13 +6,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lightcraft_engine::activity::Cancel;
 use lightcraft_engine::catalog::PhotoId;
 use lightcraft_engine::export::{
-    Destination, Disk, ExportOptions, Resize, Watermark, draw_watermark, output_size, prepare_batch, prepare_export, run_batch, write_file_durable,
+    Conflict, Destination, Disk, ExportOptions, Resize, Watermark, draw_watermark, export_parallelism, output_size, prepare_batch, prepare_export,
+    run_batch, write_file_durable, write_file_new,
 };
-use lightcraft_engine::guard;
+use lightcraft_engine::{guard, memory};
 use lightcraft_raster::Rgba8;
 use serde_json::Value;
 
-use crate::{Core, CoreError, Part};
+use crate::{Core, CoreError, Part, parts};
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ExportFailure {
@@ -44,6 +45,7 @@ pub struct ExportSample {
 }
 
 const SAMPLE_EDGE: usize = 1600;
+const CANCELLED: &str = "cancelled";
 
 fn export_options(params: &str) -> Result<ExportOptions, CoreError> {
     let params: Value = serde_json::from_str(params).map_err(|e| CoreError::Command(format!("bad export settings: {e}")))?;
@@ -73,6 +75,9 @@ impl Core {
     pub fn export_sample(&self, ids: Vec<u64>, params: String) -> Result<ExportSample, CoreError> {
         let options = export_options(&params)?;
         let first = *ids.first().ok_or_else(|| CoreError::Command("no photos to export".into()))?;
+        let small = ExportOptions { resize: Some(Resize::long_edge(SAMPLE_EDGE as u32)), ..options.clone() };
+        let need = parts::whole(&self.lock(), PhotoId(first), &small);
+        self.has_room(need);
         let (item, sizes, sampled, watermark) = {
             let mut s = self.lock();
             let photos: Vec<_> = ids.iter().filter_map(|id| s.catalog.photo(PhotoId(*id))).collect();
@@ -111,32 +116,58 @@ impl Core {
         }
         let ids: Vec<_> = ids.into_iter().map(PhotoId).collect();
         let cancel = Arc::new(AtomicBool::new(false));
-        let (items, task) = {
+        let largest = {
+            let s = self.lock();
+            ids.iter().map(|id| parts::whole(&s, *id, &options)).max().unwrap_or(0)
+        };
+        // iPadOS ends an app that takes too much. Then the engine exports the photos tiny, which finds each its place and name, and what
+        // is written there is made part by part.
+        let by_parts = options.format.is_rendered() && !self.has_room(largest * export_parallelism(ids.len()) as u64);
+        let tiny = ExportOptions { resize: Some(Resize::long_edge(64)), limit_kb: None, watermark: None, hdr: false, ..options.clone() };
+        let (items, mut large, task) = {
             let mut s = self.lock();
-            let items = prepare_batch(&mut s, &ids, &options).map_err(CoreError::Command)?;
-            (items, s.activity.start("export", "Exporting", Cancel::Flag(cancel.clone())))
+            let items = prepare_batch(&mut s, &ids, if by_parts { &tiny } else { &options }).map_err(CoreError::Command)?;
+            let large: Vec<_> = if by_parts { ids.iter().map(|id| Some(parts::prepare(&mut s, *id, &options))).collect() } else { vec![] };
+            (items, large, s.activity.start("export", "Exporting", Cancel::Flag(cancel.clone())))
         };
         let total = items.len() as u64;
         let to = Destination { dir: folder, exact: None };
+        let at = std::cell::Cell::new(0);
         let progress = &mut |done: usize, name: &str| {
+            at.set(done);
             task.progress(done as u64, total);
             task.detail(name);
             !cancel.load(Ordering::Relaxed)
         };
-        let results = guard::catch("the export", || {
-            run_batch(items, &options, &to, &mut |path, bytes| write_file_durable(path, bytes), Disk::native(), false, progress)
-        })
-        .and_then(|r| r)
-        .map_err(CoreError::Command)?;
+        let mut sizes = std::collections::HashMap::new();
+        let write = &mut |path: &str, bytes: &[u8]| {
+            if !by_parts {
+                return write_file_durable(path, bytes);
+            }
+            let export = large.get_mut(at.get()).and_then(Option::take).ok_or("the file could not be written")?;
+            // (alone: the engine prepares the next photo meanwhile)
+            let _alone = memory::export_gate().acquire(usize::MAX);
+            let made = guard::catch("the export", || export?.run(|| self.available(), || cancel.load(Ordering::Relaxed)));
+            let file = made.and_then(|r| r)?.ok_or(CANCELLED)?;
+            sizes.insert(path.to_owned(), file.len() as u64);
+            if options.conflict == Conflict::Overwrite { write_file_durable(path, &file) } else { write_file_new(path, &file) }
+        };
+        let disk = if by_parts { Disk { publish_new: None, ..Disk::native() } } else { Disk::native() };
+        let results = guard::catch("the export", || run_batch(items, &options, &to, write, disk, false, progress))
+            .and_then(|r| r)
+            .map_err(CoreError::Command)?;
 
         let mut summary = ExportSummary { cancelled: cancel.load(Ordering::Relaxed), ..Default::default() };
         for r in &results {
             if let Some(error) = r["error"].as_str() {
+                if error == CANCELLED {
+                    continue;
+                }
                 let name = r["file"].as_str().unwrap_or_default().to_owned();
                 summary.failed.push(ExportFailure { photo: r["photo"].as_u64(), name, reason: error.to_owned() });
             } else if let Some(path) = r["path"].as_str() {
                 summary.files.push(path.to_owned());
-                summary.bytes += r["bytes"].as_u64().unwrap_or_default();
+                summary.bytes += sizes.get(path).copied().or(r["bytes"].as_u64()).unwrap_or_default();
             } else {
                 summary.skipped += 1;
             }

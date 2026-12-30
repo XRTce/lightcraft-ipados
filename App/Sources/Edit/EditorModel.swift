@@ -359,6 +359,8 @@ final class EditorModel {
                 }
             }
             guard let part = visible, !stale || draft else { return }
+            // (the original for a sharp part takes the room the photos around it would)
+            library.ahead.stop()
             // Never more pixels than the photo has.
             let scale = LoupeGeometry(bounds: pixels, aspect: map.aspect()).sharpness(zoom: zoom, native: map.nativeLongEdge(), displayScale: 1)
             let sharp = request(scale: scale, part), sharpKey = try await engine.viewKey(sharp, hdr: hdr)

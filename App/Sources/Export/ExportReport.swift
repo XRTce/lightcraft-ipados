@@ -17,7 +17,7 @@ nonisolated struct ExportReport: Equatable, Sendable {
         files += summary.files.map { URL(filePath: $0) }
         bytes += summary.bytes
         skipped += Int(clamping: summary.skipped)
-        failed += summary.failed.map { Failure(name: $0.name, reason: $0.reason) }
+        failed += summary.failed.map { Failure(name: $0.name, reason: translated($0.reason)) }
         cancelled = cancelled || summary.cancelled
     }
 

@@ -67,6 +67,11 @@ nonisolated enum Memory {
     }
 }
 
+/// Asked by the engine before it loads a large photo. (0 in the simulator, which has no limit.)
+nonisolated final class Meter: MemoryMeter {
+    func available() -> UInt64 { UInt64(os_proc_available_memory()) }
+}
+
 nonisolated struct Renderer: Decodable, Sendable {
     let available: Bool?
     let adapter: String?

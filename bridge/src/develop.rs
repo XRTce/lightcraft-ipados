@@ -75,6 +75,53 @@ pub struct DevelopControl {
     pub decimals: u8,
     pub value: f64,
     pub track: SliderTrack,
+    /// It does something as the photo is now: a vignette's midpoint does not while there is no vignette.
+    pub works: bool,
+}
+
+/// The sliders that only shape what others do, by how their ids begin: any of the others has to be on.
+const SHAPING: &[(&str, &[&str])] = &[
+    ("curve.split", &["curve.highlights", "curve.lights", "curve.darks", "curve.shadows"]),
+    ("grading.shadows.hue", &["grading.shadows.sat"]),
+    ("grading.midtones.hue", &["grading.midtones.sat"]),
+    ("grading.highlights.hue", &["grading.highlights.sat"]),
+    ("grading.global.hue", &["grading.global.sat"]),
+    ("grading.b", GRADES),
+    ("vignette.midpoint", &["vignette.amount"]),
+    ("vignette.roundness", &["vignette.amount"]),
+    ("vignette.feather", &["vignette.amount"]),
+    ("vignette.highlights", &["vignette.amount"]),
+    ("grain.size", &["grain.amount"]),
+    ("grain.roughness", &["grain.amount"]),
+    ("detail.sharpenRadius", &["detail.sharpenAmount"]),
+    ("detail.sharpenDetail", &["detail.sharpenAmount"]),
+    ("detail.sharpenMasking", &["detail.sharpenAmount"]),
+    ("detail.nrDetail", &["detail.nrLuminance"]),
+    ("detail.nrContrast", &["detail.nrLuminance"]),
+    ("detail.nrColorDetail", &["detail.nrColor"]),
+    ("detail.nrColorSmoothness", &["detail.nrColor"]),
+    ("optics.vignettingMidpoint", &["optics.vignetting"]),
+    ("optics.defringePurpleHue", &["optics.defringePurple"]),
+    ("optics.defringeGreenHue", &["optics.defringeGreen"]),
+    ("lensBlur.boost", &["lensBlur.amount"]),
+    ("lensBlur.transition", &["lensBlur.amount"]),
+];
+const GRADES: &[&str] = &[
+    "grading.shadows.sat",
+    "grading.shadows.lum",
+    "grading.midtones.sat",
+    "grading.midtones.lum",
+    "grading.highlights.sat",
+    "grading.highlights.lum",
+];
+
+fn works(d: &lightcraft_engine::develop::DevelopSettings, id: &str) -> bool {
+    let is_on = |id: &&str| controls::get(d, id).is_some_and(|v| v != 0.0);
+    if id == "curve.refineSaturation" {
+        let c = &d.curve;
+        return [&c.master, &c.red, &c.green, &c.blue].iter().any(|c| !c.is_empty()) || SHAPING[0].1.iter().any(is_on);
+    }
+    SHAPING.iter().find(|(shaping, _)| id.starts_with(shaping)).is_none_or(|(_, shaped)| shaped.iter().any(is_on))
 }
 
 /// The active photo's develop panel.
@@ -151,6 +198,7 @@ pub(crate) fn develop(s: &Session) -> Option<Develop> {
             decimals: c.decimals,
             value,
             track: c.track.into(),
+            works: works(&d, c.id),
         };
         match c.id {
             "wb.temp" if relative => DevelopControl {

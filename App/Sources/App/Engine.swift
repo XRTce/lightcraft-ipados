@@ -28,6 +28,7 @@ nonisolated final class Engine: Sendable {
         self.events = events
         core.listen(listener: Listener(events: continuation))
         core.setMemoryLimit(bytes: Memory.limit)
+        core.measureMemory(meter: Meter())
         thumbnails.maxConcurrentOperationCount = 3
         thumbnails.qualityOfService = .utility
     }

@@ -19983,6 +19983,17 @@
           }
         }
       }
+    },
+    "There is not enough memory for this photo's retouching. Export it smaller." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsspeicher reicht für die Retusche dieses Fotos nicht aus. Exportiere es kleiner."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

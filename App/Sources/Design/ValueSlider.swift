@@ -27,6 +27,7 @@ struct ValueSlider: View {
     @State private var nudging = KeyRun()
     @State private var width = 1.0
     @State private var typing = false
+    @Environment(\.isEnabled) private var isEnabled
     @State private var typed = ""
     @FocusState private var focused: Bool
 
@@ -89,6 +90,8 @@ struct ValueSlider: View {
             Slider(value: Binding { shown } set: { onChange($0) }, in: range, step: step) { Text(title) }.accessibilityValue(Text(number))
         }
         .accessibilityIdentifier("slider-\(title)")
+        .opacity(isEnabled ? 1 : 0.4)
+        .allowsHitTesting(isEnabled)
     }
 
     /// As people type numbers in their language, with or without a plus.
