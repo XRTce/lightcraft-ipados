@@ -416,6 +416,34 @@ fn a_found_subject_is_a_mask_every_render_uses_and_one_undo_step() {
     assert_eq!(run(&core, "develop.get", json!({}))["masks"][0]["components"].as_array().unwrap().len(), 1);
 }
 
+/// More taps on an object change what is selected, and nothing else of the mask.
+#[test]
+fn a_corrected_object_keeps_the_rest_of_its_mask() {
+    let core = Core::demo();
+    let id = ids(&core)[0];
+    run(&core, "library.select", json!({"ids": [id]}));
+    let half = |left: bool| super::Coverage { width: 2, height: 1, values: if left { vec![255, 0] } else { vec![255, 255] } };
+    let at = |x: f64| super::Position { x, y: 0.5 };
+    core.add_found_mask(id, super::FoundKind::Object, None, Some(at(0.2)), "Object".into(), half(true)).unwrap();
+    let mask = || run(&core, "develop.get", json!({}))["masks"][0].clone();
+    let number = mask()["id"].as_u64().unwrap() as u32;
+    run(&core, "mask.adjust", json!({"id": number, "values": {"exposure": 1.5}}));
+    let mut shape = mask()["components"][0]["shape"].clone();
+    shape["edge"] = json!(20.0);
+    run(&core, "mask.update", json!({"id": number, "component": 0, "shape": shape}));
+    let before = mask();
+
+    core.correct_found_object(id, number, 0, vec![at(0.2), at(0.8)], vec![at(0.5)], half(false)).unwrap();
+    let after = mask();
+    let shape = &after["components"][0]["shape"];
+    assert_eq!((shape["hint"].as_array().unwrap().len(), shape["exclude"].as_array().unwrap().len()), (2, 1));
+    assert_ne!(shape["seg"], before["components"][0]["shape"]["seg"]);
+    assert_eq!((&shape["edge"], &after["adjust"], &after["name"]), (&json!(20.0), &before["adjust"], &before["name"]));
+    run(&core, "edit.undo", json!({}));
+    assert_eq!(mask(), before);
+    assert!(core.correct_found_object(id, number, 1, vec![at(0.2)], vec![], half(true)).is_err());
+}
+
 /// What was found on the picture stays on it however the photo is turned and cropped.
 #[test]
 fn a_found_mask_lies_where_it_was_found_on_a_turned_and_cropped_photo() {

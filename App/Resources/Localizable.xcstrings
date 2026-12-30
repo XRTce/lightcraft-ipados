@@ -1360,6 +1360,16 @@
         }
       }
     },
+    "Add Area" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich hinzufügen"
+          }
+        }
+      }
+    },
     "Add Group" : {
       "localizations" : {
         "de" : {
@@ -8262,6 +8272,26 @@
         }
       }
     },
+    "iPadOS could not load its model for tapped objects, so only what stands out is found. Check the internet connection and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadOS konnte sein Modell zum Antippen von Objekten nicht laden. Deshalb wird nur gefunden, was sich deutlich abhebt. Prüfe die Internetverbindung und versuche es noch einmal."
+          }
+        }
+      }
+    },
+    "iPadOS is loading its model for tapped objects. This is only needed once." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadOS lädt sein Modell zum Antippen von Objekten. Das ist nur einmal nötig."
+          }
+        }
+      }
+    },
     "ISO" : {
       "localizations" : {
         "de" : {
@@ -11596,6 +11626,16 @@
         }
       }
     },
+    "Nothing would be left of the object, so it stays as it was." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Objekt bliebe nichts übrig, deshalb bleibt es, wie es war."
+          }
+        }
+      }
+    },
     "Notice" : {
       "localizations" : {
         "de" : {
@@ -14100,6 +14140,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle entfernen"
+          }
+        }
+      }
+    },
+    "Remove Area" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich entfernen"
           }
         }
       }
@@ -17270,6 +17320,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tippe auf den unbelichteten Film."
+          }
+        }
+      }
+    },
+    "Tap what does not belong to the object." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf das, was nicht zum Objekt gehört."
+          }
+        }
+      }
+    },
+    "Tap what is missing from the object." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf das, was beim Objekt fehlt."
           }
         }
       }

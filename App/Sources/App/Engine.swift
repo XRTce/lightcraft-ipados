@@ -351,6 +351,14 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, op: op?.rawValue, at: at, name: name, found: found) }
     }
 
+    /// The points of an object's mask and `found` lie on ``maskSource(_:longEdge:)``.
+    func correctObject(_ photo: UInt64, mask: Int, component: Int, points: [Position], excluding: [Position], found: Coverage) async throws {
+        try await on(commands) { [core] in
+            try core.correctFoundObject(
+                photo: photo, mask: UInt32(mask), component: UInt32(component), points: points, exclude: excluding, found: found)
+        }
+    }
+
     /// The cameras, lenses, people… of the library, most frequent first. `field` is one of `library.filter`'s.
     func facetValues(_ field: String) async throws -> [FacetValue] {
         try await on(commands) { [core] in try core.facetValues(field: field) }

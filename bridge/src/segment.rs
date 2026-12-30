@@ -4,9 +4,10 @@
 use std::sync::Arc;
 
 use lightcraft_engine::catalog::{Op, PhotoId};
-use lightcraft_engine::develop::{DevelopSettings, Mask, SegMask};
+use lightcraft_engine::develop::{DevelopSettings, Mask, MaskShape, SegMask};
 use lightcraft_engine::memory;
 use lightcraft_engine::segment::SUBJECT_PROMPT;
+use lightcraft_geom::Point;
 use serde_json::json;
 
 use crate::{Core, CoreError, Pixels, Position};
@@ -58,6 +59,17 @@ fn logits(c: &Coverage) -> Vec<f32> {
     out
 }
 
+fn segmentation(found: &Coverage) -> Result<SegMask, CoreError> {
+    if found.width == 0 || found.height == 0 || found.values.len() != found.width as usize * found.height as usize {
+        return Err(CoreError::Command("The selection has the wrong size.".into()));
+    }
+    // (half selected: what the engine takes for the edge)
+    if !found.values.iter().any(|v| *v > 127) {
+        return Err(CoreError::Command("Nothing was found in this photo.".into()));
+    }
+    Ok(SegMask::from_logits(SIDE, &logits(found)))
+}
+
 #[uniffi::export]
 impl Core {
     /// The picture to look for a selection in: the photo with its tones, but without crop, masks and lens corrections, so a
@@ -87,14 +99,7 @@ impl Core {
         name: String,
         found: Coverage,
     ) -> Result<(), CoreError> {
-        if found.width == 0 || found.height == 0 || found.values.len() != found.width as usize * found.height as usize {
-            return Err(CoreError::Command("The selection has the wrong size.".into()));
-        }
-        // (half selected: what the engine takes for the edge)
-        if !found.values.iter().any(|v| *v > 127) {
-            return Err(CoreError::Command("Nothing was found in this photo.".into()));
-        }
-        let seg = SegMask::from_logits(SIDE, &logits(&found));
+        let seg = segmentation(&found)?;
         let mut mask = match kind {
             FoundKind::Object => {
                 let p = at.unwrap_or(Position { x: 0.5, y: 0.5 });
@@ -126,6 +131,34 @@ impl Core {
                     added
                 }
             };
+            (done.map(drop).map_err(|e| CoreError::Command(e.to_string())), None)
+        })
+    }
+
+    /// Another selection for the object that is component `component` of mask `mask`: `points` lie on it and `exclude` do not, on
+    /// [`Core::mask_source`]'s picture. The rest of the mask stays. One undo step.
+    pub fn correct_found_object(
+        &self,
+        photo: u64,
+        mask: u32,
+        component: u32,
+        points: Vec<Position>,
+        exclude: Vec<Position>,
+        found: Coverage,
+    ) -> Result<(), CoreError> {
+        let new = segmentation(&found)?;
+        let on = |p: Vec<Position>| p.into_iter().map(|p| Point::new(p.x, p.y)).collect();
+        self.change(|s| {
+            if s.active() != Some(PhotoId(photo)) {
+                return (Err(CoreError::Command("Another photo is open now, so the mask was not changed.".into())), None);
+            }
+            let shape = s.develop_of(PhotoId(photo)).and_then(|d| {
+                let shape = &d.masks.iter().find(|m| m.id == mask)?.components.get(component as usize)?.shape;
+                let MaskShape::Object { edge, .. } = shape else { return None };
+                Some(MaskShape::Object { hint: on(points), exclude: on(exclude), seg: Some(new), detail: Vec::new(), edge: *edge })
+            });
+            let Some(shape) = shape else { return (Err(CoreError::Command("The mask is gone.".into())), None) };
+            let done = s.execute("mask.update", &json!({"id": mask, "component": component, "shape": shape}));
             (done.map(drop).map_err(|e| CoreError::Command(e.to_string())), None)
         })
     }

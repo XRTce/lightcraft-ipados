@@ -49,6 +49,8 @@ final class MaskTool {
         /// Draws a new gradient.
         case gradient(radial: Bool, MaskOp?)
         case object(MaskOp?)
+        /// More of the selected object, or less.
+        case correctObject(adds: Bool)
         case colors
         case pointColor
     }
@@ -81,6 +83,8 @@ final class MaskTool {
     var component: Int?
     var note: String?
     private(set) var isSearching = false
+    /// The system loads its model for tapped objects, once.
+    private(set) var isLoadingModel = false
     /// The Pencil's palette is open at this place of the loupe.
     var palette: CGPoint?
     /// The gradient under the finger, ahead of the engine.
@@ -137,7 +141,10 @@ final class MaskTool {
             erases = false
             hand = .brush
         case .linear, .radial: hand = .gradient(radial: kind == .radial, op)
-        case .object: hand = .object(op)
+        case .object:
+            hand = .object(op)
+            // (so it is there when the person has found the object)
+            if TapObject.isSupported { Task { try? await TapObject.prepare() } }
         case .colorRange:
             library.run(.addMask(.colorRange, op: op))
             hand = .colors
@@ -177,9 +184,14 @@ final class MaskTool {
             }
         let found: Coverage
         do {
-            found = try await FindSubject.coverage(of: try await engine.maskSource(photo, longEdge: 1536), looked, at: point)
+            let source = try await engine.maskSource(photo, longEdge: 1536)
+            if let point, let object = try? await tapped(source, [point]) {
+                found = object
+            } else {
+                found = try await FindSubject.coverage(of: source, looked, at: point)
+            }
         } catch let nothing as FindSubject.NothingFound {
-            if photo == editor.photo { note = nothing.localizedDescription }
+            if photo == editor.photo { note = lacksModel ? Self.noModel : nothing.localizedDescription }
             return
         } catch {
             // (the system's recognition does not run everywhere, for one not in every simulator)
@@ -195,6 +207,65 @@ final class MaskTool {
         guard photo == editor.photo else { return }
         await library.report { try await engine.addMask(photo, looked, op: op, at: point, name: name, found: found) }
         if kind == .object { hand = nil }
+    }
+
+    private static var noModel: String {
+        String(localized: "iPadOS could not load its model for tapped objects, so only what stands out is found. Check the internet connection and try again.")
+    }
+    /// The last tap had to do without the model.
+    @ObservationIgnored private var lacksModel = false
+
+    /// The object the points lie on. `nil`: this iPad has no model for it now, or it found nothing.
+    private func tapped(_ source: CGImage, _ points: [Position], excluding: [Position] = []) async throws -> Coverage? {
+        lacksModel = false
+        guard TapObject.isSupported else { return nil }
+        do {
+            // (it is there at once, but for the first time)
+            let slow = Task {
+                try await Task.sleep(for: .seconds(1))
+                isLoadingModel = true
+            }
+            defer {
+                slow.cancel()
+                isLoadingModel = false
+            }
+            try await TapObject.prepare()
+        } catch is TapObject.NoModel {
+            lacksModel = true
+            return nil
+        }
+        return try await TapObject.coverage(of: source, at: points, excluding: excluding)
+    }
+
+    /// The selected component is an object that more taps can correct.
+    var canCorrectObject: Bool {
+        guard TapObject.isSupported, let mask, let componentIndex else { return false }
+        let shape = mask.components[componentIndex].shape
+        return shape["kind"] == "object" && !shape["hint"].array.isEmpty
+    }
+
+    /// Select the object anew, with `point` on it or not.
+    private func correctObject(adds: Bool, at point: Position) async {
+        guard canCorrectObject, let mask, let index = componentIndex, let engine = library.engine, let photo = editor.photo else { hand = nil; return }
+        guard !isSearching else { return }
+        isSearching = true
+        defer { isSearching = false }
+        note = nil
+        let shape = mask.components[index].shape
+        func points(_ key: String) -> [Position] {
+            shape[key].array.compactMap { p in p["x"].double.flatMap { x in p["y"].double.map { Position(x: x, y: $0) } } }
+        }
+        let (on, off) = corrected(on: points("hint"), off: points("exclude"), adds: adds, at: point)
+        await library.report {
+            let source = try await engine.maskSource(photo, longEdge: 1536)
+            let found = try await tapped(source, on, excluding: off)
+            guard photo == editor.photo else { return }
+            guard let found else {
+                note = lacksModel ? Self.noModel : String(localized: "Nothing would be left of the object, so it stays as it was.")
+                return
+            }
+            try await engine.correctObject(photo, mask: mask.id, component: index, points: on, excluding: off, found: found)
+        }
     }
 
     func copyToSelected(_ mask: Edits.Mask) async {
@@ -333,7 +404,7 @@ final class MaskTool {
         case .gradient(let radial, let op):
             let index = op == nil ? 0 : mask?.components.count ?? 0
             action = .drawGradient(from: p, at: touch.location, radial: radial, op: op, component: index, isMade: false)
-        case .colors, .pointColor, .object:
+        case .colors, .pointColor, .object, .correctObject:
             action = .takeColors
             area = (touch.position, touch.position)
         case .brush, nil:
@@ -442,6 +513,7 @@ final class MaskTool {
         guard ends.count == 2 else { return }
         switch hand {
         case .object(let op): if let p = onMask(touch) { Task { await find(.object, op, at: p) } }
+        case .correctObject(let adds): if let p = onMask(touch) { Task { await correctObject(adds: adds, at: p) } }
         case .pointColor:
             if let mask { library.run(.pickMaskPointColor(mask.id, at: ends[1])) }
             hand = nil
@@ -467,6 +539,15 @@ final class MaskTool {
         }
         return true
     }
+}
+
+/// The points of an object after one more tap. It takes the place of an earlier one the other way at the same spot, but the object
+/// keeps at least one point.
+nonisolated func corrected(on: [Position], off: [Position], adds: Bool, at point: Position) -> (on: [Position], off: [Position]) {
+    let elsewhere = { (p: Position) in hypot(p.x - point.x, p.y - point.y) > 0.02 }
+    if adds { return (on + [point], off.filter(elsewhere)) }
+    let left = on.filter(elsewhere)
+    return (left.isEmpty ? on : left, off + [point])
 }
 
 /// A brush component with all its strokes somewhere else.

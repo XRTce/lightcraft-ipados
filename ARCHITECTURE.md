@@ -22,6 +22,7 @@ engine/            LightCraft, unmodified, a submodule pinned to one commit
 | UniFFI, not a hand-written C interface | Safe and generated. MPL-2.0, used unmodified |
 | iPadOS 26 at least | One design language, the system's menu bar and continued background tasks |
 | No Swift dependencies | Apple's frameworks cover the need |
+| Apple's Vision finds subjects, people and objects | Nothing in the app to download or license, and photos stay on the iPad. Tapping any object needs iPadOS 27, which loads the model once; iPadOS 26 finds only what stands out. No simulator runs that model |
 | Nothing that needs a paid developer account | Builds are unsigned and signed by each person with SideStore |
 | HEIC through the engine's `heif` feature | Works from file paths. Look at HEVC patents again before any store release |
 

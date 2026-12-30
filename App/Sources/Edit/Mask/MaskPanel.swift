@@ -107,11 +107,17 @@ struct MaskPanel: View {
                     Button("Show") { tool.hidesMasks = false }.frame(minHeight: Design.row)
                 }
             }
-            if tool.isSearching { HStack { ProgressView(); Text("Finding it in the photo…") } }
+            if tool.isLoadingModel {
+                HStack { ProgressView(); Text("iPadOS is loading its model for tapped objects. This is only needed once.") }
+            } else if tool.isSearching {
+                HStack { ProgressView(); Text("Finding it in the photo…") }
+            }
             switch tool.hand {
             case .gradient(let radial, _):
                 hint(radial ? "Drag from the middle of the area outwards." : "Drag from where the edit is full to where it ends.")
             case .object: hint("Tap an object in the photo.")
+            case .correctObject(true): hint("Tap what is missing from the object.")
+            case .correctObject(false): hint("Tap what does not belong to the object.")
             case .colors: hint("Tap a color, or drag over an area with the colors. Each adds to the selection.")
             case .pointColor: hint("Tap the color to change.")
             case .brush, nil: EmptyView()
@@ -288,7 +294,17 @@ private struct MaskShapeControls: View {
                     }
                     .font(.subheadline)
                     .frame(minHeight: Design.row)
-                case "object", "prompt": slider("Edge", "edge", shape, range: -100...100)
+                case "object", "prompt":
+                    if tool.canCorrectObject {
+                        HStack {
+                            correct("Add Area", "plus.circle", adds: true)
+                            Spacer()
+                            correct("Remove Area", "minus.circle", adds: false)
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: Design.row)
+                    }
+                    slider("Edge", "edge", shape, range: -100...100)
                 default: EmptyView()
                 }
             }
@@ -307,6 +323,13 @@ private struct MaskShapeControls: View {
             onChange: { value in
                 tool.set(field, limit.map { (value / scale).clamped(to: $0) } ?? value / scale)
             }, onDrag: { tool.drag($0, tintStays: true) })
+    }
+
+    private func correct(_ title: LocalizedStringKey, _ symbol: String, adds: Bool) -> some View {
+        let isOn = tool.hand == .correctObject(adds: adds)
+        return Button(title, systemImage: isOn ? symbol + ".fill" : symbol) { tool.hand = isOn ? nil : .correctObject(adds: adds) }
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+            .accessibilityIdentifier(adds ? "object-add" : "object-remove")
     }
 
     private func setInvert(_ shape: JSON, _ index: Int, _ on: Bool) {

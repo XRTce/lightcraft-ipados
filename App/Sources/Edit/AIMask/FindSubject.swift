@@ -75,15 +75,7 @@ nonisolated enum FindSubject {
     }
 
     private static func read(_ mask: CIImage, _ kind: FoundKind) throws -> Coverage {
-        let width = Int(mask.extent.width), height = Int(mask.extent.height)
-        var values = Data(count: width * height)
-        // (a mask is numbers, not colours: no colour management)
-        let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
-        values.withUnsafeMutableBytes { bytes in
-            guard let start = bytes.baseAddress else { return }
-            context.render(mask, toBitmap: start, rowBytes: width, bounds: mask.extent, format: .R8, colorSpace: nil)
-        }
-        guard values.contains(where: { $0 > 127 }) else { throw NothingFound(kind: kind) }
-        return Coverage(width: UInt32(width), height: UInt32(height), values: values)
+        guard let coverage = Coverage(mask: mask) else { throw NothingFound(kind: kind) }
+        return coverage
     }
 }
