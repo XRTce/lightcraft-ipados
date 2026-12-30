@@ -261,7 +261,8 @@ final class LibraryActionsTests: XCTestCase {
         cells.element(boundBy: 2).tap()
         XCTAssertTrue(app.staticTexts["2 Selected"].firstMatch.waitForExistence(timeout: 10))
         app.collectionViews["Sidebar"].firstMatch.swipeUp()
-        cells.element(boundBy: 2).press(forDuration: 1, thenDragTo: album)
+        // (slowly: a simulator that lags has the finger up before the photos follow it)
+        cells.element(boundBy: 2).press(forDuration: 1, thenDragTo: album, withVelocity: .slow, thenHoldForDuration: 2)
         let filled = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'album-Swept' AND (label CONTAINS '2' OR value CONTAINS '2')"))
         XCTAssertTrue(filled.firstMatch.waitForExistence(timeout: 10), "both photos are in the album: \(album.debugDescription)")
     }

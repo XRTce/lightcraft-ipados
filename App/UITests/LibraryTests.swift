@@ -63,6 +63,8 @@ final class LibraryTests: XCTestCase {
 
     @MainActor
     func testCreateFillAndDeleteAnAlbum() {
+        // (on GitHub's simulators every menu can take a minute)
+        executionTimeAllowance = 900
         let app = launch()
         if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["add-album"].firstMatch.waitForExistence(timeout: 10))
