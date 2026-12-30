@@ -154,6 +154,9 @@ struct ColorWheel: View {
         .accessibilityIdentifier("color-wheel")
     }
 
+    /// The angle of a place seen from the middle. (On its own: Xcode 26.3 cannot choose between `CGFloat` and `Double` in the closure.)
+    private func degrees(_ y: CGFloat, _ x: CGFloat) -> Double { atan2(Double(y), Double(x)) * 180 / Double.pi }
+
     private func point(_ hue: Double, _ saturation: Double, _ radius: Double) -> CGPoint {
         let angle = hue * .pi / 180
         return CGPoint(x: cos(angle) * saturation / 100 * radius, y: -sin(angle) * saturation / 100 * radius)
@@ -168,10 +171,10 @@ struct ColorWheel: View {
             onDrag(true)
         } onMoved: { touch, way in
             guard let start else { return }
-            if start.onRim { return set(atan2(radius - touch.y, touch.x - radius) * 180 / .pi, shown.saturation) }
+            if start.onRim { return set(degrees(radius - touch.y, touch.x - radius), shown.saturation) }
             let at = CGPoint(x: start.point.x + way.width, y: start.point.y + way.height)
             let distance = hypot(at.x, at.y)
-            set(distance < 1 ? shown.hue : atan2(-at.y, at.x) * 180 / .pi, distance / radius * 100)
+            set(distance < 1 ? shown.hue : degrees(-at.y, at.x), distance / radius * 100)
         } onEnded: {
             guard start != nil else { return }
             start = nil

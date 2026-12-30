@@ -44,6 +44,17 @@ struct KeywordManagerView: View {
 
     private var all: [KeywordNode] { tree?.flatMap(\.all) ?? [] }
 
+    // (on their own: Xcode 26.3 gives up on the whole body otherwise)
+    private var creatingTitle: LocalizedStringKey {
+        guard let parent = creating?.parent else { return "New Keyword" }
+        return "New Keyword in “\(Keywords.shown(parent))”"
+    }
+
+    /// Every keyword except those being moved and what is inside them.
+    private func places(for target: Target) -> [KeywordNode] {
+        all.filter { candidate in !target.keywords.contains { candidate.path == $0 || candidate.path.hasPrefix($0 + "|") } }
+    }
+
     var body: some View {
         ScrollViewReader { list in
             List(selection: $chosen) {
@@ -62,7 +73,7 @@ struct KeywordManagerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task(id: library.history) { await load() }
-        .alert(creating?.parent.map { "New Keyword in “\(Keywords.shown($0))”" } ?? "New Keyword", isPresented: Binding { creating != nil } set: { if !$0 { creating = nil } }) {
+        .alert(creatingTitle, isPresented: Binding { creating != nil } set: { if !$0 { creating = nil } }) {
             TextField("Name", text: $name).autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
             Button("Add", action: create).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -70,7 +81,7 @@ struct KeywordManagerView: View {
         .sheet(item: $editing) { KeywordForm(keyword: $0.path, isShortcut: marks.shortcut.contains($0.path), shortcut: marks.shortcut) { Task { await load() } } }
         .sheet(item: $target) { target in
             KeywordChooser(
-                title: target.merges ? "Merge Into" : "Move Into", keywords: all.filter { candidate in !target.keywords.contains { candidate.path == $0 || candidate.path.hasPrefix($0 + "|") } },
+                title: target.merges ? "Merge Into" : "Move Into", keywords: places(for: target),
                 offersTop: !target.merges
             ) { place in
                 if target.merges { if let place { change(.mergeKeywords(target.keywords, into: place)) } } else { change(.moveKeywords(target.keywords, into: place)) }

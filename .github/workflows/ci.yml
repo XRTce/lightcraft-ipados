@@ -50,11 +50,13 @@ jobs:
         run: cargo test --locked --lib every_desktop_shortcut_has_an_answer
         working-directory: bridge
 
+  # The Macs are ARM ones: on Intel the simulator is so slow that tests run into their time limits. When none is free, GitHub
+  # cancels the job after 15 minutes: then nothing is wrong with the change, run it again later.
   build:
-    name: App (build)
-    # Intel: GitHub cancels jobs for its ARM Macs when none is free, for days in December 2026. These have Xcode 26.6.
-    runs-on: macos-26-intel
-    timeout-minutes: 120
+    name: App (build and unit tests)
+    runs-on: macos-15
+    timeout-minutes: 90
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app }
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ inputs.ref }}', submodules: true, persist-credentials: false }
@@ -71,28 +73,29 @@ jobs:
           tar -C build/DerivedData/Build -czf build/products.tgz Products
       - uses: actions/upload-artifact@v7
         with: { name: products, path: build/products.tgz, retention-days: 3 }
+      - run: scripts/test-built.sh LightCraftPadTests
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: results unit, path: build/results, if-no-files-found: ignore, retention-days: 7 }
 
   test:
     name: App (${{ matrix.part.name }})
     needs: build
-    runs-on: macos-26-intel
+    runs-on: macos-15
     timeout-minutes: 120
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app }
     strategy:
       fail-fast: false
       matrix:
         part:
-          - { name: unit, only: LightCraftPadTests }
-          - { name: library, only: LightCraftPadUITests/LibraryTests LightCraftPadUITests/LibraryActionsTests LightCraftPadUITests/SmokeTests LightCraftPadUITests/ShellTests }
-          - { name: editor, only: LightCraftPadUITests/EditTests LightCraftPadUITests/ToolsTests LightCraftPadUITests/ToolTourTests }
-          - { name: in and out, only: LightCraftPadUITests/OutputTests LightCraftPadUITests/DeliveryTests LightCraftPadUITests/InfoTests LightCraftPadUITests/DataScreensTests }
-          - { name: languages and sizes, only: LightCraftPadUITests/GermanTests LightCraftPadUITests/LookTests }
+          - { name: library, only: LibraryTests LibraryActionsTests SmokeTests ShellTests LookTests GermanTests WayBackTests }
+          - { name: editor and output, only: EditTests ToolsTests ToolTourTests OutputTests DeliveryTests InfoTests DataScreensTests }
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ inputs.ref }}', persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: products, path: build }
-      - run: scripts/ci-tools.sh
-      - run: scripts/test-built.sh ${{ matrix.part.only }}
+      - run: scripts/test-built.sh $(printf 'LightCraftPadUITests/%s ' ${{ matrix.part.only }})
       - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: 'results ${{ matrix.part.name }}', path: build/results, if-no-files-found: ignore }
+        if: failure()
+        with: { name: 'results ${{ matrix.part.name }}', path: build/results, if-no-files-found: ignore, retention-days: 7 }

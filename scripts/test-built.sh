@@ -13,7 +13,7 @@ only=(); for t in "$@"; do only+=("-only-testing:$t"); done
 rm -rf build/results; mkdir -p build/results
 status=0
 xcodebuild test-without-building -xctestrun "$run" -destination "platform=iOS Simulator,name=$device" \
-  -resultBundlePath build/results/tests.xcresult -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
+  -resultBundlePath build/results/tests.xcresult -test-timeouts-enabled YES -maximum-test-execution-time-allowance 480 \
   -retry-tests-on-failure -test-iterations 2 "${only[@]}" >build/results/log 2>&1 || status=$?
 grep 'error:' build/results/log | cut -c1-400 | sort -u | head -30
 xcrun xcresulttool get test-results summary --path build/results/tests.xcresult --compact | python3 -c '

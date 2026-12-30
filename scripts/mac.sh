@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything on your own Mac with one command, from any state of the checkout. Needs Xcode 26.6 or newer and Homebrew.
+# Everything on your own Mac with one command, from any state of the checkout. Needs Xcode 26.3 or newer and Homebrew.
 #   mac.sh test   build, run all tests in the iPad simulator, show the screenshots
 #   mac.sh open   build for your iPad and open the project in Xcode: pick your team once, press Run
 #   mac.sh ipa    build the unsigned .ipa and show it in Finder

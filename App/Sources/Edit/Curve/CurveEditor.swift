@@ -270,7 +270,7 @@ private struct RegionCurve: View {
             library.beginDrag()
         } onMoved: { _, way in
             guard let dragged else { return }
-            let value = dragged.from - way.height / size.height * 200
+            let value: Double = dragged.from - Double(way.height / size.height) * 200
             library.set(dragged.control, to: value.rounded().clamped(to: -100...100))
         } onEnded: {
             guard dragged != nil else { return }

@@ -211,7 +211,7 @@ private struct CropTouches: UIViewRepresentable {
         }
 
         @objc func pinch(_ pinch: UIPinchGestureRecognizer) { follow(pinch) { touches.tool.turn(zoom: pinch.scale) } }
-        @objc func turn(_ turn: UIRotationGestureRecognizer) { follow(turn) { touches.tool.turn(degrees: turn.rotation * 180 / .pi) } }
+        @objc func turn(_ turn: UIRotationGestureRecognizer) { follow(turn) { touches.tool.turn(degrees: Double(turn.rotation) * 180 / Double.pi) } }
 
         /// Pinch and rotation make one change together.
         private func follow(_ gesture: UIGestureRecognizer, _ change: () -> Void) {
