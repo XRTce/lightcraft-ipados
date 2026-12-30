@@ -36,6 +36,7 @@ struct MaskPanel: View {
                 }
                 .padding(.bottom, 24)
             }
+            .remembersScroll("mask")
         }
         .overlay {
             if tool.masks.isEmpty, tool.hand == nil, !tool.isSearching {

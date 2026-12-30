@@ -72,7 +72,8 @@ final class EditTests: XCTestCase {
         app.buttons["tool-presets"].tap()
         let look = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'look-'")).firstMatch
         XCTAssertTrue(look.waitForExistence(timeout: 30))
-        look.tap()
+        // (iPadOS 26 calls these pictures not hittable, though a finger hits them)
+        look.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
         XCTAssertTrue(app.sliders.matching(NSPredicate(format: "label ENDSWITH 'Amount'")).firstMatch.waitForExistence(timeout: 30))
         keep("edit-presets")
 

@@ -33,6 +33,7 @@ struct InfoPanel: View {
                     .padding(.top, 60)
             }
         }
+        .remembersScroll("info", isReady: info != nil)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("info-panel")
         .task(id: key) {

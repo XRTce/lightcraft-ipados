@@ -6,9 +6,16 @@ extension LibraryModel {
         Task {
             for call in calls {
                 guard let answer = await ask(call, as: JSON.self) else { return }
+                if call.id == "photo.delete", let count = answer["changed"].double { notice = Self.deleted(Int(count)) }
                 if let text = leftOut(by: call, answer) { failure = text }
             }
         }
+    }
+
+    static func deleted(_ count: Int) -> String {
+        // (apart from the rest: what is counted is read as markdown)
+        let photos = counted("^[\(count) photo](inflect: true)")
+        return String(localized: "Deleted: \(photos)")
     }
 
     /// `ids` `nil`: the engine's selection.

@@ -43,8 +43,7 @@ final class ShellTests: XCTestCase {
     func testTypingIsNotACommand() {
         let app = launch()
         // (as the very first key after a launch, iPadOS keeps Cmd+F to itself)
-        app.typeKey("l", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 20))
+        app.openSidebarByKey()
         app.typeKey("l", modifierFlags: [.command, .shift])
         app.typeKey("f", modifierFlags: .command)
         let field = app.searchFields.firstMatch
@@ -57,8 +56,7 @@ final class ShellTests: XCTestCase {
     @MainActor
     func testSettings() {
         let app = launch()
-        app.typeKey("l", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 20), "the sidebar opens by keyboard")
+        app.openSidebarByKey()
         app.buttons["settings"].tap()
         XCTAssertTrue(app.buttons["settings-done"].waitForExistence(timeout: 20))
         keep("settings")
@@ -68,7 +66,7 @@ final class ShellTests: XCTestCase {
         keep("settings-preferences")
         creator.tap()
         creator.typeText("Ada")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.goBack()
         app.buttons["settings-preferences"].tap()
         XCTAssertTrue(creator.waitForExistence(timeout: 20))
         XCTAssertEqual(creator.value as? String, "Ada", "kept by the library")
@@ -78,7 +76,9 @@ final class ShellTests: XCTestCase {
     @MainActor
     func testTwoWindowsStayInSync() {
         let app = launch()
-        let cell = app.descendants(matching: .any).matching(identifier: "photo-cell").firstMatch
+        // (by its name: the first cell is another one later)
+        let cells = app.descendants(matching: .any).matching(identifier: "photo-cell"), name = cells.firstMatch.label
+        let cell = cells.matching(NSPredicate(format: "label == %@", name)).firstMatch
         cell.press(forDuration: 1.2)
         let open = app.buttons["Open in New Window"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))

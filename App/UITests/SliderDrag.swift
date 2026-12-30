@@ -44,11 +44,36 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
+    /// A row of the sidebar. (iPadOS 26 gives the row's picture the same identifier, and calls it not hittable.)
+    @MainActor
+    func row(_ identifier: String, _ title: String) -> XCUIElement {
+        descendants(matching: .any).matching(identifier: identifier).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
+    /// Opens the sidebar by its key. (iPadOS 26 can keep the first menu key after a launch to itself.)
+    @MainActor
+    func openSidebarByKey() {
+        for _ in 0..<3 where !buttons["settings"].firstMatch.exists {
+            typeKey("l", modifierFlags: [.command, .shift])
+            _ = buttons["settings"].firstMatch.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(buttons["settings"].firstMatch.exists, "the sidebar opens by keyboard")
+    }
+
+    /// The back button in front: under a sheet, the window has one as well.
+    @MainActor
+    func goBack() {
+        let back = buttons.matching(identifier: "BackButton").allElementsBoundByIndex.last(where: \.isHittable)
+        (back ?? navigationBars.buttons.firstMatch).tap()
+    }
+
     /// Scrolls the front list until `element` can be touched: a list makes its rows only when they come near.
     @MainActor
     func reveal(_ element: XCUIElement, down: Bool = false) {
         for _ in 0..<15 where !(element.exists && element.isHittable) {
-            guard let list = collectionViews.allElementsBoundByIndex.last(where: \.isHittable) else { return }
+            // (iPadOS 26 calls a list not hittable when a control lies in its middle: then the last one is in front)
+            let lists = collectionViews.allElementsBoundByIndex
+            guard let list = lists.last(where: \.isHittable) ?? lists.last else { return }
             // (a drag that ends at rest: a swipe runs on and passes rows in a small window)
             let (from, to) = down ? (0.3, 0.8) : (0.8, 0.3)
             list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: from)).press(

@@ -47,7 +47,7 @@ struct ToolGeometryTests {
         // A place of the photo, turned by the angle as the engine does it…
         let place = (x: 0.42, y: 0.55), a = angle * .pi / 180
         let v = (x: (place.x - 0.5) * photo.width, y: (place.y - 0.5) * photo.height)
-        let turned = (x: (v.x * cos(a) - v.y * sin(a)) / photo.width + 0.5, y: (v.x * sin(a) + v.y * cos(a)) / photo.height + 0.5)
+        let turned: (x: Double, y: Double) = (x: (v.x * cos(a) - v.y * sin(a)) / photo.width + 0.5, y: (v.x * sin(a) + v.y * cos(a)) / photo.height + 0.5)
         let expected = frame.point(turned)
         // …is where the picture, which already is mirrored, shows it when it is turned on screen.
         let mirrored = (x: v.x * (flips.0 ? -1 : 1) * frame.scale, y: v.y * (flips.1 ? -1 : 1) * frame.scale), s = frame.seen(angle) * .pi / 180

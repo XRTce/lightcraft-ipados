@@ -29,6 +29,7 @@ struct RemovePanel: View {
                 }
                 .padding([.horizontal, .bottom], Design.margin)
             }
+            .remembersScroll("remove")
         }
         .sheet(isPresented: $showsPencil) { PencilSettingsView(pencil: editor.pencil) }
     }

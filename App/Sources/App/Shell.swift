@@ -24,21 +24,28 @@ struct ShellView: View {
                     }
                 }
         } detail: {
-            switch router.place {
-            case .photos:
-                NavigationStack(path: $router.path) {
-                    LibraryView(zoom: zoom)
-                        .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library).zoomsFromGrid(in: zoom) }
+            // One stack for every page: SwiftUI stops the app when a stack with a path of another kind, or none, takes over from
+            // one that still shows a photo.
+            NavigationStack(path: $router.path) {
+                ZStack {
+                    switch router.place {
+                    case .photos: LibraryView(zoom: zoom)
+                    case .people: PeopleView(library: library) { router.place = .photos }
+                    case .map: PhotoMapView { router.place = .photos }
+                    case .brackets: BracketsView()
+                    }
                 }
-            case .people: NavigationStack { PeopleView(library: library) { router.place = .photos } }
-            case .map: NavigationStack { PhotoMapView { router.place = .photos } }
-            case .brackets: NavigationStack { BracketsView() }
+                .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library).zoomsFromGrid(in: zoom) }
             }
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minX + $0.safeAreaInsets.leading > 100 } action: { router.isSidebarBeside = $0 }
         }
         .window(router)
         .onChange(of: width, initial: true) { router.isCompact = width == .compact }
         .task(id: library.albums) { if library.engine != nil { await Spotlight.show(library.albums) } }
-        .onChange(of: router.path.isEmpty) { _, isGrid in router.sidebar = isGrid ? .automatic : .detailOnly }
+        .onChange(of: router.path.isEmpty) { _, isPage in
+            router.sidebar = isPage ? .automatic : .detailOnly
+            if isPage { library.setAutoSync(false) }
+        }
         .task(id: library.photos.isEmpty) { restore() }
         .onChange(of: router.editor?.photo) { _, now in photo = now.map(String.init) ?? "" }
         .onChange(of: router.place) { place = router.place }

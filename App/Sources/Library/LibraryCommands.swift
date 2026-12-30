@@ -80,8 +80,15 @@ nonisolated extension Call {
 
     // MARK: Photos
 
-    static func delete(_ ids: [UInt64]?) -> Call { on(ids, "photo.delete") }
+    /// A closed stack goes whole: it is one photo in the grid.
+    static func delete(_ ids: [UInt64]?) -> Call {
+        var call = on(ids, "photo.delete")
+        call.parameters["stacks"] = true
+        return call
+    }
     static func restore(_ ids: [UInt64]?) -> Call { on(ids, "photo.restore") }
+    /// Afterwards nothing is chosen: the engine would choose the next photo, which nobody did, and a tap on it would leave it out.
+    static let deleteChosen = [delete(nil), selectNone]
     static func deletePermanently(_ ids: [UInt64]?) -> Call { on(ids, "photo.deletePermanently") }
     static let emptyRecentlyDeleted = Call("library.emptyRecentlyDeleted")
     static func rotate(right: Bool, _ ids: [UInt64]?) -> Call { on(ids, right ? "photo.rotateRight" : "photo.rotateLeft") }

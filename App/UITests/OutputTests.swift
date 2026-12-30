@@ -51,7 +51,8 @@ final class OutputTests: XCTestCase {
         layout("Free Placement")
         for _ in 0..<2 {
             app.reveal(any["print-add-size"].firstMatch)
-            let size = app.buttons.matching(NSPredicate(format: "label CONTAINS '×' AND NOT label CONTAINS 'Paper'")).element(boundBy: 2)
+            // (a small one: with inches, two of the third size need two pages)
+            let size = app.buttons.matching(NSPredicate(format: "label CONTAINS '×' AND NOT label CONTAINS 'Paper'")).element(boundBy: 3)
             // (a tap while the last menu closes only closes it)
             for _ in 0..<3 where !size.exists {
                 any["print-add-size"].firstMatch.tap()

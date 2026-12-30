@@ -34,6 +34,7 @@ struct CropPanel: View {
                 Divider()
                 PanelSection(String(localized: "Perspective"), id: "crop.perspective") { perspective }
             }
+            .remembersScroll("crop")
             Divider()
             HStack {
                 Button("Cancel") { tool.cancel() }.accessibilityIdentifier("crop-cancel").keyboardShortcut(.cancelAction)

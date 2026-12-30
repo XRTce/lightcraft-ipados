@@ -35,6 +35,7 @@ struct PeopleView: View {
             }
             .padding()
         }
+        .remembersScroll("people", isReady: model.unnamed != nil && model.progress != nil)
         .navigationTitle("People")
         .environment(model)
         .task { await model.watch() }

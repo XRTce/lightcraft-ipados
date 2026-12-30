@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import UIKit
 
@@ -8,22 +9,28 @@ final class Router {
     /// What the big part of the window shows.
     nonisolated enum Place: String, Sendable { case photos, people, map, brackets }
 
-    /// People and the map have a stack of their own. One that takes over while the photos' stack still shows an editor
-    /// inherits a path it cannot read, and SwiftUI stops the app: so the editor closes first, whoever changes this.
-    /// (In `willSet`: a new `path` leads back to the photos.)
+    /// The editor lies over the page it was opened from, and closes when another takes over, whoever changes this.
     var place = Place.photos {
-        willSet { if newValue != .photos, !path.isEmpty { path = [] } }
+        willSet { if newValue != place, !path.isEmpty { path = [] } }
     }
+    /// How far each page and panel was scrolled, by name. See `remembersScroll`.
+    @ObservationIgnored var scrolled: [String: Double] = [:]
+    /// Where the grid was in each source.
+    @ObservationIgnored let grids = GridPositions()
+    /// The part of the map last seen.
+    @ObservationIgnored var mapRegion: MKCoordinateRegion?
     /// A photo the map shows when it opens.
     var mapped: UInt64?
-    /// The photo open in the editor, on top of the grid. Setting it always leads back to the photos.
+    /// The photo open in the editor, on top of the grid. `edit` opens one.
     var path: [UInt64] = [] {
         didSet {
-            if place != .photos { place = .photos }
             turn(to: .detail)
         }
     }
     var sidebar = NavigationSplitViewVisibility.automatic
+    /// The sidebar stands beside the page, not over it: measured, as `automatic` does not say which it is.
+    var isSidebarBeside = false
+    var showsSidebar: Bool { sidebar == .automatic ? isSidebarBeside : sidebar != .detailOnly }
     /// What a narrow window shows, where sidebar and photos take turns.
     var column = NavigationSplitViewColumn.detail
     /// Metadata beside the grid.
@@ -60,6 +67,7 @@ final class Router {
 
     init(isPhotoWindow: Bool = false) { self.isPhotoWindow = isPhotoWindow }
 
+    /// Over the page that is on screen, so that Back leads there again.
     func edit(_ photo: UInt64) { path = [photo] }
 
     func show(_ place: Place) {

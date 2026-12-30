@@ -35,7 +35,7 @@ struct PlaceSection: View {
                         if info.placed > 0 {
                             Button("Show in Map", systemImage: "map") {
                                 router.mapped = ids.first
-                                router.place = .map
+                                router.show(.map)
                             }
                             .accessibilityIdentifier("place-map")
                         }

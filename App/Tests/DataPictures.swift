@@ -16,15 +16,19 @@ struct DataPictures {
             entry(0x1040, 9, 1, le32(-32)), entry(0x1041, 9, 1, le32(-16)), entry(0x1047, 9, 1, le32(32)), entry(0x1048, 9, 1, le32(64)),
             entry(0x1401, 3, 1, le16(0x600)), entry(0x1402, 3, 1, le16(0x200)),
         ]
-        let note = Array("FUJIFILM".utf8) + le32(12) + le16(settings.count) + settings.flatMap { $0 } + le32(0)
+        // (piece by piece: one long sum is too much for Xcode 26's compiler)
+        func joined(_ pieces: [[UInt8]]) -> [UInt8] { Array(pieces.joined()) }
+        let maker = Array("FUJIFILM".utf8), none = le32(0)
+        let note = joined([maker, le32(12), le16(settings.count)] + settings + [none])
         // header 8, first directory 2 + 24 + 4, the maker's name 10, second directory 2 + 12 + 4
         let (name, exif) = (38, 48)
-        let tiff = Array("II".utf8) + le16(42) + le32(8) + le16(2) + entry(0x010f, 2, 9, le32(name)) + entry(0x8769, 4, 1, le32(exif)) + le32(0)
-            + Array("FUJIFILM".utf8) + [0, 0] + le16(1) + entry(0x927c, 7, note.count, le32(exif + 18)) + le32(0) + note
-        let part = Array("Exif".utf8) + [0, 0] + tiff
+        let first = joined([Array("II".utf8), le16(42), le32(8), le16(2), entry(0x010f, 2, 9, le32(name)), entry(0x8769, 4, 1, le32(exif)), none])
+        let second = joined([maker, [0, 0], le16(1), entry(0x927c, 7, note.count, le32(exif + 18)), none])
+        let part = joined([Array("Exif".utf8), [0, 0], first, second, note])
         let length = part.count + 2
         let jpeg = try Data(contentsOf: file)
-        try (jpeg.prefix(2) + Data([0xff, 0xe1, UInt8(length >> 8), UInt8(length & 255)] + part) + jpeg.dropFirst(2)).write(to: file)
+        let marker: [UInt8] = [0xff, 0xe1, UInt8(length >> 8), UInt8(length & 255)]
+        try (jpeg.prefix(2) + Data(marker + part) + jpeg.dropFirst(2)).write(to: file)
         return file
     }
 

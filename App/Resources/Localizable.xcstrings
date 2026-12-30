@@ -19777,6 +19777,142 @@
           }
         }
       }
+    },
+    "Show Sidebar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste einblenden"
+          }
+        }
+      }
+    },
+    "Deleted: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelöscht: %@"
+          }
+        }
+      }
+    },
+    "Find All Again…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle neu suchen…"
+          }
+        }
+      }
+    },
+    "Find All Brackets Again?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Belichtungsreihen neu suchen?"
+          }
+        }
+      }
+    },
+    "Find Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu suchen"
+          }
+        }
+      }
+    },
+    "Your changes to the brackets are forgotten. Photos and merged photos stay." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen an den Belichtungsreihen gehen verloren. Fotos und zusammengefügte Fotos bleiben."
+          }
+        }
+      }
+    },
+    "Split into %lld × %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %1$lld × %2$lld teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Split into %1$lld × %2$lld"
+          }
+        }
+      }
+    },
+    "Not a Bracket" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Belichtungsreihe"
+          }
+        }
+      }
+    },
+    "Edit %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bearbeiten"
+          }
+        }
+      }
+    },
+    "Split before photo %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor Foto %lld teilen"
+          }
+        }
+      }
+    },
+    "Remove from Bracket" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Belichtungsreihe entfernen"
+          }
+        }
+      }
+    },
+    "Split Before This Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor diesem Foto teilen"
+          }
+        }
+      }
+    },
+    "Remove Photos or Split…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos entfernen oder teilen…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

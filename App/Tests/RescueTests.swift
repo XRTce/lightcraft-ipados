@@ -109,11 +109,17 @@ struct ParityTests {
     }
 }
 
-@Test func anotherPlaceClosesTheEditorFirst() {
+@Test func backFromAPhotoLeadsToThePageItWasOpenedFrom() {
     let router = Router()
+    router.show(.brackets)
+    router.edit(7)
+    #expect(router.path == [7] && router.place == .brackets)
+    router.path = []
+    #expect(router.place == .brackets)
     router.edit(7)
     router.place = .map
-    #expect(router.path.isEmpty && router.place == .map)
-    router.edit(7)
-    #expect(router.path == [7] && router.place == .photos)
+    #expect(router.path.isEmpty, "another page closes the editor")
+    router.edit(8)
+    router.show(.photos)
+    #expect(router.path.isEmpty && router.place == .photos)
 }

@@ -9,7 +9,6 @@ struct PresetsPanel: View {
     @State private var profiles: [LookItem] = []
     @State private var presetGroups = PresetGroups(created: [], favorites: [])
     @State private var search = ""
-    @State private var applied: AppliedPreset?
     @State private var sheet: Sheet?
     @State private var isImporting = false
     @State private var imported: String?
@@ -19,9 +18,12 @@ struct PresetsPanel: View {
     @State private var exported: URL?
 
     private var library: LibraryModel { editor.library }
+    /// The last one applied to this photo that is still in it.
+    private var applied: AppliedPreset? { editor.photo.flatMap { library.presets[$0]?.last } }
     private var showsProfiles: Bool { editor.adjust.browsesProfiles }
     private var looks: [LookItem] { showsProfiles ? profiles : presets }
 
+    private struct Seen: Equatable { let photo: UInt64?; let history: EditHistory; let isTrying: Bool }
     private enum Sheet: Identifiable { case create; var id: Int { 0 } }
     /// What the name being typed is for.
     private enum Naming {
@@ -76,10 +78,14 @@ struct PresetsPanel: View {
                 }
                 .padding(.bottom, 24)
             }
+            .remembersScroll(showsProfiles ? "profiles" : "presets", isReady: !looks.isEmpty)
+            .id(showsProfiles)
             amount
         }
         .task(id: library.history) { await load() }
-        .onChange(of: editor.photo) { applied = nil }
+        .task(id: Seen(photo: editor.photo, history: library.history, isTrying: editor.steady != nil)) {
+            if let photo = editor.photo, editor.steady == nil { await AppliedPreset.forgetUndone(of: photo, library) }
+        }
         .onDisappear { editor.endAmount() }
         .sheet(item: $sheet) { _ in
             NewPresetView(groups: ownGroups) { name, group, settings in change(.createPreset(name, in: group, settings)) }
@@ -138,7 +144,12 @@ struct PresetsPanel: View {
         guard let photo = editor.photo else { return }
         editor.trial = nil
         guard !showsProfiles else { library.run(.profile(look.id)); return }
-        Task { applied = await AppliedPreset.apply(look, 100, to: photo, library) }
+        // (a tap on the one that is on takes it off again)
+        if let applied, applied.id == look.id {
+            Task { await applied.takeOut(library) }
+        } else {
+            Task { await AppliedPreset.apply(id: look.id, name: look.name, 100, to: photo, library) }
+        }
     }
 
     @ViewBuilder private func menu(_ look: LookItem) -> some View {
@@ -215,7 +226,7 @@ struct PresetsPanel: View {
                 bar { ControlSlider(editor: editor, control: control, title: String(localized: "Profile Amount")) }
             }
         } else if let applied {
-            bar { PresetAmount(editor: editor, applied: applied) { self.applied = $0 } }
+            bar { PresetAmount(editor: editor, applied: applied) }
         }
     }
 
@@ -333,36 +344,52 @@ private struct LookDialogs: ViewModifier {
     }
 }
 
-/// The preset that was applied last, as long as the photo is just as it left it.
+/// A preset that was applied to a photo, and what it changed.
 struct AppliedPreset: Equatable {
     let id: String
     let name: String
     let photo: UInt64
     var amount: Double
-    /// The settings and the undo step it made, to notice every later edit.
-    let settings: JSON
+    /// The photo's settings before it and after it.
+    let before: String, after: String
+    /// The undo step it made.
     let step: String?
 
-    static func apply(_ look: LookItem, _ amount: Double, to photo: UInt64, _ library: LibraryModel) async -> AppliedPreset? {
-        await apply(id: look.id, name: look.name, amount, to: photo, library)
+    /// On top of what is there, or `replacing` the one on top at another strength.
+    static func apply(id: String, name: String, _ amount: Double, to photo: UInt64, replacing: Bool = false, _ library: LibraryModel) async {
+        guard let engine = library.engine else { return }
+        await library.report {
+            guard let before = try await engine.settingsText(photo) else { return }
+            try await engine.run(.applyPreset(id, amount: amount, to: photo))
+            guard let after = try await engine.settingsText(photo) else { return }
+            let new = AppliedPreset(id: id, name: name, photo: photo, amount: amount, before: before, after: after, step: try await engine.history().undo)
+            if replacing { library.presets[photo]?.removeLast() }
+            library.presets[photo, default: []].append(new)
+        }
     }
 
-    static func apply(id: String, name: String, _ amount: Double, to photo: UInt64, _ library: LibraryModel) async -> AppliedPreset? {
-        guard let engine = library.engine else { return nil }
-        var result: AppliedPreset?
+    /// Its settings go back to what they were. What was edited since stays.
+    func takeOut(_ library: LibraryModel) async {
         await library.report {
-            try await engine.run(.applyPreset(id, amount: amount, to: photo))
-            result = AppliedPreset(
-                id: id, name: name, photo: photo, amount: amount, settings: try await engine.ask(.develop), step: try await engine.history().undo)
+            try await library.engine?.takeOutLook(of: photo, before: before, after: after)
+            if library.presets[photo]?.last == self { library.presets[photo]?.removeLast() }
         }
-        return result
     }
 
     /// Whether the last undo step is still this preset.
     func isLast(_ library: LibraryModel) async -> Bool {
         guard let engine = library.engine, library.state.selection.active == photo else { return false }
-        guard let now = try? await engine.ask(.develop, as: JSON.self), let undo = try? await engine.history().undo else { return false }
-        return now == settings && undo == step
+        guard let now = try? await engine.settingsText(photo), let undo = try? await engine.history().undo else { return false }
+        return now == after && undo == step
+    }
+
+    /// Undo, a reset or later edits can take a preset away, too.
+    static func forgetUndone(of photo: UInt64, _ library: LibraryModel) async {
+        // (one that changed nothing, as at strength 0, stays: its slider is in use)
+        guard let last = library.presets[photo]?.last, last.before != last.after,
+            (try? await library.engine?.hasLook(photo, before: last.before, after: last.after)) == false
+        else { return }
+        if library.presets[photo]?.last == last { library.presets[photo]?.removeLast() }
     }
 }
 
@@ -371,7 +398,6 @@ struct AppliedPreset: Equatable {
 private struct PresetAmount: View {
     let editor: EditorModel
     let applied: AppliedPreset
-    let onChange: (AppliedPreset?) -> Void
     @State private var amount: Double?
     @State private var taken: Task<Bool, Never>?
     private var library: LibraryModel { editor.library }
@@ -408,11 +434,10 @@ private struct PresetAmount: View {
             guard let wasTaken = await taken?.value else { return }
             let new = amount ?? applied.amount
             if wasTaken {
-                onChange(await AppliedPreset.apply(id: applied.id, name: applied.name, new, to: applied.photo, library))
+                await AppliedPreset.apply(id: applied.id, name: applied.name, new, to: applied.photo, replacing: true, library)
             } else {
                 // Something else was edited since: putting the preset on top again would not be the same.
                 library.failure = String(localized: "The photo was edited after this preset. Apply the preset again to change its amount.")
-                onChange(nil)
             }
             editor.endAmount()
             (taken, amount) = (nil, nil)

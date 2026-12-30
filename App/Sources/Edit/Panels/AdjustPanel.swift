@@ -30,6 +30,7 @@ struct AdjustPanel: View {
                         }
                         .padding(.bottom, 24)
                     }
+                    .remembersScroll("adjust")
                     .accessibilityIdentifier("adjust-panel")
                 }
             }

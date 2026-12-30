@@ -47,8 +47,7 @@ final class LookTests: XCTestCase {
         resize(app, to: 0.4)
         addTeardownBlock { @MainActor in self.resize(app, to: 1) }
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
-        app.typeKey("l", modifierFlags: [.command, .shift])
-        XCTAssertTrue(settings.waitForExistence(timeout: 20))
+        app.openSidebarByKey()
         keep("narrow-sidebar-key")
         app.staticTexts["Picks"].firstMatch.tap()
         XCTAssertTrue(cell.waitForExistence(timeout: 20))
@@ -65,7 +64,7 @@ final class LookTests: XCTestCase {
         XCTAssertTrue(cell.waitForExistence(timeout: 20))
         app.typeKey("l", modifierFlags: [.command, .shift])
         XCTAssertTrue(settings.waitForExistence(timeout: 20))
-        app.buttons["place-people"].firstMatch.tap()
+        app.row("place-people", "People").tap()
         XCTAssertTrue(app.navigationBars["People"].waitForExistence(timeout: 20))
     }
 
@@ -98,7 +97,11 @@ final class LookTests: XCTestCase {
     private func openMenuBar(_ app: XCUIApplication) {
         let bar = Self.system.buttons["File"].firstMatch
         for _ in 0..<3 where !bar.exists {
-            Self.system.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 220, dy: 14)).tap()
+            let top = Self.system.coordinate(withNormalizedOffset: .zero)
+            if #available(iOS 27, *) { top.withOffset(CGVector(dx: 220, dy: 14)).tap() } else {
+                // (iPadOS 26 has no name there: a short pull from the upper edge shows the menu bar)
+                top.withOffset(CGVector(dx: 512, dy: 1)).press(forDuration: 0.02, thenDragTo: top.withOffset(CGVector(dx: 512, dy: 70)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
             _ = bar.waitForExistence(timeout: 5)
         }
     }

@@ -42,6 +42,7 @@ struct HistoryPanel: View {
             }
             .padding(.bottom, 24)
         }
+        .remembersScroll("history")
         .task(id: Key(photo: editor.photo, active: library.develop?.photo, history: library.history)) { await load() }
         .onDisappear { editor.trial = nil }
         .alert("Save Version", isPresented: $isNaming) {

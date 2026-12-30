@@ -30,8 +30,7 @@ final class GermanTests: XCTestCase {
     @MainActor
     func testSettings() {
         let app = launch()
-        app.typeKey("l", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.buttons["settings"].firstMatch.waitForExistence(timeout: 20))
+        app.openSidebarByKey()
         app.buttons["settings"].firstMatch.tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'settings-' AND NOT identifier IN {'settings-done', 'settings-pencil', 'settings-models', 'settings-swipe-up', 'settings-swipe-down'}"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20))
@@ -40,7 +39,7 @@ final class GermanTests: XCTestCase {
             app.reveal(row)
             row.tap()
             keep("de-\(name)", app)
-            app.navigationBars.buttons.firstMatch.tap()
+            app.goBack()
         }
     }
 

@@ -45,7 +45,7 @@ struct SidebarView: View {
                 row(.recentlyDeleted, "Recently Deleted", "trash")
                     .dropDestination(for: LibraryDrag.self) { dropped, _ in
                         let ids = dropped.flatMap(\.photos)
-                        if !ids.isEmpty { library.run(.delete(ids)) }
+                        if !ids.isEmpty { library.perform([.delete(ids)]) }
                         return !ids.isEmpty
                     }
             }

@@ -26,6 +26,8 @@ final class LibraryModel {
     private(set) var filterIsAside = false
     /// Edits to the active photo also change the other chosen ones.
     private(set) var isAutoSyncing = false
+    /// The presets that are in each photo since the app was opened, the last one on top.
+    var presets: [UInt64: [AppliedPreset]] = [:]
     /// Counts the photo drags that are over, wherever they were let go.
     var endedDrags = 0
     /// How many photos are chosen while a finger still chooses; the engine hears of them when it rests.
@@ -139,6 +141,7 @@ final class LibraryModel {
     @discardableResult
     func run(_ call: Call) -> Task<Void, Never> {
         if ["library.filter", "library.clearFilter", "filter.applyPreset"].contains(call.id) { forgetFilterAside() }
+        if call.id != "library.select", call.id != "library.selectNone" { sendChoice?() }
         let engine = engine, previous = last
         let task = Task {
             await previous?.value
@@ -147,6 +150,9 @@ final class LibraryModel {
         last = task
         return task
     }
+    /// Set while the grid shows a choice of photos the engine has not heard of yet; sends it, so that no command works on the
+    /// choice before.
+    @ObservationIgnored var sendChoice: (() -> Void)?
     /// (bookkeeping is not observed: a view that ran a command would be drawn again because of it)
     @ObservationIgnored private var last: Task<Void, Never>?
 
@@ -193,6 +199,10 @@ final class LibraryModel {
     /// Ask the engine; `nil` after a failure, which is shown.
     func ask<T: Decodable & Sendable>(_ call: Call, as type: T.Type = T.self) async -> T? {
         var answer: T?
+        if let sendChoice {
+            sendChoice()
+            await last?.value
+        }
         await report { answer = try await engine?.ask(call, as: type) }
         return answer
     }

@@ -159,7 +159,7 @@ struct DeliveryTests {
         let importer = ImportModel(library: library, cameras: ConnectedCameras(finder: Refused()))
         importer.cameras.look()
         let view = ImportSourcesView { _ in }.environment(importer)
-        Attachment.record(try await TestMedia.shot(view), named: "camera-denied")
+        Attachment.record(try #require(try await TestMedia.shot(view).pngData()), named: "camera-denied.png")
         #expect(UIApplication.shared.canOpenURL(try #require(URL(string: UIApplication.openSettingsURLString))))
     }
 }

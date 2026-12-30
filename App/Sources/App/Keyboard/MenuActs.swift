@@ -30,13 +30,15 @@ extension Router {
     private func holds(_ scope: MenuScope, _ library: LibraryModel) -> Bool {
         let selection = library.state.selection
         let isGrid = editor == nil && place == .photos && !isPhotoWindow
+        // (on the other pages nobody sees what is chosen in the grid)
+        let hasPhotos = editor != nil || place == .photos
         switch scope {
         case .always: return true
         case .browsing: return !isPhotoWindow
         case .elsewhere: return !isGrid || culling != nil
         case .photos: return !library.photos.isEmpty
-        case .selection: return place == .photos && !selection.ids.isEmpty
-        case .several: return place == .photos && selection.ids.count > 1
+        case .selection: return hasPhotos && !selection.ids.isEmpty
+        case .several: return hasPhotos && selection.ids.count > 1
         case .editor: return editor != nil
         case .photo: return editor != nil || cull != nil
         case .grid: return isGrid
@@ -45,7 +47,7 @@ extension Router {
         case .undo: return library.history.undo != nil
         case .redo: return library.history.redo != nil
         case .clipboard: return library.state.clipboard && !selection.ids.isEmpty
-        case .selectionOutside(let tool): return place == .photos && !selection.ids.isEmpty && editor?.tool != tool
+        case .selectionOutside(let tool): return hasPhotos && !selection.ids.isEmpty && editor?.tool != tool
         case .inTool(let tool): return editor?.tool == tool
         case .brushing: return editor.map { $0.tool == .remove || ($0.tool == .mask && $0.masks.hand == .brush) } ?? false
         }
@@ -71,6 +73,8 @@ extension Router {
             // (as the buttons and swipes there do)
             if marks, cull.mode == .single, UserDefaults.standard.object(forKey: "cull.advance") as? Bool ?? true { call.parameters["advance"] = true }
         }
+        // (a closed stack is one photo in the grid, and goes as one)
+        if call.id == "photo.delete", cull == nil, self.editor == nil { call.parameters["stacks"] = true }
         // (the editor leads and the engine's selection follows it, not the other way round)
         let editor = cull == nil ? editor : nil
         let steps = editor != nil && call.parameters["advance"]?.bool == true
@@ -81,6 +85,7 @@ extension Router {
             guard let answer = await library.ask(call, as: JSON.self) else { return }
             if let text = leftOut(by: call, answer) { library.failure = text; return }
             if steps { editor?.step(1) }
+            if call.parameters["stacks"]?.bool == true, count > 1 { library.run(.selectNone) }
             guard let text = Self.told(call, title, answer) else { return }
             let changed = library.history.undo != undo && !marks
             say(count > 1 && marks ? String(localized: "\(text), \(count) photos") : text, canUndo: changed || call.id == "photo.delete")
@@ -94,6 +99,7 @@ extension Router {
             let stars = Int(call.parameters["rating"]?.double ?? 0)
             return stars == 0 ? String(localized: "No Rating") : String(repeating: "★", count: stars)
         case "photo.flag": return FilterText.flag(call.parameters["flag"]?.string ?? "none")
+        case "photo.delete": return answer["changed"].double.map { LibraryModel.deleted(Int($0)) }
         case "photo.label": return PhotoActions.title(ofLabel: call.parameters["label"]?.string ?? "none")
         case "keyword.toggleFromSet", "keyword.toggleShortcut":
             let words = answer["keywords"].array.compactMap(\.string)
@@ -133,7 +139,7 @@ extension Router {
         case .newFolder: showSidebar(); request = .newFolder
         case .newSmartAlbum: showSidebar(); request = .newSmartAlbum
         case .sidebar:
-            if isCompact { turn(to: showsSidebarAlone ? .detail : .sidebar) } else { withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly } }
+            if isCompact { turn(to: showsSidebarAlone ? .detail : .sidebar) } else { withAnimation { sidebar = showsSidebar ? .detailOnly : .all } }
         case .find: request = .find
         case .filter: request = .filter
         case .toggleFilter: library.toggleFilter()
@@ -243,7 +249,7 @@ extension Router {
         field.searchBar.becomeFirstResponder()
     }
 
-    private func showGrid() { path = [] }
+    private func showGrid() { show(.photos) }
     private func showSidebar() { showGrid(); sidebar = .all; turn(to: .sidebar) }
 
     private static func toggle(_ key: String, from initial: Bool) {

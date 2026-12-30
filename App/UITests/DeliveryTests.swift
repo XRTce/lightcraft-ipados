@@ -63,7 +63,7 @@ final class DeliveryTests: XCTestCase {
 
         // (not now: the bracket is still found later)
         app.alerts.buttons["OK"].tap()
-        let place = app.buttons["place-brackets"].firstMatch
+        let place = app.row("place-brackets", "HDR Brackets")
         if !place.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
         XCTAssertTrue(place.waitForExistence(timeout: 30))
         place.tap()
@@ -79,8 +79,26 @@ final class DeliveryTests: XCTestCase {
         app.buttons["bracket-open"].tap()
         XCTAssertTrue(any["loupe"].waitForExistence(timeout: 60))
         keep("merged")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.goBack()
+        XCTAssertTrue(app.buttons["bracket-open"].waitForExistence(timeout: 30), "back to the brackets, where it was opened")
 
+        // A bracket can lose a photo, and get it back.
+        app.buttons["bracket-edit"].firstMatch.tap()
+        app.buttons["Remove Photos or Split…"].firstMatch.tap()
+        let remove = app.buttons.matching(identifier: "bracket-remove")
+        XCTAssertTrue(remove.firstMatch.waitForExistence(timeout: 10))
+        let count = remove.count
+        keep("bracket-edit", both: true)
+        remove.element(boundBy: count - 1).tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "count == %d", count - 1), evaluatedWith: remove)], timeout: 20), .completed)
+        app.buttons["brackets-undo"].tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: remove)], timeout: 20), .completed)
+        app.buttons["bracket-done"].tap()
+
+        let photos = app.staticTexts["All Photos"].firstMatch
+        if !photos.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+        XCTAssertTrue(photos.waitForExistence(timeout: 30))
+        photos.tap()
         XCTAssertTrue(app.buttons["test-card"].waitForExistence(timeout: 30))
         app.buttons["test-card"].tap()
         XCTAssertTrue(app.buttons["Import 1"].waitForExistence(timeout: 60), "the same card offers only what did not come")
@@ -89,6 +107,43 @@ final class DeliveryTests: XCTestCase {
         XCTAssertTrue(app.buttons["HDR_0.jpg"].waitForExistence(timeout: 30))
         keep("import-known")
         app.buttons["Cancel"].tap()
+    }
+
+    /// Two brackets shot without a pause are found as one of six photos.
+    @MainActor
+    func testALongBracketIsSplit() throws {
+        let card = try folder("Card")
+        _ = try TestMedia.bracket(in: card, times: 2)
+        let app = try start(card: card)
+        importAll(app, 6)
+        app.alerts.buttons["OK"].tap()
+        let place = app.row("place-brackets", "HDR Brackets")
+        if !place.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+        XCTAssertTrue(place.waitForExistence(timeout: 30))
+        place.tap()
+        let brackets = app.buttons.matching(identifier: "bracket-merge")
+        func waits(_ count: Int) {
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: brackets)], timeout: 30), .completed, "\(count) brackets")
+        }
+        waits(1)
+        app.buttons["bracket-edit"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Split into 2 × 3"].firstMatch.waitForExistence(timeout: 10))
+        keep("split-menu")
+        app.buttons["Split into 2 × 3"].firstMatch.tap()
+        waits(2)
+        keep("split")
+        app.buttons["brackets-merge-all"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Each Bracket (2)'")).firstMatch.waitForExistence(timeout: 60), "merged as they were split")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        app.buttons["brackets-undo"].tap()
+        waits(1)
+        app.buttons["bracket-edit"].firstMatch.tap()
+        app.buttons["Remove Photos or Split…"].firstMatch.tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "bracket-split").count, 3)
+        keep("split-edit", both: true)
+        app.buttons.matching(identifier: "bracket-split").firstMatch.tap()
+        waits(2)
     }
 
     /// A plugged-in camera, played by a folder: noticed, listed, chosen from, imported, followed.
@@ -210,7 +265,7 @@ final class DeliveryTests: XCTestCase {
         app.buttons["Save to Library"].tap()
         XCTAssertTrue(app.alerts["Saved to the library."].waitForExistence(timeout: 60))
         app.alerts.buttons["OK"].tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        app.goBack()
         XCTAssertTrue(any.matching(identifier: "photo-cell").element(boundBy: 1).waitForExistence(timeout: 60), "the clip is beside its video")
         keep("video-library")
     }

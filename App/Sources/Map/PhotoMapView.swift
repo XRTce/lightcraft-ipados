@@ -20,10 +20,10 @@ struct PhotoMapView: View {
     enum Style: String, CaseIterable { case standard, satellite, hybrid }
     private enum Sheet: Identifiable { case places, track; var id: Self { self } }
     private nonisolated struct Answer: Decodable, Sendable { let photos: [PlacedPhoto] }
-    private struct Shown: Equatable { let photos: Int; let history: EditHistory }
+    private struct Shown: Equatable { let photos: Int; let history: EditHistory; let mapped: UInt64? }
 
     var body: some View {
-        ClusterMap(photos: placed ?? [], places: map?.places.locations ?? [], lines: map?.lines ?? [], style: style, map: map, engine: library.engine) { chosen = $0 }
+        ClusterMap(photos: placed ?? [], places: map?.places.locations ?? [], lines: map?.lines ?? [], style: style, map: map, engine: library.engine, router: router) { chosen = $0 }
             .ignoresSafeArea(edges: .bottom)
             .overlay {
                 if placed?.isEmpty == true, map?.places.locations.isEmpty != false, map?.lines.isEmpty != false {
@@ -38,7 +38,7 @@ struct PhotoMapView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             // (the map itself comes from Apple; it is told the region on screen, never the photos)
-            .task(id: Shown(photos: library.photos.count, history: library.history)) {
+            .task(id: Shown(photos: library.photos.count, history: library.history, mapped: router.mapped)) {
                 // (at once: this can start again while it waits, and a second model would lose what the first was told)
                 let model = map ?? MapModel(library: library)
                 map = model
@@ -178,6 +178,7 @@ private struct ClusterMap: UIViewRepresentable {
     let style: PhotoMapView.Style
     let map: MapModel?
     let engine: Engine?
+    let router: Router
     let choose: ([UInt64]) -> Void
 
     final class Pin: NSObject, MKAnnotation {
@@ -199,12 +200,16 @@ private struct ClusterMap: UIViewRepresentable {
         map.register(PhotoPinView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultAnnotationViewReuseIdentifier)
         map.register(PhotoPinView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
         map.accessibilityIdentifier = "photo-map"
+        if let region = router.mapRegion {
+            context.coordinator.isBack = true
+            map.setRegion(region, animated: false)
+        }
         return map
     }
 
     func updateUIView(_ view: MKMapView, context: Context) {
         let now = context.coordinator
-        (now.choose, now.engine, now.map) = (choose, engine, map)
+        (now.choose, now.engine, now.map, now.router) = (choose, engine, map, router)
         if now.style != style {
             now.style = style
             view.preferredConfiguration = switch style {
@@ -231,7 +236,10 @@ private struct ClusterMap: UIViewRepresentable {
             view.removeAnnotations(view.annotations)
             let pins = photos.map(Pin.init)
             view.addAnnotations(pins)
-            if isNew, !pins.isEmpty, map?.target == nil { view.showAnnotations(pins, animated: false) }
+            // (nor when they come back to it from another page)
+            let isBack = now.isBack
+            now.isBack = false
+            if isNew, !isBack, !pins.isEmpty, map?.target == nil { view.showAnnotations(pins, animated: false) }
         }
         if let target = map?.target {
             view.setRegion(MKCoordinateRegion(center: .init(latitude: target.lat, longitude: target.lon), latitudinalMeters: target.metres, longitudinalMeters: target.metres), animated: !target.jumps)
@@ -247,8 +255,16 @@ private struct ClusterMap: UIViewRepresentable {
         var lines: [TrackLine] = []
         var style = PhotoMapView.Style.standard
         var map: MapModel?
+        var router: Router?
+        /// The map shows the part it showed before.
+        var isBack = false
 
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { map?.centre = mapView.centerCoordinate }
+
+        func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            // (the whole world, before the photos are there, is no place to come back to)
+            if !shown.isEmpty { router?.mapRegion = mapView.region }
+        }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
             let renderer: MKOverlayPathRenderer

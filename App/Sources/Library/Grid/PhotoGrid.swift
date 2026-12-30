@@ -29,6 +29,7 @@ struct PhotoGrid: UIViewControllerRepresentable {
 
     let library: LibraryModel
     let contents: Contents
+    let positions: GridPositions
     let onSelecting: (Bool) -> Void
     let onSize: (Double) -> Void
     let onOpen: (GridPlace) -> Void
@@ -40,6 +41,13 @@ struct PhotoGrid: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> PhotoGridController { PhotoGridController(library: library) }
     func updateUIViewController(_ controller: PhotoGridController, context: Context) { controller.update(self) }
+}
+
+/// Where the grid was in each source, for the way back to it.
+final class GridPositions {
+    /// The first photo in view, its place, and how far its top is from the top of the view.
+    struct Position { let photo: UInt64, place: Int, y: Double }
+    var last: [PhotoSource: Position] = [:]
 }
 
 final class PhotoGridController: UICollectionViewController, UICollectionViewDataSourcePrefetching, UICollectionViewDragDelegate,
@@ -116,6 +124,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         if !isPinching { layout.size = contents.size }
         if collectionView.isEditing != contents.isSelecting { collectionView.isEditing = contents.isSelecting }
 
+        if let before, before.source != contents.source { keepPosition(in: before.source) }
         let ids = contents.photos.map(\.id)
         stackTones = [:]
         for photo in contents.photos { if let stack = photo.stack, stack.open, stackTones[stack.id] == nil { stackTones[stack.id] = stackTones.count } }
@@ -123,7 +132,11 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         if ids != self.ids || sections.titles != titles || sections.sizes != sectionSizes {
             show(ids, sections, contents)
         }
-        if before?.source != contents.source { scrollToTop() }
+        if before?.source != contents.source {
+            scrollToTop()
+            returning = contents.source.flatMap { grid.positions.last[$0] }
+            view.setNeedsLayout()
+        }
         for path in collectionView.indexPathsForVisibleItems {
             guard let cell = collectionView.cellForItem(at: path) as? PhotoCell, let id = source?.itemIdentifier(for: path) else { continue }
             fill(cell, with: id)
@@ -254,6 +267,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        keepPosition(in: grid?.contents.source)
         endSweep()
         grid?.onCovered()
         rest()
@@ -261,9 +275,41 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        returnToPosition()
         guard let item = layout.photoToKeep else { return }
         layout.photoToKeep = nil
         if let path = layout.path(of: item) { collectionView.scrollToItem(at: path, at: .centeredVertically, animated: false) }
+    }
+
+    /// Where this source was left. For a moment longer than it takes to go there: the sidebar and the bars still change the
+    /// grid's size then.
+    private var returning: GridPositions.Position?
+    private var arriving: Task<Void, Never>?
+
+    private func returnToPosition() {
+        guard let position = returning, !ids.isEmpty, collectionView.bounds.height > 0 else { return }
+        layout.prepare()
+        // (without the photo, those that are there now where it was)
+        let place = places[position.photo] ?? min(position.place, ids.count - 1)
+        guard layout.geometry.frames.indices.contains(place) else { return }
+        if arriving == nil {
+            arriving = Task {
+                try? await Task.sleep(for: .seconds(1))
+                (returning, arriving) = (nil, nil)
+            }
+        }
+        let inset = collectionView.adjustedContentInset
+        let end = max(-inset.top, layout.geometry.height + inset.bottom - collectionView.bounds.height)
+        collectionView.contentOffset.y = (layout.geometry.frames[place].minY - position.y).clamped(to: -inset.top...end)
+    }
+
+    private func keepPosition(in source: PhotoSource?) {
+        // (one that was not reached yet stays)
+        guard let source, let grid, returning == nil, !ids.isEmpty, collectionView.bounds.height > 0 else { return }
+        let top = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
+        let first = layout.geometry.items(from: top, to: collectionView.bounds.maxY).first
+        guard top > 1, let first, ids.indices.contains(first) else { grid.positions.last[source] = nil; return }
+        grid.positions.last[source] = .init(photo: ids[first], place: first, y: layout.geometry.frames[first].minY - collectionView.contentOffset.y)
     }
 
     private func scrollToTop() {
@@ -272,7 +318,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     /// Back from the editor, or after a key moved on: the photo in question is on screen.
     private func revealActive() {
-        guard let active = grid?.contents.selection.active, let place = places[active], layout.geometry.frames.indices.contains(place) else { return }
+        guard returning == nil, let active = grid?.contents.selection.active, let place = places[active], layout.geometry.frames.indices.contains(place) else { return }
         let seen = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
         let frame = layout.geometry.frames[place]
         guard frame.minY < seen.minY || frame.maxY > seen.maxY, let path = layout.path(of: place) else { return }
@@ -291,7 +337,10 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         layout.invalidateLayout(with: layout.invalidationContext(forBoundsChange: scrollView.bounds))
     }
 
-    override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { library.pace = .pause }
+    override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        library.pace = .pause
+        returning = nil
+    }
     override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { rest() } }
     override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { rest() }
 
@@ -375,6 +424,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     private func selectionChanged(_ touched: UInt64?) {
         lastTouched = touched ?? lastTouched
+        library.sendChoice = { [weak self] in self?.sendChoice() }
         settling?.cancel()
         settling = nil
         if isSweeping {
@@ -389,19 +439,35 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         }
     }
 
+    /// A command is about to use the choice: the engine gets it at once.
+    private func sendChoice() {
+        settling?.cancel()
+        sending?.cancel()
+        (settling, sending) = (nil, nil)
+        deliver()
+    }
+
     private func sendSelection() {
         guard sending == nil else { return }
         sending = Task {
-            try? await Task.sleep(for: .milliseconds(60))
-            let ids = (collectionView.indexPathsForSelectedItems ?? []).sorted().compactMap { source?.itemIdentifier(for: $0) }
-            awaited = Set(ids)
-            let active = lastTouched.flatMap { awaited?.contains($0) == true ? $0 : nil } ?? ids.last
-            let sent = library.run(ids.isEmpty ? .selectNone : .select(ids, active: active))
+            guard (try? await Task.sleep(for: .milliseconds(60))) != nil else { return }
             sending = nil
+            deliver()
+        }
+    }
+
+    private func deliver() {
+        library.sendChoice = nil
+        let ids = (collectionView.indexPathsForSelectedItems ?? []).sorted().compactMap { source?.itemIdentifier(for: $0) }
+        let chosen = Set(ids)
+        awaited = chosen
+        let active = lastTouched.flatMap { chosen.contains($0) ? $0 : nil } ?? ids.last
+        let sent = library.run(ids.isEmpty ? .selectNone : .select(ids, active: active))
+        Task {
             await sent.value
             // Whatever the engine made of it is right.
             try? await Task.sleep(for: .seconds(1))
-            if sending == nil, awaited != nil {
+            if sending == nil, awaited == chosen {
                 awaited = nil
                 if let selection = grid?.contents.selection { showSelection(selection) }
             }

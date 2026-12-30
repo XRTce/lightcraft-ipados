@@ -277,7 +277,7 @@ nonisolated enum PhotoActions {
             PhotoActionSection(
                 actions: [
                     PhotoAction(
-                        title: String(localized: "Delete"), symbol: "trash", effect: .run([.delete(t.ids)]), isDestructive: true)
+                        title: String(localized: "Delete"), symbol: "trash", effect: .run(t.ids == nil ? Call.deleteChosen : [.delete(t.ids)]), isDestructive: true)
                 ], id: "delete")
         ]
     }

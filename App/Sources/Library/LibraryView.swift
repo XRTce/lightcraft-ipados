@@ -61,7 +61,6 @@ struct LibraryView: View {
             .task(id: WatchChange(isOpen: library.engine != nil, isActive: phase == .active, isOn: watchesFolder)) {
                 if phase == .active { await NewPhotosFolder.watch(for: library) }
             }
-            .onChange(of: router.path.isEmpty) { if router.path.isEmpty { library.setAutoSync(false) } }
             // Commands work on every selected photo, so the person always sees which these are.
             .onChange(of: library.state.selection.ids.count > 1, initial: true) { _, several in if several { isSelecting = true } }
     }
@@ -70,7 +69,7 @@ struct LibraryView: View {
 
     private var content: some View {
         PhotoGrid(
-            library: library, contents: contents, onSelecting: { isSelecting = $0 }, onSize: { size = $0 }, onOpen: open, onCovered: { opened = nil },
+            library: library, contents: contents, positions: router.grids, onSelecting: { isSelecting = $0 }, onSize: { size = $0 }, onOpen: open, onCovered: { opened = nil },
             menu: { ids, active in PhotoActions.sections(for: library.target(ids, active: active, isMissing: storage.isOffline(active))) }, perform: perform
         )
         .overlay(alignment: .topLeading) { if let opened { GridPlaceView(place: opened, namespace: zoom) } }
@@ -182,6 +181,11 @@ struct LibraryView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if needsSidebarButton {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Show Sidebar", systemImage: "sidebar.leading") { router.act(.sidebar, library) }
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             if showsCull { cull }
             Button("Filter", systemImage: FilterText.chips(library.state.filter).isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
@@ -207,6 +211,11 @@ struct LibraryView: View {
     // The system shortens the title and hides the last buttons first where they do not fit: the number of chosen photos, and Select.
     // So the buttons needed less often go into the menu before.
     private var isNarrow: Bool { room < 580 }
+
+    /// iPadOS 26 leaves its own button out where a page has an inspector and the app sets the sidebar's visibility.
+    private var needsSidebarButton: Bool {
+        if #available(iOS 27, *) { false } else { !router.isCompact && !router.isSidebarBeside }
+    }
     private var showsCull: Bool { !isNarrow || (room >= 480 && !isSelecting) }
 
     private var cull: some View {
@@ -290,7 +299,7 @@ private struct SelectionBar: View {
                 .frame(minHeight: Design.row)
                 .accessibilityIdentifier("actions")
                 if PhotoSource(library.state) != .recentlyDeleted {
-                    Button("Delete", systemImage: "trash", role: .destructive) { library.run(.delete(nil)) }
+                    Button("Delete", systemImage: "trash", role: .destructive) { library.perform(Call.deleteChosen) }
                         .labelStyle(.iconOnly)
                         .frame(minWidth: Design.row, minHeight: Design.row)
                         .accessibilityIdentifier("delete-selected")

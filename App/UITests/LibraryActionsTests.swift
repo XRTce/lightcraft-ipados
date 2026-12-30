@@ -76,9 +76,14 @@ final class LibraryActionsTests: XCTestCase {
             XCTAssertTrue(app.buttons[title].firstMatch.waitForExistence(timeout: 10), title)
         }
         keep("context-menu")
-        app.buttons["Rating"].firstMatch.tap()
         let stars = app.buttons["★★★★★"].firstMatch
-        XCTAssertTrue(stars.waitForExistence(timeout: 10))
+        // (a tap while the menu still opens is lost)
+        for _ in 0..<3 where !stars.exists {
+            app.buttons["Rating"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1)
+            _ = stars.waitForExistence(timeout: 10)
+            keep("context-rating")
+        }
+        XCTAssertTrue(stars.exists)
         stars.tap()
         let rated = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'photo-cell' AND value CONTAINS '5 stars'"))
         XCTAssertTrue(rated.firstMatch.waitForExistence(timeout: 10))
@@ -248,7 +253,7 @@ final class LibraryActionsTests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.typeText("Swept")
         app.buttons["OK"].firstMatch.tap()
-        let album = app.descendants(matching: .any)["album-Swept"].firstMatch
+        let album = app.row("album-Swept", "Swept")
         XCTAssertTrue(album.waitForExistence(timeout: 10))
         app.buttons["select"].firstMatch.tap()
         let cells = app.collectionViews["photo-grid"].cells
@@ -266,7 +271,7 @@ final class LibraryActionsTests: XCTestCase {
     func testPhotosOfAnAlbumArePutInOrder() {
         let app = launch()
         if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
-        app.descendants(matching: .any)["album-Garden"].firstMatch.tap()
+        app.row("album-Garden", "Garden").tap()
         XCTAssertTrue(app.staticTexts["3 photos"].firstMatch.waitForExistence(timeout: 10))
         let cells = app.collectionViews["photo-grid"].cells
         let (first, last) = (cells.element(boundBy: 0).label, cells.element(boundBy: 2).label)
@@ -312,7 +317,7 @@ final class LibraryActionsTests: XCTestCase {
         name.typeText("Good Ones")
         keep("smart-album")
         app.buttons["smart-save"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["album-Good Ones"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.row("album-Good Ones", "Good Ones").waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -344,7 +349,7 @@ final class LibraryActionsTests: XCTestCase {
         middle.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.8)))
         XCTAssertTrue(app.collectionViews["filmstrip"].exists)
         keep("editor-from-grid")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.goBack()
         XCTAssertTrue(app.collectionViews["photo-grid"].waitForExistence(timeout: 10))
         XCTAssertEqual(cell.frame.midY, place.midY, accuracy: 60)
     }

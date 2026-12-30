@@ -72,7 +72,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.typeText("Test Album")
         app.buttons["OK"].firstMatch.tap()
-        let album = app.descendants(matching: .any)["album-Test Album"].firstMatch
+        let album = app.row("album-Test Album", "Test Album")
         XCTAssertTrue(album.waitForExistence(timeout: 10))
         keep("sidebar")
 
@@ -91,7 +91,7 @@ final class LibraryTests: XCTestCase {
         app.buttons["Travel 2026"].firstMatch.tap()
         // (out of sight in its folder, until that is opened)
         XCTAssertTrue(album.waitForNonExistence(timeout: 10))
-        app.descendants(matching: .any)["album-Travel 2026"].firstMatch.press(forDuration: 1.2)
+        app.row("album-Travel 2026", "Travel 2026").press(forDuration: 1.2)
         app.buttons["New Album in Folder"].firstMatch.tap()
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.typeText("Other")

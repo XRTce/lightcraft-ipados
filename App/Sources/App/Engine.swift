@@ -409,6 +409,29 @@ nonisolated final class Engine: Sendable {
 
     func allBrackets() async throws -> [Bracket] { try await on(commands) { [core] in core.allBrackets() } }
 
+    /// Returns what ``restoreBracketEdits(_:)`` takes to undo it.
+    func editBracket(_ photos: [UInt64], into sets: [[UInt64]]) async throws -> String {
+        try await on(commands) { [core] in try core.editBrackets(of: photos, sets: sets) }
+    }
+
+    /// Empty: all brackets as they are found.
+    @discardableResult func restoreBracketEdits(_ edits: String) async throws -> String {
+        try await on(commands) { [core] in try core.restoreBracketEdits(edits: edits) }
+    }
+
+    func hasBracketEdits() async throws -> Bool { try await on(commands) { [core] in core.hasBracketEdits() } }
+
+    /// All of a photo's settings, exactly; for ``takeOutLook(of:before:after:)``.
+    func settingsText(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.settingsText(photo: photo) } }
+
+    func hasLook(_ photo: UInt64, before: String, after: String) async throws -> Bool {
+        try await on(commands) { [core] in core.hasLook(photo: photo, before: before, after: after) }
+    }
+
+    func takeOutLook(of photo: UInt64, before: String, after: String) async throws {
+        try await on(commands) { [core] in try core.takeOutLook(photo: photo, before: before, after: after) }
+    }
+
     func bracketSets(_ photos: [UInt64]) async throws -> [[UInt64]] {
         try await on(commands) { [core] in core.bracketSets(ids: photos) }
     }

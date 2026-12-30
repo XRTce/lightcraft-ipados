@@ -35,8 +35,9 @@ final class DataScreensTests: XCTestCase {
 
     private func open(_ place: String, in app: XCUIApplication) {
         XCTAssertTrue(any(app, "photo-cell").waitForExistence(timeout: 60))
-        if !app.buttons[place].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
-        tap(app.buttons[place].firstMatch)
+        let row = app.row(place, place == "place-people" ? "People" : "Map")
+        if !row.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+        tap(row)
     }
 
     private func openSettings(_ page: String, in app: XCUIApplication) {
@@ -203,7 +204,7 @@ final class DataScreensTests: XCTestCase {
         any(app, "map-thumbnail").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["tool-info"].waitForExistence(timeout: 30))
         tap(app.buttons["Show Sidebar"].firstMatch)
-        tap(app.buttons["place-people"].firstMatch)
+        tap(app.row("place-people", "People"))
         XCTAssertTrue(app.buttons["person"].firstMatch.waitForExistence(timeout: 30))
     }
 
@@ -260,8 +261,8 @@ final class DataScreensTests: XCTestCase {
         tap(any(app, "backup-catalog"))
         XCTAssertTrue(app.buttons["catalog-choose"].waitForExistence(timeout: 20))
         keep("catalog")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        app.goBack()
+        app.goBack()
         tap(any(app, "settings-storage"))
         XCTAssertTrue(app.buttons["storage-add"].waitForExistence(timeout: 20))
         keep("storage")
@@ -328,7 +329,7 @@ final class DataScreensTests: XCTestCase {
         tap(row)
         XCTAssertTrue(app.staticTexts["Trip"].waitForExistence(timeout: 30))
         keep("server-albums")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.goBack()
         row.swipeLeft()
         tap(app.buttons["Remove"].firstMatch)
         tap(app.buttons.matching(identifier: "Remove").allElementsBoundByIndex.last ?? app.buttons["Remove"])

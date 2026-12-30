@@ -76,11 +76,13 @@ enum TestMedia {
         return file
     }
 
-    /// Three shots of one scene, 2 EV apart, taken in the same second.
-    static func bracket(in folder: URL) throws -> [URL] {
+    /// Three shots of one scene, 2 EV apart, taken in the same second; `times` over.
+    static func bracket(in folder: URL, times: Int = 1) throws -> [URL] {
         let (width, height) = (900, 600)
-        return try [(-2.0, "1/500"), (0, "1/125"), (2, "1/30")].enumerated().map { index, shot in
-            let gain = pow(2, shot.0)
+        let shots = [(-2.0, "1/500"), (0, "1/125"), (2, "1/30")]
+        return try Array(repeating: shots, count: times).joined().enumerated().map { index, shot in
+            // (no two files are the same)
+            let gain = pow(2, shot.0) * (1 - 0.02 * Double(index / 3))
             var bytes = [UInt8](repeating: 255, count: width * height * 4)
             for y in 0..<height {
                 for x in 0..<width {
