@@ -32,6 +32,7 @@ struct ShellView: View {
                     case .people: PeopleView(library: library) { router.place = .photos }
                     case .map: PhotoMapView { router.place = .photos }
                     case .brackets: BracketsView()
+                    case .immich: InImmichView()
                     }
                 }
                 .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library).zoomsFromGrid(in: zoom) }
@@ -88,6 +89,9 @@ private struct WindowModifier: ViewModifier {
                     case .shortcuts: ShortcutsView()
                     }
                 }
+            }
+            .fullScreenCover(isPresented: Binding { router.follows != nil } set: { if !$0 { router.follows = nil } }) {
+                if let device = router.follows { LivePreviewView(device: device) }
             }
             .background { if router.culling == nil { SecondKeys(router: router) } }
             .background { WindowReader(router: router, library: library) }

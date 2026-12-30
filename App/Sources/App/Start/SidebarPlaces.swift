@@ -6,11 +6,15 @@ nonisolated enum SidebarChoice: Hashable, Sendable { case source(PhotoSource), p
 
 /// The parts of the app that are no list of photos, at the top of the sidebar.
 struct SidebarPlaces: View {
+    @Environment(SyncModel.self) private var sync
+
     var body: some View {
+        ContinueSection()
         Section {
             place(.people, "People", "person.2")
             place(.map, "Map", "map")
             place(.brackets, "HDR Brackets", "square.stack.3d.down.right")
+            if sync.isOn { place(.immich, "In Immich", "icloud.and.arrow.down") }
         }
     }
 

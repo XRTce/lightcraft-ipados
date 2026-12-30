@@ -21,6 +21,7 @@ struct ExportSheet: View {
     @State private var naming = false
     @State private var newName = ""
     @Environment(StorageModel.self) private var storage
+    @Environment(SyncModel.self) private var sync
 
     private var jobs: [ExportModel.Job] {
         guard let several else { return [.init(settings: exporter.settings)] }
@@ -135,6 +136,8 @@ struct ExportSheet: View {
     private func form(withPreview: Bool) -> some View {
         Form {
             if withPreview { Section { preview.frame(maxWidth: .infinity).frame(height: 220) } }
+            let freed = photos.count(where: sync.isFreed)
+            if freed > 0 { Label(counted("^[\(freed) original](inflect: true) will be fetched from Immich first."), systemImage: "icloud.and.arrow.down").font(.footnote) }
             if let away = storage.missingForExport(photos) { Label(away, systemImage: "externaldrive.badge.xmark").font(.footnote).accessibilityIdentifier("export-offline") }
             destination
             presets

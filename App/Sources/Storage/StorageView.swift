@@ -20,6 +20,7 @@ struct StorageView: View {
         Form {
             folders
             previewSection
+            FreeUpSection()
             if !storage.offline.isEmpty { missing }
         }
         .navigationTitle("Photos on Drives")
@@ -129,9 +130,32 @@ struct StorageView: View {
 struct OfflineNotice: View {
     let photo: UInt64
     @Environment(StorageModel.self) private var storage
+    @Environment(SyncModel.self) private var sync
+    @State private var isFetching = false
 
     var body: some View {
-        if let state = storage.photos[photo], state.offline {
+        if sync.isFreed(photo) {
+            HStack {
+                Label("The original is in Immich. You are editing the smart preview; exports fetch the original.", systemImage: "icloud")
+                if isFetching { ProgressView() } else {
+                    Button("Download") {
+                        isFetching = true
+                        Task {
+                            await sync.library.report { try await sync.bringBack([photo]) }
+                            isFetching = false
+                        }
+                    }
+                    .frame(minHeight: Design.row)
+                    .accessibilityIdentifier("original-download")
+                }
+            }
+            .font(.footnote)
+            .padding(.horizontal, 12)
+            .glassEffect(in: .rect(cornerRadius: 14))
+            .padding(8)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("offline-notice")
+        } else if let state = storage.photos[photo], state.offline {
             let place = storage.drive(of: state).map { String(localized: "“\($0)” isn't connected.") } ?? String(localized: "The original is missing.")
             Label {
                 Text(place)

@@ -38,7 +38,10 @@ final class StorageModel {
         folders = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Folder].self, from: $0) } ?? []
     }
 
-    var offline: [DrivePhoto] { photos.values.filter(\.offline) }
+    /// The original was given up on purpose: it is in Immich.
+    @ObservationIgnored var isElsewhere: (UInt64) -> Bool = { _ in false }
+
+    var offline: [DrivePhoto] { photos.values.filter { $0.offline && !isElsewhere($0.id) } }
     func isConnected(_ folder: Folder) -> Bool { open[folder.path] != nil }
     func isOffline(_ photo: UInt64) -> Bool { photos[photo]?.offline == true }
 
@@ -47,7 +50,7 @@ final class StorageModel {
 
     /// What to say before an export that needs originals that are away; `nil`: all are there.
     func missingForExport(_ ids: [UInt64]) -> String? {
-        let away = ids.compactMap { photos[$0] }.filter(\.offline)
+        let away = ids.compactMap { photos[$0] }.filter { $0.offline && !isElsewhere($0.id) }
         guard !away.isEmpty else { return nil }
         let names = Set(away.compactMap(drive)).sorted().formatted()
         return names.isEmpty

@@ -17,6 +17,8 @@ nonisolated struct SyncSettings: Codable, Equatable, Sendable {
     var makesAlbums = false
     /// Originals go into Immich's archive, so that its timeline shows finished pictures only.
     var archives = false
+    /// Devices on the same network talk to each other.
+    var isLinked = true
 }
 
 /// Where the original of a photo is besides here.
@@ -55,6 +57,7 @@ final class SyncModel {
             guard settings != oldValue else { return }
             if test == nil { UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: Self.key) }
             if settings.server != oldValue.server { open() }
+            if !settings.isLinked || settings.server == nil { live.stop() }
             if settings.isPaused || settings.onlyWiFi != oldValue.onlyWiFi { stopOriginals() }
             isLibraryNew = true
             go()
@@ -72,6 +75,7 @@ final class SyncModel {
     /// Rights the key lacks.
     private(set) var missingRights: [String] = []
 
+    @ObservationIgnored private var place: SyncPlace?
     @ObservationIgnored private(set) var store: SyncStore?
     @ObservationIgnored private(set) var edits: EditSync?
     @ObservationIgnored private var isInFront = true
@@ -82,6 +86,9 @@ final class SyncModel {
     @ObservationIgnored private var asksForEverything = false
 
     static let prefix = "o:"
+    @ObservationIgnored private(set) lazy var live = LiveLink(me: me.id)
+    /// Originals went, or came back.
+    @ObservationIgnored var filesChanged: () async -> Void = {}
 
     /// `test`: beside the app's own, with settings that are not kept.
     init(library: LibraryModel, servers: ServerModel, test: Test? = nil) {
@@ -265,6 +272,7 @@ final class SyncModel {
     /// The app leaves the front: what changed goes out now, and iPadOS gets more uploads at once, as it wakes the app seldom.
     func enterBackground() async {
         isInFront = false
+        live.stop()
         outbox.isInFront = false
         guard isOn else { return outbox.go() }
         let time = UIApplication.shared.beginBackgroundTask(withName: "Sync")
@@ -309,11 +317,13 @@ final class SyncModel {
             changed = changed.filter { before[$0.key] != $0.value }
         }
         try await lookForDeleted(edits)
+        if let place, place.time < .now - 2 { try await edits.setOpen(place) }
         let all = asksForEverything
         try await edits.poll(everything: all)
         if all { asksForEverything = false }
         try await edits.list()
         devices = await edits.devices
+        if settings.isLinked, isInFront, test == nil { live.use(devices) }
         for news in await edits.takeNews() {
             switch news {
             case .took: break
@@ -512,10 +522,38 @@ final class SyncModel {
     }
     #endif
 
+    // MARK: For Elsewhere.swift
+
+    func keep(_ id: UInt64, _ photo: SyncedPhoto, in store: SyncStore) throws {
+        try store.set("photo", "\(id)", photo)
+        photos[id] = photo
+    }
+
+    func setFreed(_ id: UInt64, _ isFreed: Bool) throws {
+        guard var photo = photos[id], let store else { return }
+        photo.isFreed = isFreed ? true : nil
+        try keep(id, photo, in: store)
+    }
+
+    /// Where the person is in the editor. The devices near hear of it at once, the others by the server.
+    func opened(_ editor: EditorModel) {
+        guard isOn, let photo = editor.photo else { return }
+        guard let asset = photos[photo]?.asset else { return live.tell(nil, isMoving: false) { nil } }
+        let part = editor.visiblePart, name = photos[photo]?.name ?? ""
+        let now = SyncPlace(asset: asset, name: name, x: part?.x, y: part?.y, width: part?.width, height: part?.height, tool: editor.tool.rawValue)
+        if (place.map { $0.asset != asset || $0.tool != now.tool || $0.x != now.x || $0.width != now.width || $0.y != now.y }) ?? true {
+            place = now
+            wake(after: 3)
+        }
+        live.tell(now, isMoving: library.isDragging) { [library] in (try? await library.engine?.syncDevelop(photo)) ?? nil }
+    }
+
     // MARK: Told to the person
 
-    /// For the grid: what is on its way or was refused.
-    var marks: [UInt64: SyncedPhoto.State] { isOn ? photos.compactMapValues { [.waiting, .sending, .failed].contains($0.state) ? $0.state : nil } : [:] }
+    /// For the grid, as symbols: what is on its way, was refused, or is only in Immich.
+    var marks: [UInt64: String] {
+        isOn ? photos.compactMapValues { $0.isFreed == true ? "icloud" : [.waiting, .sending, .failed].contains($0.state) ? SyncText.symbol($0.state) : nil } : [:]
+    }
 
     func count(_ state: SyncedPhoto.State) -> Int { photos.values.count { $0.state == state } }
     /// Bytes still to send, and how much of the running uploads is through.

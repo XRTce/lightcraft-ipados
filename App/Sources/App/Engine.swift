@@ -430,6 +430,8 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.takeDevelop(photo: photo, develop: settings, label: label) }
     }
     func takeInfo(_ info: String, for photo: UInt64, label: String) async throws { try await on(commands) { [core] in try core.takeInfo(photo: photo, info: info, label: label) } }
+    /// Those of `photos` that can be edited without their original.
+    func withSmartPreview(_ photos: [UInt64]) async throws -> [UInt64] { try await on(commands) { [core] in core.withSmartPreview(photos: photos) } }
     func takeCopy(of photo: UInt64, name: String) async throws -> UInt64 { try await on(commands) { [core] in try core.takeCopy(photo: photo, name: name) } }
 
     func allBrackets() async throws -> [Bracket] { try await on(commands) { [core] in core.allBrackets() } }

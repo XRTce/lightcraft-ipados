@@ -137,6 +137,10 @@ final class EditorModel {
     /// Pixels of the screen the loupe covers, and the part of the picture in it. Set by the loupe.
     private var pixels = CGSize.zero
     private var visible: Part?
+    /// `nil`: all of it is on screen.
+    var visiblePart: Part? { visible }
+    /// The part to show once the picture is there.
+    @ObservationIgnored var wantedPart: Part?
 
     init(library: LibraryModel) {
         self.library = library

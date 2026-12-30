@@ -36,6 +36,7 @@ struct SyncView: View {
                     Text("In the archive they don't show in Immich's timeline, so that it has your finished pictures only.").foregroundStyle(Design.quiet)
                 }
                 Section {
+                    Toggle("Live Preview Nearby", isOn: $sync.settings.isLinked)
                     TextField("Name", text: $name).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name")
                     ForEach(sync.devices) { device in
                         LabeledContent { Text(device.time, format: .relative(presentation: .named)) } label: {
@@ -45,7 +46,7 @@ struct SyncView: View {
                 } header: {
                     Text("This iPad and Other Devices").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("The name tells you on other devices where an edit was made.").foregroundStyle(Design.quiet)
+                    Text("The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and needs no server.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Button("Turn Off Sync…", role: .destructive) { turningOff = true }.accessibilityIdentifier("sync-off")
@@ -149,12 +150,53 @@ struct SyncSection: View {
                     switch synced?.state {
                     case .failed: Button("Try Again") { sync.sendNow([photo]) }.frame(minHeight: Design.row)
                     case .left, .gone, nil: Button("Send to Immich") { sync.sendNow([photo]) }.frame(minHeight: Design.row).accessibilityIdentifier("info-send")
+                    case .there where synced?.isFreed == true:
+                        Button("Download the Original") { Task { await sync.library.report { try await sync.bringBack([photo]) } } }.frame(minHeight: Design.row)
                     case .trashed: Button("Put Back in Immich") { sync.restoreInImmich(photo) }.frame(minHeight: Design.row)
                     default: EmptyView()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+    }
+}
+
+/// Settings ▸ Photos on Drives: originals that are in Immich too need not stay here.
+struct FreeUpSection: View {
+    @Environment(SyncModel.self) private var sync
+    @State private var isAsking = false
+    @State private var isWorking = false
+    @State private var outcome: String?
+
+    var body: some View {
+        if sync.isOn {
+            let (photos, bytes) = sync.freeable, freed = sync.photos.values.count { $0.isFreed == true }
+            Section {
+                if freed > 0 { LabeledContent("Originals Only in Immich", value: freed, format: .number).accessibilityIdentifier("freed") }
+                Button { isAsking = true } label: { LabeledContent("Free Up Space…") { if isWorking { ProgressView() } else { Text(size(bytes)) } } }
+                    .disabled(photos.isEmpty || isWorking)
+                    .accessibilityIdentifier("free-up")
+            } footer: {
+                Text("Deletes originals here that Immich has, after comparing them again. A smart preview stays to edit; exports fetch the original.").foregroundStyle(Design.quiet)
+            }
+            .confirmationDialog("Free Up Space?", isPresented: $isAsking, titleVisibility: .visible) {
+                Button(counted("Delete ^[\(photos.count) Original](inflect: true) Here"), role: .destructive) { free(photos) }
+            } message: {
+                Text("They stay in Immich. Make sure your Immich is backed up: it then has the only copy.")
+            }
+            .alert("Free Up Space", isPresented: Binding { outcome != nil } set: { if !$0 { outcome = nil } }) { Button("OK") {} } message: { Text(outcome ?? "") }
+        }
+    }
+
+    private func free(_ photos: [UInt64]) {
+        isWorking = true
+        Task {
+            await sync.library.report {
+                let kept = try await sync.free(photos)
+                outcome = kept.isEmpty ? nil : kept.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value))" }.joined(separator: "\n")
+            }
+            isWorking = false
         }
     }
 }

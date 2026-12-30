@@ -108,6 +108,10 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
             }
         }
         canvas.show(image, detail: detail)
+        if image != nil, let part = editor.wantedPart, geometry.aspect > 0, bounds.width > 0 {
+            editor.wantedPart = nil
+            fit(zoom: (1 / max(part.width, part.height, 0.02)).clamped(to: 1...LoupeGeometry.maximumZoom), middle: CGPoint(x: part.x + part.width / 2, y: part.y + part.height / 2))
+        }
         describe()
     }
 

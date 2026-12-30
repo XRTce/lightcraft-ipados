@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LightCraftBridge
 import Testing
@@ -159,6 +160,91 @@ struct SyncModelTests {
         let (one, two) = (try #require(try await a.engine.syncDevelop(onA)), try #require(try await b.engine.syncDevelop(onB)))
         #expect(SyncMerge.same(one, two) && two != before)
         #expect(b.sync.devices.map(\.id) == [a.test.name])
+    }
+
+    @Test func aSecondDeviceGetsThePhotoWithItsEditsAndCanGiveTheOriginalBack() async throws {
+        let server = try StandInImmich(), a = try await Device("a", server), b = try await Device("b", server), (card, files) = try photos(2)
+        defer { server.stop(); a.remove(); b.remove(); try? FileManager.default.removeItem(at: card) }
+        let onA = try await a.add(files[0])
+        _ = try await a.engine.takeDevelop(#"{"settings":{"exposure":1.25},"versions":[]}"#, for: onA, label: "Test")
+        try await a.turnOn()
+        try await b.turnOn()
+        try await TestMedia.wait { a.sync.go(); return server.read { $0.assets.values.contains { !$0.metadata.isEmpty && $0.name.hasPrefix("IMG") } } }
+        var away: [String] = []
+        for _ in 0..<50 where away.isEmpty { a.sync.go(); away = try await b.sync.elsewhere(); try await Task.sleep(for: .milliseconds(100)) }
+        #expect(away == [a.sync.photos[onA]?.asset])
+
+        let onB = try await b.sync.fetch(try #require(away.first), small: true)
+        #expect(try await SyncMerge.same(try #require(a.engine.syncDevelop(onA)), try #require(b.engine.syncDevelop(onB))))
+        #expect(try await b.sync.elsewhere().isEmpty)
+        let path = try #require(try await b.engine.syncPhotos().first?.path)
+        #expect(b.sync.isFreed(onB) && !FileManager.default.fileExists(atPath: path), "only a small copy stays")
+        #expect(try await b.engine.view(ViewRequest(photo: onB, maxWidth: 300, maxHeight: 300, draft: false, cropped: true, before: false, overlay: .none, part: nil)).image.width > 0)
+
+        try await b.sync.bringBack([onB])
+        #expect(!b.sync.isFreed(onB) && FileManager.default.contentsEqual(atPath: path, andPath: files[0].path(percentEncoded: false)))
+        try await b.settled()
+        #expect(server.read { $0.assets.values.filter { $0.name.hasPrefix("IMG") }.count } == 1)
+    }
+
+    @Test func anOriginalOnlyGoesWhenImmichHasIt() async throws {
+        let server = try StandInImmich(), pad = try await Device("g", server), (card, files) = try photos(3)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        var ids: [UInt64] = []
+        for file in files { ids.append(try await pad.add(file)) }
+        try await pad.turnOn()
+        let paths = Dictionary(uniqueKeysWithValues: try await pad.engine.syncPhotos().map { ($0.id, $0.path) })
+        func isHere(_ i: Int) -> Bool { FileManager.default.fileExists(atPath: paths[ids[i]] ?? "") }
+        let assets = ids.map { pad.sync.photos[$0]?.asset ?? "" }
+        server.change { $0.assets[assets[0]]?.isTrashed = true; $0.assets[assets[1]] = nil }
+        let kept = try await pad.sync.free(ids)
+        #expect(isHere(0) && isHere(1) && !isHere(2) && kept.values.reduce(0, +) == 2, "\(kept)")
+
+        // (an export fetches it, or says that it can't)
+        let exporter = ExportModel(library: pad.library, outbox: pad.sync.outbox)
+        exporter.fetch = { try await pad.sync.bringBack($0) }
+        server.fail("GET /assets/\(assets[2])/original", .status(500, "broken"))
+        let folder = try TestMedia.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let job = ExportModel.Job(settings: .init(values: ["format": "jpeg", "longEdge": 200]))
+        await #expect(throws: (any Error).self) { try await exporter.run([ids[2]], [job], to: folder) }
+        #expect(!isHere(2))
+        #expect(try await exporter.run([ids[2]], [job], to: folder).files.count == 1 && isHere(2))
+    }
+
+    @Test func devicesOnOneNetworkFollowEachOtherAndStrangersDoNot() async throws {
+        let id = UUID().uuidString.prefix(6), own = LinkKey.own.publicKey
+        let stranger = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation
+        let a = DirectLink(me: "a\(id)", isAlone: true), b = DirectLink(me: "b\(id)", isAlone: true), c = DirectLink(me: "c\(id)", isAlone: true)
+        defer { a.stop(); b.stop(); c.stop() }
+        var got: [LinkMessage] = [], atA: [LinkMessage] = []
+        b.received = { _, message in got.append(message) }
+        a.received = { _, message in atA.append(message) }
+        a.use(["b\(id)": own, "z": stranger])
+        b.use(["a\(id)": own, "c\(id)": stranger, "y": stranger])
+        c.use(["b\(id)": own])
+        // (a firewall on the Mac may keep the simulator's app from being called over the network)
+        try await TestMedia.wait { b.port ?? 0 > 0 }
+        a.meet("b\(id)", at: b.port!)
+        c.meet("b\(id)", at: b.port!)
+        b.meet("c\(id)", at: 9)
+        try await TestMedia.wait { a.connected == ["b\(id)"] && b.connected == ["a\(id)"] }
+        let large = String(repeating: "x", count: 3_000_000)
+        for step in 0..<50 { a.send(LinkMessage(place: SyncPlace(asset: "photo"), develop: step == 49 ? large : "\(step)", isMoving: step < 49)) }
+        try await TestMedia.wait { got.last?.isMoving == false }
+        #expect(got.last?.develop == large && got.count < 50, "what is overtaken is left out, the last one never")
+        b.send(LinkMessage(place: SyncPlace(asset: "other"), goesOn: true))
+        try await TestMedia.wait { atA.last?.goesOn == true }
+        try await Task.sleep(for: .seconds(1))
+        #expect(c.connected.isEmpty && !b.connected.contains("c\(id)"))
+
+        // it comes back by itself
+        b.stop()
+        try await TestMedia.wait { a.connected.isEmpty }
+        b.use(["a\(id)": own])
+        try await TestMedia.wait { b.port ?? 0 > 0 }
+        a.meet("b\(id)", at: b.port!)
+        try await TestMedia.wait { a.connected.count == 1 && b.connected.count == 1 }
     }
 
     @Test func onlyWhatIsChosenIsSentAndWhatWasDeletedThereStaysHere() async throws {

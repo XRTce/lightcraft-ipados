@@ -20,12 +20,19 @@ struct LightCraftPadApp: App {
         _model = State(initialValue: model)
         _importer = State(initialValue: ImportModel(library: model))
         _backup = State(initialValue: BackupModel(library: model))
-        _storage = State(initialValue: StorageModel(library: model))
+        let storage = StorageModel(library: model)
+        _storage = State(initialValue: storage)
         let servers = ServerModel(library: model)
         let sync = SyncModel(library: model, servers: servers)
         _servers = State(initialValue: servers)
         _sync = State(initialValue: sync)
         let exporter = ExportModel(library: model, outbox: sync.outbox)
+        exporter.fetch = { try await sync.bringBack($0) }
+        storage.isElsewhere = { sync.isFreed($0) }
+        sync.filesChanged = {
+            model.redrawAll()
+            await storage.refresh()
+        }
         _exporter = State(initialValue: exporter)
         _merger = State(initialValue: MergeModel(library: model))
         AppDelegate.library = model

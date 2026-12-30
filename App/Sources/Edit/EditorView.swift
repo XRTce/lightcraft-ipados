@@ -56,6 +56,7 @@ struct EditorView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
         .background { PictureFollower(editor: editor) }
+        .background { LiveFollower(editor: editor) }
         // (not in the menu, which would take these keys from a slider or curve that has them)
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
@@ -63,6 +64,7 @@ struct EditorView: View {
             library.editorAppeared()
             router.editor = editor
             if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
+            (editor.wantedPart, router.wantedPart) = (router.wantedPart, nil)
         }
         .onDisappear {
             library.editorDisappeared()

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use lightcraft_engine::catalog::Source;
+use lightcraft_engine::catalog::{PhotoId, Source};
 use lightcraft_engine::import::ScanProgress;
 use lightcraft_engine::relocate::Relocation;
 use lightcraft_engine::smart;
@@ -56,6 +56,18 @@ impl Core {
             Some(DrivePhoto { id, path, offline, smart_preview })
         });
         all.collect()
+    }
+
+    /// Those of `photos` that can be edited without their original.
+    pub fn with_smart_preview(&self, photos: Vec<u64>) -> Vec<u64> {
+        let (dir, paths) = {
+            let s = self.lock();
+            let Some(dir) = s.media.smart_dir.clone() else { return vec![] };
+            let path = |id: u64| s.catalog.photo(PhotoId(id)).map(|p| (id, smart::sharded_file_path(&dir, p)));
+            let paths: Vec<_> = photos.into_iter().filter_map(path).collect();
+            (dir, paths)
+        };
+        paths.into_iter().filter(|(_, path)| smart::existing_file_path(&dir, path.clone()).exists()).map(|(id, _)| id).collect()
     }
 
     /// The folder `from`, which photos were added from, is at `to` now (a drive that was given another path): point its

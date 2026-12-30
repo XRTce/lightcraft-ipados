@@ -1,3 +1,4 @@
+import LightCraftBridge
 import MapKit
 import SwiftUI
 import UIKit
@@ -7,7 +8,7 @@ import UIKit
 @Observable
 final class Router {
     /// What the big part of the window shows.
-    nonisolated enum Place: String, Sendable { case photos, people, map, brackets }
+    nonisolated enum Place: String, Sendable { case photos, people, map, brackets, immich }
 
     /// The editor lies over the page it was opened from, and closes when another takes over, whoever changes this.
     var place = Place.photos {
@@ -62,6 +63,10 @@ final class Router {
     @ObservationIgnored var exporter: ExportModel?
     /// The tool the next editor opens with.
     @ObservationIgnored var wantedTool: EditTool?
+    /// And the part of the photo it shows.
+    @ObservationIgnored var wantedPart: Part?
+    /// The device whose photo this window shows live.
+    var follows: String?
     /// The slider `.` and `,` chose.
     @ObservationIgnored var slider: String?
 
@@ -100,7 +105,7 @@ final class Router {
     }
 
     /// Something is over the window, so its keys are not for the photos.
-    var isCovered: Bool { output != nil || slideshow != nil || page != nil }
+    var isCovered: Bool { output != nil || slideshow != nil || page != nil || follows != nil }
 
     /// The window can show other photos.
     var canLeave: Bool { !isCovered && !isPhotoWindow && culling == nil }

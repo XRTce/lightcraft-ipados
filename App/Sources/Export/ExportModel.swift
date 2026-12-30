@@ -55,6 +55,8 @@ final class ExportModel {
 
     private let library: LibraryModel
     private let outbox: Outbox?
+    /// Gets originals that are only in Immich. It throws when one can't be had: a small export must not pass for a full one.
+    @ObservationIgnored var fetch: ([UInt64]) async throws -> Void = { _ in }
     /// Where in Immich. The sheet fills it in, as the album depends on the photos.
     var immich: ImmichTarget?
 
@@ -175,6 +177,7 @@ final class ExportModel {
         (isRunning, isStopping, finished, total) = (true, false, 0, photos.count * jobs.count)
         defer { isRunning = false }
         used(jobs.compactMap(\.preset))
+        try await fetch(photos)
         return try await BackgroundWork.run(
             String(localized: "Exporting Photos"), progress: { [self] in (progress, progressText) }, cancel: { [self] in stop() }
         ) {

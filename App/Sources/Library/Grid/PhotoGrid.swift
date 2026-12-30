@@ -17,7 +17,7 @@ struct PhotoGrid: UIViewControllerRepresentable {
         /// Of the missing ones those with a smart preview.
         var standIns: Set<UInt64> = []
         /// Those with something to tell; the others are where they belong.
-        var sync: [UInt64: SyncedPhoto.State] = [:]
+        var sync: [UInt64: String] = [:]
         /// The album whose photos can be put in order by dragging.
         var orderedAlbum: UInt64?
         var style: GridStyle
