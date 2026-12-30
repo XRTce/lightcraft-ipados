@@ -1,0 +1,177 @@
+import Foundation
+
+/// The library that is open in LightCraft on this Mac, for the sync.
+nonisolated struct AppLibrary: SyncLibrary {
+    let app: AppDriver
+    let store: SyncStore
+    var engineVersion: String { app.version }
+
+    struct Photo: Sendable { let entry: SyncEntry; let path: String }
+
+    func all() async throws -> [Photo] {
+        var found: [Photo] = []
+        while true {
+            let answer = try await app.tool("query_photos", ["filter": [:], "limit": 5000, "offset": JSON(found.count)])
+            let some = answer["photos"].array.compactMap { p -> Photo? in
+                guard let id = p["id"].double.map(UInt64.init), let path = p["path"].string else { return nil }
+                return Photo(entry: SyncEntry(id: id, copyOf: p["copyOf"].double.map(UInt64.init), copyName: p["copyName"].string), path: path)
+            }
+            found += some
+            if some.isEmpty || found.count >= Int(answer["total"].double ?? 0) { return found }
+        }
+    }
+
+    func photos() async throws -> [SyncEntry] { try await all().map(\.entry) }
+
+    /// The app answers between two of its frames, so not too many at once.
+    func inspect(_ photos: [UInt64]) async throws -> [UInt64: JSON] {
+        var found: [UInt64: JSON] = [:]
+        for start in stride(from: 0, to: photos.count, by: 20) {
+            if start > 0 { try await Task.sleep(for: .milliseconds(30)) }
+            let some = Array(photos[start..<min(start + 20, photos.count)])
+            let answers = try await app.batch(some.map { ("photo.inspect", ["id": JSON(Int($0))]) })
+            for (id, answer) in zip(some, answers) { if let answer, answer["deleted"].bool != true { found[id] = answer } }
+        }
+        return found
+    }
+
+    func stamps(_ photos: [UInt64]) async throws -> [UInt64: [SyncPart: UInt64]] {
+        try await inspect(photos).mapValues { photo in
+            let isEdited = photo["edited"].string != nil || !Self.versions(photo).isEmpty
+            let info = Self.info(photo), isGiven = info["rating"].double ?? 0 > 0 || info["flag"].string != "none" || info["label"].string != nil || photo["copy_of"].double != nil
+            let texts = if case .object(let texts) = info["texts"] { !texts.isEmpty } else { false }
+            return [.develop: isEdited ? Self.stamp(["settings": photo["develop"], "versions": photo["versions"]]) : 0, .info: isGiven || texts ? Self.stamp(info) : 0]
+        }
+    }
+
+    static func stamp(_ value: JSON) -> UInt64 {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let sum = ((try? encoder.encode(value)) ?? Data()).sha1
+        return max(1, sum.prefix(8).reduce(0) { $0 << 8 | UInt64($1) })
+    }
+
+    private static func versions(_ photo: JSON) -> [JSON] { photo["versions"].array.filter { $0["auto"].bool != true } }
+
+    private static let texts = [
+        "title", "caption", "alt_text", "extended_description", "copyright", "copyright_status", "usage_terms", "copyright_url", "creator", "location", "city", "state",
+        "country", "country_code", "gps", "keywords",
+    ]
+
+    private static func info(_ photo: JSON) -> JSON {
+        var given: [String: JSON] = [:]
+        for key in texts {
+            let value = photo["meta"][key]
+            switch value {
+            case .null, .string(""), .array([]): break
+            default: given[key] = value
+            }
+        }
+        return ["rating": photo["rating"], "flag": photo["flag"], "label": photo["label"], "texts": .object(given)]
+    }
+
+    func payload(_ photo: UInt64, _ part: SyncPart) async throws -> String? {
+        guard let now = try await inspect([photo])[photo] else { return nil }
+        let value: JSON
+        switch part {
+        case .develop:
+            let made: [String: String] = store.get("made", "\(photo)") ?? [:]
+            value = ["settings": now["develop"], "versions": .array(Self.versions(now).map { version in
+                // (the app dates a version when it is made here)
+                let name = version["name"].string ?? ""
+                return ["name": .string(name), "created": made[name].map { .string($0) } ?? version["created"], "settings": version["settings"]]
+            })]
+        case .info:
+            // (what the app can't be told goes back as it came)
+            var info = Self.info(now)
+            if let kept: JSON = store.get("kept", "\(photo)"), case .object(let extra) = kept, case .object(var texts) = info["texts"], case .object(var all) = info {
+                texts.merge(extra) { own, _ in own }
+                all["texts"] = .object(texts)
+                info = .object(all)
+            }
+            value = info
+        }
+        return String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+    }
+
+    func edited(_ photo: UInt64) async throws -> Date? {
+        guard let text = try await inspect([photo])[photo]?["edited"].string else { return nil }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return format.date(from: String(text.prefix(19)))
+    }
+
+    /// Run `steps` on `photo` and bring the person's selection back.
+    private func with(_ photo: UInt64, _ steps: [(String, JSON)]) async throws -> [JSON?] {
+        let selection = try await app.run("library.state")["selection"]
+        var all = [("library.select", ["ids": [JSON(Int(photo))]] as JSON)] + steps
+        if !selection["ids"].array.isEmpty { all.append(("library.select", ["ids": selection["ids"], "active": selection["active"]])) }
+        let answers = try await app.batch(all)
+        if answers.count < all.count || answers.first == .some(nil) { throw AppDriver.Failure.refused(String(localized: "LightCraft did not take the edit.")) }
+        return Array(answers.dropFirst().prefix(steps.count))
+    }
+
+    func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) async throws -> Bool {
+        let given = try JSONDecoder().decode(JSON.self, from: Data(payload.utf8)), id = JSON(Int(photo))
+        guard let now = try await inspect([photo])[photo] else { return true }
+        switch part {
+        case .develop:
+            var made: [String: String] = store.get("made", "\(photo)") ?? [:]
+            let there = now["versions"].array, wanted = given["versions"].array
+            var steps: [(String, JSON)] = []
+            // (from the last one, as each deletion moves the others up)
+            for (index, version) in there.enumerated().reversed() {
+                guard let name = version["name"].string, made[name] != nil, !wanted.contains(where: { $0["name"].string == name }) else { continue }
+                steps.append(("version.delete", ["index": JSON(index)]))
+                made[name] = nil
+            }
+            // A version can only be made of what the photo is at that moment.
+            for version in wanted {
+                guard let name = version["name"].string, !there.contains(where: { $0["name"].string == name }) else { continue }
+                steps.append(("develop.merge", ["settings": version["settings"], "label": .string(label)]))
+                steps.append(("version.create", ["name": .string(name)]))
+                made[name] = version["created"].string ?? ""
+            }
+            if !steps.isEmpty || !SyncMerge.same(now["develop"].text, given["settings"].text) { steps.append(("develop.merge", ["settings": given["settings"], "label": .string(label)])) }
+            if steps.isEmpty { return true }
+            try store.set("made", "\(photo)", made)
+            if try await with(photo, steps).contains(where: { $0 == nil }) { throw AppDriver.Failure.refused(String(localized: "LightCraft did not take the edit.")) }
+        case .info:
+            let own = Self.info(now)
+            var steps: [(String, JSON)] = []
+            if given["rating"] != own["rating"] { steps.append(("photo.rate", ["ids": [id], "rating": given["rating"].double.map { JSON(Int($0)) } ?? 0])) }
+            if given["flag"] != own["flag"], let flag = given["flag"].string { steps.append(("photo.flag", ["ids": [id], "flag": .string(flag)])) }
+            if given["label"] != own["label"] { steps.append(("photo.label", ["ids": [id], "label": .string(given["label"].string ?? "none")])) }
+            var texts: [String: JSON] = [:], kept: [String: JSON] = [:]
+            for key in Self.texts {
+                let (new, old) = (given["texts"][key], own["texts"][key])
+                if key == "country_code" { if new != .null { kept[key] = new }; continue }
+                if new == old { continue }
+                let words = key.split(separator: "_"), name = String(words[0]) + words.dropFirst().map(\.capitalized).joined()
+                texts[name] = switch key {
+                case "gps": new
+                case "keywords": .array(new.array)
+                case "copyright_status": new == .null ? "unknown" : new
+                default: new == .null ? "" : new
+                }
+            }
+            try store.set("kept", "\(photo)", JSON.object(kept))
+            if !texts.isEmpty { steps.append(("photo.setMeta", .object(texts.merging(["ids": [id]]) { $1 }))) }
+            if try await app.batch(steps).contains(where: { $0 == nil }) { throw AppDriver.Failure.refused(String(localized: "LightCraft did not take the edit.")) }
+        }
+        return true
+    }
+
+    func makeCopy(of photo: UInt64, name: String) async throws -> UInt64 {
+        let made = try await with(photo, [("photo.virtualCopy", ["ids": [JSON(Int(photo))], "name": .string(name)])])
+        guard let id = made.first??["ids"].array.first?.double else { throw AppDriver.Failure.refused(String(localized: "LightCraft did not take the edit.")) }
+        return UInt64(id)
+    }
+
+    func deleteCopy(_ photo: UInt64) async throws { try await app.run("photo.delete", ["ids": [JSON(Int(photo))]]) }
+}
+
+nonisolated extension JSON {
+    var text: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "null" }
+}

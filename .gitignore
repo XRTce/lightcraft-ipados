@@ -2,4 +2,5 @@
 /bridge/target/
 /App/*.xcodeproj/
 /App/Info.plist
+/mac/*.xcodeproj/
 .DS_Store

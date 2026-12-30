@@ -1,0 +1,234 @@
+import XCTest
+
+/// Export to Immich, the sync page, the outbox and a second device, with a server in memory that this process runs.
+final class SyncUITests: XCTestCase {
+    private var server: StandInImmich!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        server = try StandInImmich()
+    }
+    override func tearDown() { server.stop() }
+
+    @MainActor
+    func testExportIntoANewAlbumAndShareIt() throws {
+        let app = launch(["-demo"])
+        openPhoto(app)
+        XCTAssertTrue(app.sliders["Exposure"].waitForExistence(timeout: 60))
+        openExport(app)
+        rename(app, "Wedding")
+        app.swipeUp()
+        app.swipeUp()
+        for _ in 0..<4 { app.swipeDown(velocity: .slow) }
+        XCTAssertEqual(app.textFields["export-immich-name"].value as? String, "Wedding", "kept while it was out of sight")
+        try audit(app, "immich-export")
+        app.buttons["export-start"].tap()
+        let sent = app.alerts["Sent to Immich"]
+        XCTAssertTrue(sent.waitForExistence(timeout: 60))
+        XCTAssertEqual(server.read { $0.album("Wedding")?.assets.count }, 1)
+        keep("immich-sent")
+        sent.buttons["Copy Link…"].tap()
+        XCTAssertTrue(app.buttons["link-copy"].waitForExistence(timeout: 20))
+        try audit(app, "immich-link", onGlass: true)
+        app.buttons["link-copy"].tap()
+        wait("a link") { [server] in server!.read { $0.links.count } == 1 }
+
+        // once more after an edit: it takes the earlier one's place
+        XCTAssertTrue(app.buttons["link-copy"].waitForNonExistence(timeout: 10))
+        app.sliders["Exposure"].firstMatch.dragThumb(by: 0.2)
+        openExport(app)
+        let again = any(app, "export-immich-again")
+        XCTAssertTrue(again.waitForExistence(timeout: 20), "the app knows that it was exported there")
+        let album = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'export-immich-album' AND label CONTAINS 'Wedding'")).firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 20), "into the same album")
+        keep("immich-again")
+        app.buttons["export-start"].tap()
+        XCTAssertTrue(sent.waitForExistence(timeout: 60))
+        XCTAssertEqual(server.read { state in state.album("Wedding")?.assets.count { state.assets[$0]?.isTrashed == false } }, 1, "replaced, not added")
+        XCTAssertEqual(server.read { $0.assets.values.count { $0.isTrashed } }, 1)
+    }
+
+    @MainActor
+    func testAnExportWaitsForTheServer() throws {
+        server.fail("POST /assets", .status(503, "Busy"), times: 100)
+        let app = launch(["-demo"])
+        openPhoto(app)
+        XCTAssertTrue(app.sliders["Exposure"].waitForExistence(timeout: 60))
+        openExport(app)
+        rename(app, "Later")
+        app.buttons["export-start"].tap()
+        XCTAssertTrue(app.buttons["export-start"].waitForNonExistence(timeout: 60))
+        app.typeKey("g", modifierFlags: [])
+        openSettings(app, "settings-outbox")
+        XCTAssertTrue(app.staticTexts["Later"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["0 of 1 sent"].firstMatch.waitForExistence(timeout: 20), "kept until the server takes it")
+        XCTAssertEqual(server.read { $0.assets.count }, 0)
+        try audit(app, "immich-outbox")
+        server.change { $0.failures = [] }
+        // (it is tried again by itself, or at once by hand)
+        if any(app, "outbox-retry").waitForExistence(timeout: 5) { any(app, "outbox-retry").tap() }
+        wait("arrived", 90) { [server] in server!.read { $0.album("Later")?.assets.count } == 1 }
+        keep("immich-outbox-done")
+    }
+
+    @MainActor
+    func testTurnOnSyncAndGoOnOnASecondDevice() throws {
+        let home = try TestMedia.folder("Sync")
+        defer { try? FileManager.default.removeItem(at: home) }
+        func library(_ name: String) -> [String] { ["-testLibrary", home.appending(path: name).path(percentEncoded: false)] }
+        let card = home.appending(path: "Card")
+        try FileManager.default.createDirectory(at: card, withIntermediateDirectories: true)
+        for n in 0..<4 { try TestMedia.photo(n, in: card) }
+
+        var app = launch(library("First") + ["-importFrom", card.path(percentEncoded: false)], cells: false)
+        XCTAssertTrue(app.buttons["Import 4"].waitForExistence(timeout: 90))
+        app.buttons["import-start"].tap()
+        XCTAssertTrue(app.alerts["Import"].waitForExistence(timeout: 90))
+        app.alerts.buttons["OK"].tap()
+        openSettings(app, "settings-sync")
+        XCTAssertTrue(app.buttons["sync-on"].firstMatch.waitForExistence(timeout: 20))
+        try audit(app, "sync-off")
+        app.buttons["sync-on"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Send All"].firstMatch.waitForExistence(timeout: 20))
+        keep("sync-question")
+        app.buttons["Send All"].firstMatch.tap()
+        XCTAssertTrue(any(app, "sync-there").waitForExistence(timeout: 20))
+        wait("all originals", 60) { [server] in server!.read { $0.assets.values.count { $0.name.hasPrefix("IMG_") } } == 4 }
+        XCTAssertTrue(app.staticTexts["In Immich, 4"].firstMatch.waitForExistence(timeout: 30))
+        try audit(app, "sync-on")
+        app.goBack()
+        app.buttons["settings-done"].tap()
+        openPhoto(app)
+        let exposure = app.sliders["Exposure"].firstMatch
+        XCTAssertTrue(exposure.waitForExistence(timeout: 60))
+        let untouched = exposure.value as? String
+        exposure.dragThumb(by: 0.2)
+        let edited = exposure.value as? String
+        XCTAssertNotEqual(edited, untouched)
+        wait("the edit", 30) { [server] in server!.read { $0.assets.values.contains { $0.metadata.keys.contains { $0.hasSuffix(".develop") } } } }
+        app.buttons["tool-info"].firstMatch.tap()
+        XCTAssertTrue(any(app, "info-sync").waitForExistence(timeout: 20))
+        keep("sync-info")
+        app.terminate()
+
+        app = launch(library("Second") + ["-testSync", "YES"], cells: false)
+        app.openSidebarByKey()
+        let place = app.row("place-immich", "In Immich")
+        XCTAssertTrue(place.waitForExistence(timeout: 30))
+        place.tap()
+        let remote = app.buttons.matching(identifier: "remote-photo")
+        XCTAssertTrue(remote.element(boundBy: 3).waitForExistence(timeout: 30))
+        app.buttons["Select All"].firstMatch.tap()
+        // (the names come one after another)
+        XCTAssertTrue(remote.matching(NSPredicate(format: "label BEGINSWITH 'IMG_'")).element(boundBy: 3).waitForExistence(timeout: 20))
+        try audit(app, "immich-place", onGlass: true)
+        app.buttons["remote-download"].firstMatch.tap()
+        app.buttons["remote-originals"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Everything Is Here"].waitForExistence(timeout: 60))
+        app.openSidebarByKey()
+        let all = app.staticTexts["All Photos"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 20))
+        all.tap()
+        openPhoto(app)
+        XCTAssertTrue(exposure.waitForExistence(timeout: 60))
+        keep("sync-second-device")
+        XCTAssertEqual(exposure.value as? String, edited, "the edit came with it")
+    }
+
+    @MainActor
+    func testTheNewScreensInGerman() {
+        let app = launch(["-demo", "-testSync", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
+        openSettings(app, "settings-sync")
+        XCTAssertTrue(any(app, "sync-there").waitForExistence(timeout: 20))
+        keep("de-sync-on")
+        for _ in 0..<2 { app.swipeUp() }
+        keep("de-sync-below")
+        app.goBack()
+        app.buttons["settings-done"].tap()
+        openPhoto(app)
+        XCTAssertTrue(app.sliders["Belichtung"].waitForExistence(timeout: 60))
+        openExport(app)
+        keep("de-immich-export")
+    }
+
+    // MARK: Helpers
+
+    @MainActor private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    @MainActor
+    private func launch(_ arguments: [String], cells: Bool = true) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments + ["-photoServers", "none", "-testServer", server.address]
+        app.launch()
+        if cells { XCTAssertTrue(any(app, "photo-cell").waitForExistence(timeout: 60)) }
+        return app
+    }
+
+    @MainActor
+    private func openSettings(_ app: XCUIApplication, _ page: String) {
+        app.openSidebarByKey()
+        XCTAssertTrue(app.buttons["settings"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["settings"].firstMatch.tap()
+        let row = app.buttons[page].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        app.reveal(row)
+        row.tap()
+    }
+
+    /// (an open sidebar lies over the first photo when the iPad is upright)
+    @MainActor
+    private func openPhoto(_ app: XCUIApplication) {
+        if app.buttons["settings"].firstMatch.exists { app.typeKey("l", modifierFlags: [.command, .shift]) }
+        XCTAssertTrue(app.buttons["settings"].firstMatch.waitForNonExistence(timeout: 10))
+        any(app, "photo-cell").tap()
+    }
+
+    @MainActor
+    private func openExport(_ app: XCUIApplication) {
+        app.typeKey("e", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.buttons["export-start"].waitForExistence(timeout: 30))
+        app.segmentedControls["export-destination"].buttons["Immich"].tap()
+        XCTAssertTrue(any(app, "export-immich-album").waitForExistence(timeout: 20))
+    }
+
+    @MainActor
+    private func rename(_ app: XCUIApplication, _ name: String) {
+        let field = app.textFields["export-immich-name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count) + name + "\n")
+        XCTAssertEqual(field.value as? String, name)
+    }
+
+    @MainActor
+    private func wait(_ what: String, _ seconds: TimeInterval = 20, _ isTrue: @escaping @Sendable () -> Bool) {
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in isTrue() }, object: nil)], timeout: seconds), .completed, what)
+    }
+
+    @MainActor
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// All findings of a screen at once. How large text fares is left to AccessibilityTests: iPadOS 27 reports the system's own buttons, rows and fields.
+    /// `onGlass`: the audit takes the black titles of the system's glass buttons and sidebar for too pale. These screens were looked at instead.
+    @MainActor
+    private func audit(_ app: XCUIApplication, _ screen: String, onGlass: Bool = false) throws {
+        // (contrast is measured on the screen: not while something still slides or fades)
+        sleep(2)
+        keep(screen)
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(onGlass ? [.dynamicType, .textClipped, .contrast, .elementDetection] : [.dynamicType, .textClipped])) { issue in
+            // (the export sheet's other rows are AccessibilityTests' matter)
+            if screen == "immich-export", issue.element?.identifier.hasPrefix("export-immich") != true { return true }
+            if issue.auditType == .sufficientElementDescription, ["JPG", "JPEG"].contains(issue.element?.label.uppercased().split(separator: ".").last) { return true }
+            found.append("\(issue.compactDescription): \(issue.element.map { "'\($0.label)' '\($0.identifier)' \($0.frame)" } ?? "?") \(issue.detailedDescription)")
+            return true
+        }
+        XCTAssert(found.isEmpty, "\(screen):\n\(found.joined(separator: "\n"))")
+    }
+}

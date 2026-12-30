@@ -10,6 +10,9 @@ private actor PlainLibrary: SyncLibrary {
     var texts: [String: String] = [:]
     var times: [UInt64: Date] = [:]
     var isDragging = false
+    /// Settings this one's LightCraft does not know: they are lost here.
+    var unknown: String?
+    func forget(_ name: String) { unknown = name }
 
     init(photos: [UInt64], engine: String = "0.24.0") { (entries, engineVersion) = (photos.map { SyncEntry(id: $0) }, engine) }
 
@@ -37,6 +40,12 @@ private actor PlainLibrary: SyncLibrary {
     func edited(_ photo: UInt64) -> Date? { times[photo] }
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) -> Bool {
         if isDragging { return false }
+        var payload = payload
+        if let unknown, part == .develop, var all = try? JSONDecoder().decode([String: JSON].self, from: Data(payload.utf8)), case .object(var settings) = all["settings"] {
+            settings[unknown] = nil
+            all["settings"] = .object(settings)
+            payload = (try? JSONEncoder().encode(all)).map { String(decoding: $0, as: UTF8.self) } ?? payload
+        }
         texts["\(photo).\(part.rawValue)"] = payload
         return true
     }
@@ -162,7 +171,8 @@ nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
 
     func testAnOlderAppShowsNewerEditsButDoesNotWriteOverThem() async throws {
         let (a, b, asset) = try await two(engine: "0.9.2")
-        try await a.library.edit(1, ["ev": 1])
+        await b.library.forget("glow")
+        try await a.library.edit(1, ["ev": 1, "glow": 3])
         try await a.sync.send(); try await a.sync.tell()
         try await b.sync.poll()
         let news = await b.sync.takeNews()
@@ -172,6 +182,19 @@ nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(sent, 0)
         let record = SyncRecord(SyncRecord.key(.develop), in: try await immich.metadata(asset))
         XCTAssertEqual(record?.writer, "A")
+    }
+
+    func testAnOlderAppGoesOnWithEditsItKnowsAllOf() async throws {
+        let (a, b, _) = try await two(engine: "0.9.2")
+        await b.library.forget("glow")
+        try await a.library.edit(1, ["ev": 1])
+        try await a.sync.send(); try await a.sync.tell()
+        try await b.sync.poll()
+        try await b.library.edit(7, ["ev": 5])
+        try await b.sync.send(); try await b.sync.tell()
+        try await a.sync.poll()
+        let there = await a.library.settings(1)
+        XCTAssertEqual(there, ["ev": 5])
     }
 
     func testACopyAndItsEndTravel() async throws {

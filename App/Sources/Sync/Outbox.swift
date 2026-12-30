@@ -50,7 +50,7 @@ final class Outbox {
     }
 
     /// An export that is in Immich: a later one of the same photo can take its place.
-    nonisolated struct Exported: Codable, Sendable, Equatable { let asset: String; let preset: String?; let name: String; var time = Date.now }
+    nonisolated struct Exported: Codable, Sendable, Equatable { let asset: String; let preset: String?; let name: String; var time = Date.now; var album: String? }
 
     let folder: URL
 
@@ -306,7 +306,7 @@ final class Outbox {
                     if let raw { try await stack(asset, on: raw, immich) } else { try await stackLater(asset, item.photo, address) }
                 }
                 let isOurs = asset != raw && (!item.wasThere || exports(of: item.photo, on: address).contains { $0.asset == asset })
-                if isOurs { try remember(Exported(asset: asset, preset: item.preset, name: item.name), of: item.photo, on: address, instead: parcel.target.replaces ? old?.asset : nil) }
+                if isOurs { try remember(Exported(asset: asset, preset: item.preset, name: item.name, album: parcel.target.album.isEmpty ? nil : parcel.target.album), of: item.photo, on: address, instead: parcel.target.replaces ? old?.asset : nil) }
                 drop(item)
             } catch let error as ImmichError where !error.passes {
                 change(item.id) { $0.step = .failed; $0.reason = text(of: error) }

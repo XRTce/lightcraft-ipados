@@ -37,9 +37,9 @@ struct SyncView: View {
                 }
                 Section {
                     Toggle("Live Preview Nearby", isOn: $sync.settings.isLinked)
-                    TextField("Name", text: $name).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name")
+                    LabeledContent("Name") { TextField("Name", text: $name).multilineTextAlignment(.trailing).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name") }
                     ForEach(sync.devices) { device in
-                        LabeledContent { Text(device.time, format: .relative(presentation: .named)) } label: {
+                        LabeledContent { Text(device.time, format: .relative(presentation: .named)).foregroundStyle(Design.quiet) } label: {
                             Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad")
                         }
                     }
@@ -49,58 +49,58 @@ struct SyncView: View {
                     Text("The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and needs no server.").foregroundStyle(Design.quiet)
                 }
                 Section {
-                    Button("Turn Off Sync…", role: .destructive) { turningOff = true }.accessibilityIdentifier("sync-off")
+                    Button("Turn Off Sync…") { turningOff = true }.accessibilityIdentifier("sync-off")
+                        .confirmationDialog("Turn Off Sync?", isPresented: $turningOff, titleVisibility: .visible) {
+                            Button("Turn Off") { sync.turnOff() }
+                        } message: {
+                            Text("All photos and edits stay here and on the server. Changes from now on stay on this iPad.")
+                        }
                 } footer: {
                     Text("Immich alone is no backup: edits lie in its database, originals in its folders, and both need to be backed up. Keep the library's own backup too.").foregroundStyle(Design.quiet)
                 }
             } else {
                 Section {
                     ForEach(servers.servers) { server in
-                        Button { Task { await ask(server) } } label: { LabeledContent("Sync with \(server.name)") { if isWorking { ProgressView() } } }
+                        Button { Task { await ask(server) } } label: { HStack { Text("Sync with \(server.name)"); Spacer(); if isWorking { ProgressView() } }.contentShape(.rect) }
                             .disabled(isWorking).accessibilityIdentifier("sync-on")
+                            .confirmationDialog(
+                                "Send the Photos That Are Here Too?", isPresented: Binding { asking?.server.id == server.id } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking
+                            ) { question in
+                                Button("Send All") { turnOn(question.server, present: true) }
+                                Button("Only New Ones") { turnOn(question.server, present: false) }
+                            } message: { question in
+                                Text("\(question.photos) photos, \(size(question.bytes)). Those the server has already are not sent again.")
+                            }
                     }
                     Button("Add Server…", systemImage: "plus") { adding = true }
                 } footer: {
                     Text("Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
                 }
             }
-            if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("sync-problem") }
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle").accessibilityIdentifier("sync-problem") }
         }
         .navigationTitle("Sync")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { SyncModel.deviceName = name }
         .sheet(isPresented: $adding) { ServerForm(server: nil) }
-        .confirmationDialog(
-            "Send the Photos That Are Here Too?", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking
-        ) { question in
-            Button("Send All") { turnOn(question.server, present: true) }
-            Button("Only New Ones") { turnOn(question.server, present: false) }
-        } message: { question in
-            Text("\(question.photos) photos, \(size(question.bytes)). Those the server has already are not sent again.")
-        }
-        .confirmationDialog("Turn Off Sync?", isPresented: $turningOff, titleVisibility: .visible) {
-            Button("Turn Off", role: .destructive) { sync.turnOff() }
-        } message: {
-            Text("All photos and edits stay here and on the server. Changes from now on stay on this iPad.")
-        }
     }
 
     @ViewBuilder private func status(_ server: SavedServer) -> some View {
         LabeledContent(server.name) { if sync.isMoving { ProgressView() } else if sync.problem == nil, sync.lastSync != nil { Image(systemName: "checkmark").accessibilityLabel("Up to date") } }
         if let problem = sync.problem { Label(problem, systemImage: "wifi.exclamationmark").font(.footnote).accessibilityIdentifier("sync-trouble") }
-        LabeledContent("In Immich", value: sync.count(.there), format: .number).accessibilityIdentifier("sync-there")
+        LabeledContent("In Immich") { Text(sync.count(.there), format: .number).foregroundStyle(Design.quiet) }.accessibilityIdentifier("sync-there")
         let waiting = sync.count(.waiting) + sync.count(.sending)
-        if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit() } }
+        if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit().foregroundStyle(Design.quiet) } }
         let failed = sync.photos.values.filter { $0.state == .failed }
         if !failed.isEmpty {
             VStack(alignment: .leading) {
                 Text(counted("^[\(failed.count) photo](inflect: true) could not be sent"))
-                ForEach(Array(Set(failed.compactMap(\.reason))).sorted().prefix(3), id: \.self) { Text($0).font(.footnote).foregroundStyle(.red) }
+                ForEach(Array(Set(failed.compactMap(\.reason))).sorted().prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote) }
                 Button("Try Again") { sync.retryAll() }.buttonStyle(.borderless).frame(minHeight: Design.row).accessibilityIdentifier("sync-retry")
             }
         }
         if let version = sync.needsUpdate {
-            Label("Some photos were edited with LightCraft \(version). They look right here, but changes to them stay on this iPad until you update the app.", systemImage: "arrow.down.app").font(.footnote)
+            Label("Some photos were edited with LightCraft \(version) and have settings this version does not know. Changes to them stay on this iPad until you update the app.", systemImage: "arrow.down.app").font(.footnote)
         }
         if !sync.missingRights.isEmpty { Label("The API key lacks: \(sync.missingRights.joined(separator: ", "))", systemImage: "key").font(.footnote) }
     }
@@ -146,7 +146,7 @@ struct SyncSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     let synced = sync.photos[photo]
                     Label(SyncText.state(synced), systemImage: SyncText.symbol(synced?.state)).font(.subheadline).accessibilityIdentifier("info-sync")
-                    if let reason = synced?.reason { Text(reason).font(.footnote).foregroundStyle(.red) }
+                    if let reason = synced?.reason { Label(reason, systemImage: "exclamationmark.triangle").font(.footnote) }
                     switch synced?.state {
                     case .failed: Button("Try Again") { sync.sendNow([photo]) }.frame(minHeight: Design.row)
                     case .left, .gone, nil: Button("Send to Immich") { sync.sendNow([photo]) }.frame(minHeight: Design.row).accessibilityIdentifier("info-send")
@@ -173,17 +173,17 @@ struct FreeUpSection: View {
         if sync.isOn {
             let (photos, bytes) = sync.freeable, freed = sync.photos.values.count { $0.isFreed == true }
             Section {
-                if freed > 0 { LabeledContent("Originals Only in Immich", value: freed, format: .number).accessibilityIdentifier("freed") }
+                if freed > 0 { LabeledContent("Originals Only in Immich") { Text(freed, format: .number).foregroundStyle(Design.quiet) }.accessibilityIdentifier("freed") }
                 Button { isAsking = true } label: { LabeledContent("Free Up Space…") { if isWorking { ProgressView() } else { Text(size(bytes)) } } }
                     .disabled(photos.isEmpty || isWorking)
                     .accessibilityIdentifier("free-up")
+                    .confirmationDialog("Free Up Space?", isPresented: $isAsking, titleVisibility: .visible) {
+                        Button(counted("Delete ^[\(photos.count) Original](inflect: true) Here"), role: .destructive) { free(photos) }
+                    } message: {
+                        Text("They stay in Immich. Make sure your Immich is backed up: it then has the only copy.")
+                    }
             } footer: {
                 Text("Deletes originals here that Immich has, after comparing them again. A smart preview stays to edit; exports fetch the original.").foregroundStyle(Design.quiet)
-            }
-            .confirmationDialog("Free Up Space?", isPresented: $isAsking, titleVisibility: .visible) {
-                Button(counted("Delete ^[\(photos.count) Original](inflect: true) Here"), role: .destructive) { free(photos) }
-            } message: {
-                Text("They stay in Immich. Make sure your Immich is backed up: it then has the only copy.")
             }
             .alert("Free Up Space", isPresented: Binding { outcome != nil } set: { if !$0 { outcome = nil } }) { Button("OK") {} } message: { Text(outcome ?? "") }
         }

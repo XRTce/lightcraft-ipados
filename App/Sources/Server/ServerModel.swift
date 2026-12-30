@@ -128,8 +128,8 @@ final class ServerModel {
     }
 
     #if DEBUG
-    func addForTests(_ address: String) {
-        try? Keychain.set("test-key", for: address)
+    func addForTests(_ address: String, key: String = "test-key") {
+        try? Keychain.set(key, for: address)
         servers = [SavedServer(name: "Test", address: address)]
     }
     #endif

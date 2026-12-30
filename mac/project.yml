@@ -1,0 +1,58 @@
+# The menu bar app for the Mac. The .xcodeproj is generated: scripts/build-mac.sh
+name: LightCraftLink
+options:
+  bundleIdPrefix: io.github.xrtce
+  deploymentTarget: { macOS: "15.0" }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_EMIT_LOC_STRINGS: YES
+targets:
+  LightCraftLink:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      # The same client, records and direct link as in the iPad app.
+      - path: ../App/Sources/Sync/Core
+      - path: ../App/Sources/Server/Keychain.swift
+      - Resources
+    info:
+      path: ../build/LightCraftLink-Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, de]
+        NSLocalNetworkUsageDescription: Finds your iPad, to show the photo you edit there.
+        NSBonjourServices: [_lightcraft-link._tcp]
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.xrtce.LightCraftLink
+        PRODUCT_NAME: LightCraft Link
+        PRODUCT_MODULE_NAME: LightCraftLink
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: YES
+  LightCraftLinkTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, ../App/StandIn]
+    dependencies: [{ target: LightCraftLink }]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.xrtce.LightCraftLink.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/LightCraft Link.app/Contents/MacOS/LightCraft Link
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  LightCraftLink:
+    build: { targets: { LightCraftLink: all, LightCraftLinkTests: [test] } }
+    test:
+      targets: [LightCraftLinkTests]
+      # Where tests find a LightCraft and a photo: see Tests/AppLibraryTests.swift.
+      environmentVariables:
+        LIGHTCRAFT_APP: /Applications/LightCraft.app

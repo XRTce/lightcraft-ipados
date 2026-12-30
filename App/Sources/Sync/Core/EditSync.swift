@@ -226,14 +226,20 @@ actor EditSync {
         if decision == .nothing || record.payload.isEmpty { return true }
         guard let own = try await library.payload(photo, part) else { return true }
         let name = "mark", key = "\(photo).\(part.rawValue)"
-        let needs = isNewer(record.engine, than: library.engineVersion) ? record.engine : nil
+        // (a newer LightCraft may have settings this one does not know; whether it has shows once they are here)
+        let isNewer = isNewer(record.engine, than: library.engineVersion)
+        var needs: String?
+        func lost(_ taken: String) async throws -> String? {
+            guard isNewer, let now = try await library.payload(photo, part) else { return nil }
+            return SyncMerge.same(now, taken) ? nil : record.engine
+        }
         func seen(_ stamp: UInt64) throws { try store.set(name, key, SyncMark(seen: record.id, from: record.from, stamp: stamp, needs: needs)) }
         if SyncMerge.same(own, record.payload) { try seen(now); return true }
 
         let label = String(localized: "Edited on \(record.device)")
         if decision == .both {
             let edited = try await library.edited(photo) ?? .distantPast
-            let ownIsNewer = needs == nil && edited > record.time
+            let ownIsNewer = !isNewer && edited > record.time
             let (shown, kept) = ownIsNewer ? (own, record.payload) : (record.payload, own)
             let result: String
             switch part {
@@ -245,6 +251,7 @@ actor EditSync {
                 news.append(.keptBoth(photo: photo, version: version))
             }
             guard try await library.take(result, part, for: photo, label: label) else { return false }
+            needs = try await lost(result)
             // (the library's number is another one than Immich's state has, so the merged state is sent next)
             let isTheirs = SyncMerge.same(result, record.payload)
             try seen(isTheirs ? try await library.stamps([photo])[photo]?[part] ?? 0 : UInt64.max)
@@ -252,6 +259,7 @@ actor EditSync {
             decision = .nothing
         } else {
             guard try await library.take(record.payload, part, for: photo, label: label) else { return false }
+            needs = try await lost(record.payload)
             try seen(try await library.stamps([photo])[photo]?[part] ?? 0)
             news.append(.took(photo: photo, from: record.device))
         }

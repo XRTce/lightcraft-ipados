@@ -25,11 +25,6 @@ struct OutboxView: View {
         .navigationTitle("Outbox")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $linking) { LinkForm(parcel: $0) }
-        .confirmationDialog("Give Up This Export?", isPresented: Binding { discarding != nil } set: { if !$0 { discarding = nil } }, titleVisibility: .visible, presenting: discarding) { parcel in
-            Button("Give Up", role: .destructive) { outbox.discard(parcel) }
-        } message: { _ in
-            Text("What has not arrived is not sent. Your photos and their edits stay as they are.")
-        }
     }
 
     private func row(_ parcel: Outbox.Parcel) -> some View {
@@ -45,12 +40,19 @@ struct OutboxView: View {
             } else {
                 ProgressView(value: Double(done), total: Double(max(parcel.total, 1))) { Text("\(done) of \(parcel.total) sent").font(.subheadline).monospacedDigit() }
             }
-            ForEach(Array(Set(failed.compactMap(\.reason))).sorted(), id: \.self) { Text($0).font(.footnote).foregroundStyle(.red) }
+            ForEach(Array(Set(failed.compactMap(\.reason))).sorted(), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote) }
             ForEach(parcel.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(Design.quiet) }
             HStack(spacing: 20) {
                 if !failed.isEmpty { Button("Try Again") { outbox.retry(parcel) }.accessibilityIdentifier("outbox-retry") }
                 if parcel.target.albumID != nil { Button("Copy Link…") { linking = parcel }.accessibilityIdentifier("outbox-link") }
-                if !items.isEmpty { Button("Give Up…", role: .destructive) { discarding = parcel } }
+                if !items.isEmpty {
+                    Button("Give Up…") { discarding = parcel }
+                        .confirmationDialog("Give Up This Export?", isPresented: Binding { discarding?.id == parcel.id } set: { if !$0 { discarding = nil } }, titleVisibility: .visible) {
+                            Button("Give Up", role: .destructive) { outbox.discard(parcel) }
+                        } message: {
+                            Text("What has not arrived is not sent. Your photos and their edits stay as they are.")
+                        }
+                }
             }
             .buttonStyle(.borderless)
             .frame(minHeight: Design.row)
@@ -83,7 +85,7 @@ struct LinkForm: View {
                 } footer: {
                     Text("Whoever has the link sees the whole album “\(parcel.target.album)”, also what is added to it later. It can be taken back on the server.").foregroundStyle(Design.quiet)
                 }
-                if let problem { Text(problem).foregroundStyle(.red) }
+                if let problem { Label(problem, systemImage: "exclamationmark.triangle") }
             }
             .navigationTitle("Link to the Album")
             .navigationBarTitleDisplayMode(.inline)

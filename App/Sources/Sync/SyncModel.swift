@@ -571,6 +571,13 @@ final class SyncModel {
     /// UI tests: `-testServer http://127.0.0.1:1234` is there from the start, with the key `test-key`; `-testSync YES` uses it for the sync.
     private static func useTestServer(_ servers: ServerModel, _ use: (String) -> Void) {
         guard let address = UserDefaults.standard.string(forKey: "testServer") else { return }
+        // (or a folder with the files `address` and `key`, for a real server)
+        if address.hasPrefix("/") {
+            func text(_ name: String) -> String { ((try? String(contentsOf: URL(filePath: address).appending(path: name), encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+            servers.addForTests(text("address"), key: text("key"))
+            if UserDefaults.standard.bool(forKey: "testSync") { use(text("address")) }
+            return
+        }
         servers.addForTests(address)
         if UserDefaults.standard.bool(forKey: "testSync") { use(address) }
     }

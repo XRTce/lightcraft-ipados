@@ -1,0 +1,488 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld photos are only in Immich" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto ist nur in Immich"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos sind nur in Immich"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo is only in Immich"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos are only in Immich"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos in sync" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto synchronisiert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos synchronisiert"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo in sync"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos in sync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "API Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Schlüssel"
+          }
+        }
+      }
+    },
+    "Address Away from Home" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse unterwegs"
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen…"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden"
+          }
+        }
+      }
+    },
+    "Continue “%@” from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Continue “%1$@” from %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ von %2$@ fortsetzen"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trennen"
+          }
+        }
+      }
+    },
+    "Edited on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeitet auf %@"
+          }
+        }
+      }
+    },
+    "Edited on %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edited on %1$@, %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeitet auf %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Edited on iPad" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem iPad bearbeitet"
+          }
+        }
+      }
+    },
+    "Edited on two devices. The older edit is the version “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf zwei Geräten bearbeitet. Die ältere Bearbeitung ist die Version „%@“."
+          }
+        }
+      }
+    },
+    "Get All Photos from Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Fotos aus Immich laden"
+          }
+        }
+      }
+    },
+    "Getting a photo…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto wird geladen…"
+          }
+        }
+      }
+    },
+    "Immich Address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immich-Adresse"
+          }
+        }
+      }
+    },
+    "LightCraft Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft Link"
+          }
+        }
+      }
+    },
+    "LightCraft did not import “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft hat „%@“ nicht importiert."
+          }
+        }
+      }
+    },
+    "LightCraft did not take the edit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft hat die Bearbeitung nicht angenommen."
+          }
+        }
+      }
+    },
+    "LightCraft is not in the Applications folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft ist nicht im Ordner „Programme“."
+          }
+        }
+      }
+    },
+    "LightCraft is not open, or does not accept other programs. Turn that on in its Settings, under AI Agents." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft ist nicht geöffnet oder lässt keine anderen Programme zu. Schalte das in seinen Einstellungen unter „AI Agents“ ein."
+          }
+        }
+      }
+    },
+    "LightCraft must be open and accept other programs: in LightCraft, Settings, AI Agents. Everything stays on this Mac and your server; no AI is involved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft muss geöffnet sein und andere Programme zulassen: in LightCraft unter „Einstellungen“, „AI Agents“. Alles bleibt auf diesem Mac und deinem Server, eine KI ist nicht beteiligt."
+          }
+        }
+      }
+    },
+    "Name of This Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name dieses Mac"
+          }
+        }
+      }
+    },
+    "Not connected to Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mit Immich verbunden"
+          }
+        }
+      }
+    },
+    "Open at Login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der Anmeldung öffnen"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        }
+      }
+    },
+    "Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Photos from Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos aus Immich"
+          }
+        }
+      }
+    },
+    "Quit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden"
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen…"
+          }
+        }
+      }
+    },
+    "Show Live What the iPad Edits" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live zeigen, was das iPad bearbeitet"
+          }
+        }
+      }
+    },
+    "Show on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ zeigen"
+          }
+        }
+      }
+    },
+    "The API key may not do this. On the server, give it the right “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der API-Schlüssel darf das nicht. Gib ihm auf dem Server das Recht „%@“."
+          }
+        }
+      }
+    },
+    "The list of what is to be sent can't be written: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der zu sendenden Dateien kann nicht geschrieben werden: %@"
+          }
+        }
+      }
+    },
+    "The photo did not arrive whole." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Foto ist nicht vollständig angekommen."
+          }
+        }
+      }
+    },
+    "The same server and account as on the iPad. The key is kept in this Mac's Keychain." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derselbe Server und dasselbe Konto wie auf dem iPad. Der Schlüssel wird im Schlüsselbund dieses Mac aufbewahrt."
+          }
+        }
+      }
+    },
+    "The server answered: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat geantwortet: %@"
+          }
+        }
+      }
+    },
+    "The server can't be reached. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server ist nicht erreichbar. %@"
+          }
+        }
+      }
+    },
+    "The server did not accept the key. It may have expired: create a new one on the server and enter it here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat den Schlüssel nicht akzeptiert. Vielleicht ist er abgelaufen: Erstelle auf dem Server einen neuen und gib ihn hier ein."
+          }
+        }
+      }
+    },
+    "The server does not have this any more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat das nicht mehr."
+          }
+        }
+      }
+    },
+    "The server, or a tunnel before it, does not take files this large. At home, or through a VPN, it may work." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server oder ein Tunnel davor nimmt so große Dateien nicht an. Zu Hause oder über ein VPN klappt es vielleicht."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

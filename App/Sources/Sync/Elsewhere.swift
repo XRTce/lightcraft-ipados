@@ -61,6 +61,8 @@ extension SyncModel {
         func keep(_ why: String) { kept[why, default: 0] += 1 }
         let files = Dictionary(try await engine.syncPhotos().map { ($0.id, $0.path) }) { $1 }
         let wanted = ids.filter { photos[$0]?.state == .there && !isFreed($0) }
+        // (a round of the sync may have noticed since they were chosen)
+        for id in ids where !wanted.contains(id) && !isFreed(id) { keep(String(localized: "Immich no longer has the same file.")) }
         try await makePreviews(of: wanted, engine)
         let ready = Set(try await engine.withSmartPreview(wanted))
         for id in wanted {

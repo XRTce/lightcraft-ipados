@@ -10,7 +10,7 @@ nonisolated enum Keychain {
         let status: OSStatus
         var errorDescription: String? {
             let reason = SecCopyErrorMessageString(status, nil) as String? ?? String(status)
-            return String(localized: "The iPad's Keychain refused the key: \(reason)")
+            return String(localized: "The Keychain refused the key: \(reason)")
         }
     }
 

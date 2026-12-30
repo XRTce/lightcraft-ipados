@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+      "shouldTranslate" : false
+    },
     "…and %lld more." : {
       "localizations" : {
         "de" : {
@@ -34,6 +36,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "“%1$@” is connected, but its photos were not found on it. %2$@"
+          }
+        }
+      }
+    },
+    "“%@” is here already." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist schon hier."
           }
         }
       }
@@ -532,6 +544,22 @@
         }
       }
     },
+    "%lld of %lld sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld gesendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld sent"
+          }
+        }
+      }
+    },
     "%lld of 4" : {
       "localizations" : {
         "de" : {
@@ -578,6 +606,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Fotos konnten nicht angezeigt werden und fehlen."
+          }
+        }
+      }
+    },
+    "%lld photos, %@. Those the server has already are not sent again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Fotos, %2$@. Was der Server schon hat, wird nicht noch einmal gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld photos, %2$@. Those the server has already are not sent again."
           }
         }
       }
@@ -724,6 +768,22 @@
         }
       }
     },
+    "%lld, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld, %2$@"
+          }
+        }
+      }
+    },
     "%lld°" : {
       "localizations" : {
         "de" : {
@@ -844,6 +904,28 @@
         }
       }
     },
+    "^[%lld original](inflect: true) will be fetched from Immich first." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Original wird zuerst von Immich geladen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Originale werden zuerst von Immich geladen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "^[%lld photo](inflect: true)" : {
       "localizations" : {
         "de" : {
@@ -859,6 +941,88 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Fotos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "^[%lld photo](inflect: true) could not be sent" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto konnte nicht gesendet werden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos konnten nicht gesendet werden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "^[%lld photo](inflect: true) in “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@items@ in „%2$@“"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Foto"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Fotos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld photo](inflect: true) in “%2$@”"
+          }
+        }
+      }
+    },
+    "^[%lld photo](inflect: true) in Immich" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto in Immich"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos in Immich"
                 }
               }
             }
@@ -1156,6 +1320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Ergebnis eines Modells wird gespeichert, sodass ein Foto nur einmal entrauscht wird. Ausgeschaltet werden Fotos entrauscht, wenn du es möchtest oder sie exportierst."
+          }
+        }
+      }
+    },
+    "A photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto"
           }
         }
       }
@@ -1624,6 +1798,26 @@
         }
       }
     },
+    "Address Away from Home" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse unterwegs"
+          }
+        }
+      }
+    },
+    "Address Away from Home…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse unterwegs…"
+          }
+        }
+      }
+    },
     "Adjust" : {
       "localizations" : {
         "de" : {
@@ -1912,6 +2106,16 @@
         }
       }
     },
+    "All photos and edits stay here and on the server. Changes from now on stay on this iPad." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Fotos und Bearbeitungen bleiben hier und auf dem Server. Änderungen ab jetzt bleiben auf diesem iPad."
+          }
+        }
+      }
+    },
     "All photos with a place have their place names." : {
       "localizations" : {
         "de" : {
@@ -1938,6 +2142,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle Tracks"
+          }
+        }
+      }
+    },
+    "Allow Downloads" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laden erlauben"
           }
         }
       }
@@ -2540,6 +2754,16 @@
         }
       }
     },
+    "Being sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gesendet"
+          }
+        }
+      }
+    },
     "Bend Edges to Fill" : {
       "localizations" : {
         "de" : {
@@ -3130,6 +3354,16 @@
         }
       }
     },
+    "Choose a server to export to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Server aus, auf den exportiert werden soll."
+          }
+        }
+      }
+    },
     "Choose All" : {
       "localizations" : {
         "de" : {
@@ -3306,6 +3540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Besten auswählen"
+          }
+        }
+      }
+    },
+    "Chosen Albums" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte Alben"
           }
         }
       }
@@ -3831,6 +4075,26 @@
         }
       }
     },
+    "Continue Here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier fortfahren"
+          }
+        }
+      }
+    },
+    "Continued from another device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von einem anderen Gerät übernommen"
+          }
+        }
+      }
+    },
     "Contrast" : {
       "localizations" : {
         "de" : {
@@ -3917,6 +4181,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informationen kopieren"
+          }
+        }
+      }
+    },
+    "Copy Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopieren"
+          }
+        }
+      }
+    },
+    "Copy Link…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopieren…"
           }
         }
       }
@@ -4071,6 +4355,16 @@
         }
       }
     },
+    "Could not be sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konnte nicht gesendet werden"
+          }
+        }
+      }
+    },
     "Country" : {
       "localizations" : {
         "de" : {
@@ -4087,6 +4381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erstellen"
+          }
+        }
+      }
+    },
+    "Create the key in Immich under Account Settings, API Keys. “All” is enough; for sending and sync alone these will do." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle den Schlüssel in Immich unter „Kontoeinstellungen“, „API-Schlüssel“. „Alle“ genügt. Nur zum Senden und Synchronisieren reichen diese."
           }
         }
       }
@@ -4421,6 +4725,28 @@
         }
       }
     },
+    "Delete ^[%lld Original](inflect: true) Here" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Original hier löschen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Originale hier löschen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Delete a Template" : {
       "localizations" : {
         "de" : {
@@ -4677,6 +5003,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gelöschte Dateien können nicht wiederhergestellt werden. Dateien auf Karten und Laufwerken werden nie gelöscht."
+          }
+        }
+      }
+    },
+    "Deleted: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelöscht: %@"
+          }
+        }
+      }
+    },
+    "Deletes originals here that Immich has, after comparing them again. A smart preview stays to edit; exports fetch the original." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht hier Originale, die Immich hat, nachdem sie noch einmal verglichen wurden. Zum Bearbeiten bleibt eine Smart-Vorschau, Exporte laden das Original."
           }
         }
       }
@@ -4981,12 +5327,38 @@
         }
       }
     },
+    "Download the Original" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original laden"
+          }
+        }
+      }
+    },
     "Download…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laden…"
+          }
+        }
+      }
+    },
+    "Downloading %lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld wird geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading %1$lld of %2$lld"
           }
         }
       }
@@ -5231,6 +5603,16 @@
         }
       }
     },
+    "Edit %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bearbeiten"
+          }
+        }
+      }
+    },
     "Edit All Selected Photos Together" : {
       "localizations" : {
         "de" : {
@@ -5367,6 +5749,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bearbeitet"
+          }
+        }
+      }
+    },
+    "Edited on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeitet auf %@"
+          }
+        }
+      }
+    },
+    "Edited on %@, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeitet auf %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edited on %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Edited on two devices. The older edit is the version “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf zwei Geräten bearbeitet. Die ältere Bearbeitung ist die Version „%@“."
           }
         }
       }
@@ -5571,6 +5989,16 @@
         }
       }
     },
+    "Ends" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet"
+          }
+        }
+      }
+    },
     "Enlarge Smaller Photos" : {
       "localizations" : {
         "de" : {
@@ -5637,6 +6065,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jede Größe zeigt das erste deiner Fotos. Für verschiedene nutze „Freie Platzierung“."
+          }
+        }
+      }
+    },
+    "Everything Is Here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles ist hier"
           }
         }
       }
@@ -5851,6 +6289,26 @@
         }
       }
     },
+    "Exported There Before" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon dorthin exportiert"
+          }
+        }
+      }
+    },
+    "Exported. Sending goes on in the background." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportiert. Gesendet wird im Hintergrund."
+          }
+        }
+      }
+    },
     "Exporting %lld of %lld" : {
       "localizations" : {
         "de" : {
@@ -5903,6 +6361,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exportiert die Fotos eines Albums oder die ausgewählten Fotos mit einer Exportvorgabe und übergibt die Dateien an die nächste Aktion."
+          }
+        }
+      }
+    },
+    "Exports to Immich wait here until the server has them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporte nach Immich warten hier, bis der Server sie hat."
           }
         }
       }
@@ -6373,6 +6841,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suchen"
+          }
+        }
+      }
+    },
+    "Find Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu suchen"
+          }
+        }
+      }
+    },
+    "Find All Again…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle neu suchen…"
+          }
+        }
+      }
+    },
+    "Find All Brackets Again?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Belichtungsreihen neu suchen?"
           }
         }
       }
@@ -6865,6 +7363,36 @@
         }
       }
     },
+    "Free Up Space" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz schaffen"
+          }
+        }
+      }
+    },
+    "Free Up Space?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz schaffen?"
+          }
+        }
+      }
+    },
+    "Free Up Space…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz schaffen…"
+          }
+        }
+      }
+    },
     "From" : {
       "localizations" : {
         "de" : {
@@ -7037,6 +7565,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos hinzufügen"
+          }
+        }
+      }
+    },
+    "Give Up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgeben"
+          }
+        }
+      }
+    },
+    "Give Up This Export?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Export aufgeben?"
+          }
+        }
+      }
+    },
+    "Give Up…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgeben…"
           }
         }
       }
@@ -7677,6 +8235,36 @@
         }
       }
     },
+    "Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immich"
+          }
+        }
+      }
+    },
+    "Immich alone is no backup: edits lie in its database, originals in its folders, and both need to be backed up. Keep the library's own backup too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immich allein ist keine Sicherung: Bearbeitungen liegen in seiner Datenbank, Originale in seinen Ordnern, und beides muss gesichert werden. Behalte auch die Sicherung der Bibliothek."
+          }
+        }
+      }
+    },
+    "Immich no longer has the same file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immich hat nicht mehr dieselbe Datei."
+          }
+        }
+      }
+    },
     "Import" : {
       "localizations" : {
         "de" : {
@@ -8036,6 +8624,36 @@
         }
       }
     },
+    "In Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Immich"
+          }
+        }
+      }
+    },
+    "In Immich's trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Papierkorb von Immich"
+          }
+        }
+      }
+    },
+    "In the archive they don't show in Immich's timeline, so that it has your finished pictures only." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Archiv erscheinen sie nicht in der Zeitleiste von Immich. So zeigt sie nur deine fertigen Bilder."
+          }
+        }
+      }
+    },
     "In the Library" : {
       "localizations" : {
         "de" : {
@@ -8322,6 +8940,16 @@
         }
       }
     },
+    "It is tried again by itself. The exports are kept on this iPad until then." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird von selbst noch einmal versucht. Bis dahin bleiben die Exporte auf diesem iPad."
+          }
+        }
+      }
+    },
     "It was deleted, or the library shows other photos." : {
       "localizations" : {
         "de" : {
@@ -8400,6 +9028,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Höchstens behalten"
+          }
+        }
+      }
+    },
+    "Keep Originals in the Archive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale ins Archiv"
           }
         }
       }
@@ -8667,6 +9305,16 @@
         }
       }
     },
+    "Last on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt auf %@"
+          }
+        }
+      }
+    },
     "Last Tool" : {
       "localizations" : {
         "de" : {
@@ -8713,6 +9361,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Layout und Hintergrund"
+          }
+        }
+      }
+    },
+    "Leave Out Location and Camera" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ort und Kamera weglassen"
           }
         }
       }
@@ -8985,12 +9643,52 @@
         }
       }
     },
+    "Link Copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopiert"
+          }
+        }
+      }
+    },
+    "Link to the Album" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link zum Album"
+          }
+        }
+      }
+    },
     "List Group First" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gruppe zuerst auflisten"
+          }
+        }
+      }
+    },
+    "Live from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live von %@"
+          }
+        }
+      }
+    },
+    "Live Preview Nearby" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Vorschau in der Nähe"
           }
         }
       }
@@ -9271,6 +9969,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Make My Albums There Too" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Alben auch dort anlegen"
           }
         }
       }
@@ -10252,6 +10960,16 @@
         }
       }
     },
+    "Name of the New Album" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des neuen Albums"
+          }
+        }
+      }
+    },
     "Name or Logo" : {
       "localizations" : {
         "de" : {
@@ -10308,6 +11026,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Namen, Stichwörter, Orte, Kameras"
+          }
+        }
+      }
+    },
+    "Neither of its two addresses answers." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine der beiden Adressen antwortet."
           }
         }
       }
@@ -10874,6 +11602,16 @@
         }
       }
     },
+    "No Album" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Album"
+          }
+        }
+      }
+    },
     "No better crop was found." : {
       "localizations" : {
         "de" : {
@@ -11020,6 +11758,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ohne Farbe"
+          }
+        }
+      }
+    },
+    "No longer in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr in Immich"
           }
         }
       }
@@ -11194,6 +11942,16 @@
         }
       }
     },
+    "No smart preview could be made." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es konnte keine Smart-Vorschau erstellt werden."
+          }
+        }
+      }
+    },
     "No Templates" : {
       "localizations" : {
         "de" : {
@@ -11280,6 +12038,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht %@"
+          }
+        }
+      }
+    },
+    "Not a Bracket" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Belichtungsreihe"
           }
         }
       }
@@ -11402,6 +12170,16 @@
         }
       }
     },
+    "Not Downloaded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geladen"
+          }
+        }
+      }
+    },
     "Not Edited" : {
       "localizations" : {
         "de" : {
@@ -11470,6 +12248,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht jetzt"
+          }
+        }
+      }
+    },
+    "Not Opened" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geöffnet"
+          }
+        }
+      }
+    },
+    "Not Reached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht erreicht"
           }
         }
       }
@@ -11616,6 +12414,16 @@
         }
       }
     },
+    "Nothing to Send" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zu senden"
+          }
+        }
+      }
+    },
     "Nothing was restored. Your library is as it was." : {
       "localizations" : {
         "de" : {
@@ -11703,7 +12511,6 @@
       }
     },
     "On" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11841,6 +12648,36 @@
         }
       }
     },
+    "Only New Ones" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur neue"
+          }
+        }
+      }
+    },
+    "Only on this iPad" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem iPad"
+          }
+        }
+      }
+    },
+    "Only on Wi-Fi" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur über WLAN"
+          }
+        }
+      }
+    },
     "Only Originals" : {
       "localizations" : {
         "de" : {
@@ -11937,6 +12774,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zusammengefügtes Foto öffnen"
+          }
+        }
+      }
+    },
+    "Open on Other Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf anderen Geräten geöffnet"
           }
         }
       }
@@ -12061,6 +12908,16 @@
         }
       }
     },
+    "Originals Only in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale nur in Immich"
+          }
+        }
+      }
+    },
     "Originals that could not be restored (%lld):" : {
       "localizations" : {
         "de" : {
@@ -12117,6 +12974,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht erreichbar"
+          }
+        }
+      }
+    },
+    "Outbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgang"
           }
         }
       }
@@ -12325,6 +13192,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Papieroberfläche"
+          }
+        }
+      }
+    },
+    "Password (optional)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort (optional)"
           }
         }
       }
@@ -12585,6 +13462,16 @@
         }
       }
     },
+    "Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos werden immer zuerst auf dieses iPad importiert. Danach gehen ihre Originale im Hintergrund auf deinen Immich-Server und jede Bearbeitung hinterher, damit andere Geräte mit dieser App dasselbe zeigen."
+          }
+        }
+      }
+    },
     "Photos did not send it." : {
       "localizations" : {
         "de" : {
@@ -12707,6 +13594,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos, die es verwenden, behalten ihr Aussehen."
+          }
+        }
+      }
+    },
+    "Photos that your other devices put into Immich show up here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier erscheinen Fotos, die deine anderen Geräte in Immich gelegt haben."
           }
         }
       }
@@ -13544,6 +14441,16 @@
         }
       }
     },
+    "Put Back in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Immich zurücklegen"
+          }
+        }
+      }
+    },
     "Put New Keywords Inside" : {
       "localizations" : {
         "de" : {
@@ -14184,6 +15091,16 @@
         }
       }
     },
+    "Remove from Bracket" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Belichtungsreihe entfernen"
+          }
+        }
+      }
+    },
     "Remove from Favorites" : {
       "localizations" : {
         "de" : {
@@ -14310,6 +15227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos von der Quelle entfernen?"
+          }
+        }
+      }
+    },
+    "Remove Photos or Split…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos entfernen oder teilen…"
           }
         }
       }
@@ -14632,6 +15559,16 @@
         }
       }
     },
+    "Replace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen"
+          }
+        }
+      }
+    },
     "Replace Edits Made Here" : {
       "localizations" : {
         "de" : {
@@ -14850,6 +15787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechts"
+          }
+        }
+      }
+    },
+    "Rights the Key Needs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte, die der Schlüssel braucht"
           }
         }
       }
@@ -15572,12 +16519,42 @@
         }
       }
     },
+    "Send All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle senden"
+          }
+        }
+      }
+    },
     "Send Backward" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eine Ebene nach hinten"
+          }
+        }
+      }
+    },
+    "Send Originals" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale senden"
+          }
+        }
+      }
+    },
+    "Send the Photos That Are Here Too?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch die vorhandenen Fotos senden?"
           }
         }
       }
@@ -15592,6 +16569,60 @@
         }
       }
     },
+    "Send to Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Immich senden"
+          }
+        }
+      }
+    },
+    "Sending ^[%lld export](inflect: true) to Immich" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Export wird an Immich gesendet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Exporte werden an Immich gesendet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Sending originals: ^[%lld photo](inflect: true) left" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Originale werden gesendet: noch %lld Foto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Originale werden gesendet: noch %lld Fotos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Sensitivity" : {
       "localizations" : {
         "de" : {
@@ -15602,12 +16633,32 @@
         }
       }
     },
+    "Sent to Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Immich gesendet"
+          }
+        }
+      }
+    },
     "Separate several with commas. Travel > Alps puts Alps inside Travel." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trenne mehrere durch Kommas. „Reisen > Alpen“ legt „Alpen“ in „Reisen“."
+          }
+        }
+      }
+    },
+    "Server" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
           }
         }
       }
@@ -16034,6 +17085,16 @@
         }
       }
     },
+    "Show Camera and Location" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera und Ort zeigen"
+          }
+        }
+      }
+    },
     "Show Clipping" : {
       "localizations" : {
         "de" : {
@@ -16224,6 +17285,16 @@
         }
       }
     },
+    "Show Sidebar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste einblenden"
+          }
+        }
+      }
+    },
     "Show Similar Photos" : {
       "localizations" : {
         "de" : {
@@ -16260,6 +17331,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In der Vorschau zeigen, wo"
+          }
+        }
+      }
+    },
+    "Shows the photo as it is edited there" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt das Foto, wie es dort gerade bearbeitet wird"
+          }
+        }
+      }
+    },
+    "Shows the photo that was open there" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt das Foto, das dort offen war"
           }
         }
       }
@@ -16414,6 +17505,16 @@
         }
       }
     },
+    "Small, to Edit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klein, zum Bearbeiten"
+          }
+        }
+      }
+    },
     "Smaller Brush" : {
       "localizations" : {
         "de" : {
@@ -16510,6 +17611,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einige Fotos konnten nicht gemessen werden:"
+          }
+        }
+      }
+    },
+    "Some photos were edited with LightCraft %@ and have settings this version does not know. Changes to them stay on this iPad until you update the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Fotos wurden mit LightCraft %@ bearbeitet und haben Einstellungen, die diese Version nicht kennt. Änderungen daran bleiben auf diesem iPad, bis du die App aktualisierst."
           }
         }
       }
@@ -16634,12 +17745,48 @@
         }
       }
     },
+    "Split before photo %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor Foto %lld teilen"
+          }
+        }
+      }
+    },
+    "Split Before This Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor diesem Foto teilen"
+          }
+        }
+      }
+    },
     "Split Here" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier teilen"
+          }
+        }
+      }
+    },
+    "Split into %lld × %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %1$lld × %2$lld teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Split into %1$lld × %2$lld"
           }
         }
       }
@@ -17084,6 +18231,16 @@
         }
       }
     },
+    "Sync is off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung ist aus."
+          }
+        }
+      }
+    },
     "Sync Settings" : {
       "localizations" : {
         "de" : {
@@ -17100,6 +18257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einstellungen synchronisieren…"
+          }
+        }
+      }
+    },
+    "Sync with %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ synchronisieren"
           }
         }
       }
@@ -17474,6 +18641,26 @@
         }
       }
     },
+    "The API key lacks: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dem API-Schlüssel fehlt: %@"
+          }
+        }
+      }
+    },
+    "The API key may not do this. On the server, give it the right “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der API-Schlüssel darf das nicht. Gib ihm auf dem Server das Recht „%@“."
+          }
+        }
+      }
+    },
     "The backup was stopped. The next one goes on from there." : {
       "localizations" : {
         "de" : {
@@ -17510,6 +18697,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die aktuelle Bibliothek wird unter neuem Namen in der App „Dateien“ aufbewahrt, im Ordner dieser App."
+          }
+        }
+      }
+    },
+    "The earlier export is still in Immich: the API key lacks the right “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der frühere Export ist noch in Immich: Dem API-Schlüssel fehlt das Recht „%@“."
+          }
+        }
+      }
+    },
+    "The exported file can't be read. Export the photo again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die exportierte Datei kann nicht gelesen werden. Exportiere das Foto noch einmal."
           }
         }
       }
@@ -17594,12 +18801,12 @@
         }
       }
     },
-    "The iPad's Keychain refused the key: %@" : {
+    "The Keychain refused the key: %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Schlüsselbund des iPad hat den Schlüssel abgelehnt: %@"
+            "value" : "Der Schlüsselbund hat den Schlüssel abgelehnt: %@"
           }
         }
       }
@@ -17694,6 +18901,16 @@
         }
       }
     },
+    "The list of what is to be sent can't be written: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der zu sendenden Dateien kann nicht geschrieben werden: %@"
+          }
+        }
+      }
+    },
     "The masks are hidden." : {
       "localizations" : {
         "de" : {
@@ -17724,6 +18941,16 @@
         }
       }
     },
+    "The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and needs no server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Namen erkennst du auf anderen Geräten, wo bearbeitet wurde. Im selben WLAN zeigen sie das Foto live, während du es bearbeitest. Diese Verbindung ist verschlüsselt und braucht keinen Server."
+          }
+        }
+      }
+    },
     "The names appear in menus and are written into metadata files. An empty name is the color's own." : {
       "localizations" : {
         "de" : {
@@ -17734,12 +18961,62 @@
         }
       }
     },
+    "The original can't be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original kann nicht gelesen werden."
+          }
+        }
+      }
+    },
+    "The original can't be read. It may be on a drive that isn't connected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original kann nicht gelesen werden. Vielleicht ist es auf einem Laufwerk, das nicht verbunden ist."
+          }
+        }
+      }
+    },
+    "The original is in Immich. You are editing the smart preview; exports fetch the original." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original ist in Immich. Du bearbeitest die Smart-Vorschau, Exporte laden das Original."
+          }
+        }
+      }
+    },
     "The original is missing." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Original fehlt."
+          }
+        }
+      }
+    },
+    "The original is on a drive, not on this iPad." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original ist auf einem Laufwerk, nicht auf diesem iPad."
+          }
+        }
+      }
+    },
+    "The original is only in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original ist nur in Immich"
           }
         }
       }
@@ -17822,6 +19099,16 @@
         }
       }
     },
+    "The outbox can't be written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den Ausgang kann nicht geschrieben werden."
+          }
+        }
+      }
+    },
     "The Photo as Imported" : {
       "localizations" : {
         "de" : {
@@ -17858,6 +19145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Foto kann nicht angezeigt werden"
+          }
+        }
+      }
+    },
+    "The photo did not arrive whole." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Foto ist nicht vollständig angekommen."
           }
         }
       }
@@ -17942,6 +19239,26 @@
         }
       }
     },
+    "The server answered: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat geantwortet: %@"
+          }
+        }
+      }
+    },
+    "The server can't be reached. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server ist nicht erreichbar. %@"
+          }
+        }
+      }
+    },
     "The Server Can't Be Used" : {
       "localizations" : {
         "de" : {
@@ -17958,6 +19275,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Server hat den Schlüssel nicht akzeptiert. Vielleicht ist er abgelaufen: Erstelle auf dem Server einen neuen und gib ihn hier ein."
+          }
+        }
+      }
+    },
+    "The server does not have this any more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat das nicht mehr."
+          }
+        }
+      }
+    },
+    "The server, or a tunnel before it, does not take files this large. At home, or through a VPN, it may work." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server oder ein Tunnel davor nimmt so große Dateien nicht an. Zu Hause oder über ein VPN klappt es vielleicht."
           }
         }
       }
@@ -18082,6 +19419,17 @@
         }
       }
     },
+    "There is not enough memory for this photo's retouching. Export it smaller." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsspeicher reicht für die Retusche dieses Fotos nicht aus. Exportiere es kleiner."
+          }
+        }
+      }
+    },
     "These Photos Can't Be Merged" : {
       "localizations" : {
         "de" : {
@@ -18122,6 +19470,16 @@
         }
       }
     },
+    "They stay in Immich. Make sure your Immich is backed up: it then has the only copy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie bleiben in Immich. Sorge dafür, dass dein Immich gesichert wird: Es hat dann die einzige Kopie."
+          }
+        }
+      }
+    },
     "Thirds" : {
       "localizations" : {
         "de" : {
@@ -18158,6 +19516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Datei kann nicht verwendet werden"
+          }
+        }
+      }
+    },
+    "This iPad and Other Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPad und andere Geräte"
           }
         }
       }
@@ -18268,6 +19636,16 @@
         }
       }
     },
+    "This server was removed from the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server wurde aus der App entfernt."
+          }
+        }
+      }
+    },
     "This Slide Can't Be Shown" : {
       "localizations" : {
         "de" : {
@@ -18354,6 +19732,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zu „%@“"
+          }
+        }
+      }
+    },
+    "To Send" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu senden"
           }
         }
       }
@@ -18598,6 +19986,26 @@
         }
       }
     },
+    "Turn Off Sync?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierung ausschalten?"
+          }
+        }
+      }
+    },
+    "Turn Off Sync…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierung ausschalten…"
+          }
+        }
+      }
+    },
     "Turn On" : {
       "localizations" : {
         "de" : {
@@ -18768,6 +20176,16 @@
         }
       }
     },
+    "Up to date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuell"
+          }
+        }
+      }
+    },
     "Update" : {
       "localizations" : {
         "de" : {
@@ -18914,6 +20332,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Von der ausgewählten Maske verwendet"
+          }
+        }
+      }
+    },
+    "Used when %@ doesn't answer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird verwendet, wenn %@ nicht antwortet."
           }
         }
       }
@@ -19118,6 +20546,16 @@
         }
       }
     },
+    "Waiting to be sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet auf das Senden"
+          }
+        }
+      }
+    },
     "Waiting to start." : {
       "localizations" : {
         "de" : {
@@ -19184,6 +20622,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "West"
+          }
+        }
+      }
+    },
+    "What has not arrived is not sent. Your photos and their edits stay as they are." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was noch nicht angekommen ist, wird nicht gesendet. Deine Fotos und ihre Bearbeitungen bleiben, wie sie sind."
           }
         }
       }
@@ -19288,6 +20736,16 @@
         }
       }
     },
+    "Whoever has the link sees the whole album “%@”, also what is added to it later. It can be taken back on the server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer den Link hat, sieht das ganze Album „%@“, auch was später dazukommt. Auf dem Server kannst du ihn zurücknehmen."
+          }
+        }
+      }
+    },
     "Whole Photos" : {
       "localizations" : {
         "de" : {
@@ -19314,6 +20772,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Breite (px)"
+          }
+        }
+      }
+    },
+    "With Originals" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Originalen"
           }
         }
       }
@@ -19708,6 +21176,16 @@
         }
       }
     },
+    "Your changes to the brackets are forgotten. Photos and merged photos stay." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen an den Belichtungsreihen gehen verloren. Fotos und zusammengefügte Fotos bleiben."
+          }
+        }
+      }
+    },
     "Your Files" : {
       "localizations" : {
         "de" : {
@@ -19844,153 +21322,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zum Einpassen zoomen"
-          }
-        }
-      }
-    },
-    "Show Sidebar" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seitenleiste einblenden"
-          }
-        }
-      }
-    },
-    "Deleted: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gelöscht: %@"
-          }
-        }
-      }
-    },
-    "Find All Again…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle neu suchen…"
-          }
-        }
-      }
-    },
-    "Find All Brackets Again?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Belichtungsreihen neu suchen?"
-          }
-        }
-      }
-    },
-    "Find Again" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neu suchen"
-          }
-        }
-      }
-    },
-    "Your changes to the brackets are forgotten. Photos and merged photos stay." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Änderungen an den Belichtungsreihen gehen verloren. Fotos und zusammengefügte Fotos bleiben."
-          }
-        }
-      }
-    },
-    "Split into %lld × %lld" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In %1$lld × %2$lld teilen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Split into %1$lld × %2$lld"
-          }
-        }
-      }
-    },
-    "Not a Bracket" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Belichtungsreihe"
-          }
-        }
-      }
-    },
-    "Edit %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ bearbeiten"
-          }
-        }
-      }
-    },
-    "Split before photo %lld" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vor Foto %lld teilen"
-          }
-        }
-      }
-    },
-    "Remove from Bracket" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aus der Belichtungsreihe entfernen"
-          }
-        }
-      }
-    },
-    "Split Before This Photo" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vor diesem Foto teilen"
-          }
-        }
-      }
-    },
-    "Remove Photos or Split…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotos entfernen oder teilen…"
-          }
-        }
-      }
-    },
-    "There is not enough memory for this photo's retouching. Export it smaller." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Arbeitsspeicher reicht für die Retusche dieses Fotos nicht aus. Exportiere es kleiner."
           }
         }
       }
