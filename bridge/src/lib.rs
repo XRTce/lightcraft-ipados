@@ -34,6 +34,7 @@ mod segment;
 mod server;
 mod storage;
 mod surface;
+mod sync;
 mod tasks;
 mod videos;
 mod view;
@@ -57,6 +58,7 @@ pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
 pub use surface::{Frame, FrameSource, ViewFrame};
+pub use sync::{SyncPhoto, SyncStamps};
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 pub use view::{MaskView, Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 

@@ -31,6 +31,10 @@ pub enum Look {
     Step {
         index: u32,
     },
+    /// The settings another device shows now: `settings` of [`Core::sync_develop`].
+    Settings {
+        json: String,
+    },
 }
 
 /// What `presets.list` does not tell about the groups of presets.
@@ -120,6 +124,10 @@ impl Core {
         let missing = || CoreError::NoPhoto(photo);
         let mut s = self.lock();
         let settings = match look {
+            Look::Settings { json } => {
+                let bad = |e: serde_json::Error| CoreError::Render(e.to_string());
+                DevelopSettings::from_json(&serde_json::from_str(&json).map_err(bad)?).map_err(bad)?
+            }
             Look::Preset { id: preset, amount } => {
                 let preset = s.presets.iter().find(|p| p.id == preset).cloned();
                 let preset = preset.ok_or_else(|| gone("preset"))?;

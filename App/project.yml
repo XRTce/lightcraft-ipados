@@ -68,7 +68,10 @@ targets:
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
         UILaunchScreen: {}
         UIFileSharingEnabled: true
-        NSLocalNetworkUsageDescription: LightCraft connects to the photo server you add, to import photos from it.
+        NSLocalNetworkUsageDescription: LightCraft connects to the photo server you add, and to your other devices that use it.
+        NSBonjourServices: [_lightcraft-link._tcp]
+        # A server at home often has no certificate; the app says so where the address is typed in. Elsewhere HTTPS is required.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         LSSupportsOpeningDocumentsInPlace: true
         # Photos and albums dragged inside the app (LibraryDrag).
         UTExportedTypeDeclarations:
@@ -96,14 +99,14 @@ targets:
   LightCraftPadTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    sources: [Tests, StandIn]
     dependencies: [{ target: LightCraftPad }]
     settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
   LightCraftPadUITests:
     type: bundle.ui-testing
     platform: iOS
     # (the fixtures are the unit tests')
-    sources: [UITests, Tests/TestMedia.swift]
+    sources: [UITests, Tests/TestMedia.swift, StandIn]
     dependencies: [{ target: LightCraftPad }]
     # XCTestCase's initialisers are nonisolated; the test methods opt in to the main actor.
     settings: { base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }
