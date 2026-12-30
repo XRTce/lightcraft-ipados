@@ -266,8 +266,10 @@ fn a_zoomed_view_makes_do_with_the_memory_there_is() {
     let view = |x: f64| show(Some(Part { x, y: 0.3, width: 0.25, height: 0.25 }));
     let sharp = view(0.3);
     assert!(asked() > 0);
+    let loaded = core.original.image().unwrap();
     view(0.4);
-    assert_eq!(asked(), 0, "a pan needs no more");
+    assert!(asked() > 0, "what is at the new place may need more");
+    assert!(std::sync::Arc::ptr_eq(&loaded, &core.original.image().unwrap()), "a pan reads nothing from the file");
     core.free_memory();
     meter.0.store(1_000_000_000, std::sync::atomic::Ordering::Relaxed);
     // (the whole picture leaves the original in the engine's memory)
@@ -275,8 +277,9 @@ fn a_zoomed_view_makes_do_with_the_memory_there_is() {
     asked();
     let small = view(0.3);
     assert!(asked() > 0);
+    let loaded = core.original.image().unwrap();
     view(0.4);
-    assert_eq!(asked(), 0, "nor here");
+    assert!(std::sync::Arc::ptr_eq(&loaded, &core.original.image().unwrap()), "nor here");
     assert_eq!((small.width, small.height), (sharp.width, sharp.height));
     let mean = |p: &super::Pixels| p.rgba.iter().map(|v| f64::from(*v)).sum::<f64>() / p.rgba.len() as f64;
     assert!((mean(&small) - mean(&sharp)).abs() < 2.0, "{} and {}", mean(&small), mean(&sharp));
@@ -330,6 +333,87 @@ fn an_export_without_much_memory_is_the_same() {
         let has_gain_map = |file: &[u8]| file.windows(5).any(|w| w == b"21496");
         assert_eq!(has_gain_map(&whole_file), has_gain_map(&parts_file));
     }
+}
+
+/// Many retouched spots close together, each reading where the next one is, under a brush that follows the edges: the engine renders most of
+/// the photo for each part of it.
+fn retouched(dir: &std::path::Path) -> (std::sync::Arc<Core>, u64) {
+    let file = dir.join("photo.dng");
+    std::fs::write(&file, bayer_dng(3600, 2400)).unwrap();
+    let core = Core::open(dir.join("Library").to_string_lossy().into_owned()).unwrap();
+    core.import_photos(json!({"paths": [file]}).to_string(), None).unwrap();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": [id]}));
+    core.set_control("light.shadows".into(), 60.0).unwrap();
+    for i in 0..30 {
+        let (x, y) = (0.05 + 0.03 * f64::from(i), 0.3 + 0.1 * f64::from(i % 3));
+        run(&core, "spot.add", json!({"mode": "remove", "points": [[x, y]], "size": 0.012, "feather": 50, "opacity": 100}));
+        run(&core, "spot.update", json!({"index": i, "source": [x + 0.03, y + 0.02]}));
+    }
+    let stroke = json!({"points": [[0.1, 0.6], [0.5, 0.62], [0.9, 0.6]], "size": 0.02, "feather": 60, "flow": 100, "density": 100, "autoMask": true});
+    run(&core, "mask.add", json!({"kind": "brush"}));
+    run(&core, "mask.brushStroke", stroke);
+    let develop = run(&core, "develop.get", json!({}));
+    assert_eq!(develop["masks"][0]["components"][0]["shape"]["strokes"][0]["auto_mask"], true, "{}", develop["masks"]);
+    run(&core, "mask.adjust", json!({"id": develop["masks"][0]["id"], "values": {"exposure": -1.5, "clarity": 30}}));
+    (core, id)
+}
+
+/// How far two pictures are apart: at most, and on average.
+fn apart(a: &[u8], b: &[u8]) -> (u8, f64) {
+    assert_eq!(a.len(), b.len());
+    let each = a.iter().zip(b).map(|(a, b)| a.abs_diff(*b));
+    (each.clone().max().unwrap_or(0), each.map(f64::from).sum::<f64>() / a.len() as f64)
+}
+
+#[test]
+fn a_part_of_a_much_retouched_photo_is_as_in_the_whole() {
+    use super::{Overlay, Part, ViewRequest};
+    let dir = tempfile::tempdir().unwrap();
+    let (core, id) = retouched(dir.path());
+    let view = |part: Option<Part>| {
+        let request = ViewRequest {
+            photo: id,
+            max_width: 3600,
+            max_height: 2400,
+            draft: false,
+            cropped: true,
+            before: false,
+            overlay: Overlay::None,
+            part,
+            proof: None,
+        };
+        core.view(request).unwrap().pixels
+    };
+    let whole = view(None);
+    for (x, y) in [(0.0, 0.25), (0.25, 0.25), (0.5, 0.5)] {
+        let part = view(Some(Part { x, y, width: 0.25, height: 0.25 }));
+        let (left, top) = ((x * f64::from(whole.width)) as usize, (y * f64::from(whole.height)) as usize);
+        let same: Vec<u8> = (0..part.height as usize)
+            .flat_map(|row| {
+                let at = ((top + row) * whole.width as usize + left) * 4;
+                whole.rgba[at..at + part.width as usize * 4].iter().copied()
+            })
+            .collect();
+        let (most, mean) = apart(&same, &part.rgba);
+        assert!(most <= 8 && mean < 0.3, "at {x}, {y}: {most} of 255, {mean} on average");
+    }
+}
+
+#[test]
+fn a_much_retouched_photo_is_exported_with_little_memory() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, id) = retouched(dir.path());
+    let meter = std::sync::Arc::new(Meter(0.into(), 0.into()));
+    core.measure_memory(meter.clone());
+    let export = |available: u64| {
+        meter.0.store(available, std::sync::atomic::Ordering::Relaxed);
+        let made = core.export_photos(vec![id], json!({"format": "png"}).to_string(), dir.path().to_string_lossy().into_owned()).unwrap();
+        assert!(made.failed.is_empty(), "{:?}", made.failed);
+        image::open(&made.files[0]).unwrap().into_rgb8().into_raw()
+    };
+    let (most, mean) = apart(&export(0), &export(1_100_000_000));
+    assert!(most <= 8 && mean < 0.05, "{most} of 255, {mean} on average");
 }
 
 /// The middle of a photo, as large as its own pixels, for sharpness and noise.

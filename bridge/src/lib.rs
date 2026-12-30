@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use lightcraft_engine::catalog::{Catalog, MediaKind, Photo, PhotoId};
-use lightcraft_engine::{Session, memory, undo_label_text};
+use lightcraft_engine::{Session, gpu, memory, undo_label_text};
 use serde_json::{Value, json};
 
 mod ahead;
@@ -23,6 +23,7 @@ mod library;
 mod listing;
 mod look;
 mod merge;
+mod near;
 mod original;
 mod output;
 mod parts;
@@ -238,6 +239,24 @@ impl Core {
     }
 }
 
+/// What [`recycle`] chose, for when the engine's memory is set anew. 0: nothing yet.
+static RECYCLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Let the GPU use its buffers again for a third of the `available` memory. With less, which is the engine's own choice, a large picture gives
+/// back buffers the GPU still works with and takes new ones instead, which adds up to several times what it needs.
+pub(crate) fn recycle(available: u64) {
+    RECYCLED.store((available / 3).min(2 << 30), std::sync::atomic::Ordering::Relaxed);
+    recycle_again();
+}
+
+/// The engine makes its own choice again whenever its memory is set.
+pub(crate) fn recycle_again() {
+    let bytes = RECYCLED.load(std::sync::atomic::Ordering::Relaxed);
+    if bytes > 0 {
+        gpu::set_pool_limit(bytes);
+    }
+}
+
 #[uniffi::export]
 impl Core {
     /// The generated demo library, in memory: nothing is saved. For previews and UI tests.
@@ -280,6 +299,7 @@ impl Core {
         let bytes = |v: u64| usize::try_from(v).unwrap_or(usize::MAX);
         let most = memory::default_budget().min(bytes(physical) / 4);
         self.lock().set_memory_budget(if available == 0 { most } else { most.min(bytes(available) / 3) });
+        recycle(if available == 0 { physical / 2 } else { available });
     }
 
     /// What opening the library had to repair or could not read, in words for the person. Each is told once.

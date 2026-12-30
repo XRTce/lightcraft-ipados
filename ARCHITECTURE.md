@@ -24,7 +24,7 @@ engine/            LightCraft, unmodified, a submodule pinned to one commit
 | No Swift dependencies | Apple's frameworks cover the need |
 | Apple's Vision finds subjects, people and objects | Nothing in the app to download or license, and photos stay on the iPad. Tapping any object needs iPadOS 27, which loads the model once; iPadOS 26 finds only what stands out. No simulator runs that model |
 | Nothing that needs a paid developer account | Builds are unsigned and signed by each person with SideStore |
-| Zoomed views and exports ask how much memory is left, and make do with it | iPadOS ends an app that takes too much, without a word, and a large photo with masks takes several GB. The app then zooms into a smaller copy of the original, or exports in parts (`bridge/src/original.rs`, `parts.rs`) |
+| Zoomed views and exports ask how much memory is left, and make do with it | iPadOS ends an app that takes too much, without a word, and a large photo with masks takes several GB. The app asks for each part it shows. With too little it zooms into a smaller copy of the original, shows the part less sharp, or exports in parts, each with only the retouching near it (`bridge/src/original.rs`, `view.rs`, `parts.rs`, `near.rs`) |
 | HEIC through the engine's `heif` feature | Works from file paths. Look at HEVC patents again before any store release |
 
 ## How it keeps itself up to date

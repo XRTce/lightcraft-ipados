@@ -1,11 +1,10 @@
 //! The original behind a view zoomed in. Whole, it is there three times for a moment: decoded, on its way to the GPU, and on it. iPadOS
 //! ends an app that takes too much without a word, so a large photo is loaded no larger than there is room for.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use lightcraft_engine::camera_profiles::cache_key;
 use lightcraft_engine::media::{DecodedSource, RenderJob, SourceLevel, SourceRef};
-use lightcraft_raster::Rgb32f;
 
 /// What the system still lets this app have.
 #[uniffi::export(with_foreign)]
@@ -51,6 +50,22 @@ impl Need {
         self.pixels(edge) * if self.is_double { PER_PIXEL * 2 } else { PER_PIXEL } + fitted + self.shown * PER_SHOWN + SPARE
     }
 
+    /// To make the picture from an original that is there.
+    pub(crate) fn beside_source(&self) -> u64 {
+        self.shown * PER_SHOWN + SPARE
+    }
+
+    /// To load as much of it as the view can show.
+    pub(crate) fn sharp(&self) -> u64 {
+        self.bytes(self.edge.min(self.long()))
+    }
+
+    /// How much smaller, along each side, the view has to be for `available` bytes.
+    pub(crate) fn scale_for(&self, available: u64, is_there: bool) -> f64 {
+        let all = if is_there { self.beside_source() } else { self.sharp() };
+        (available.saturating_sub(SPARE) as f64 / (all - SPARE).max(1) as f64).sqrt()
+    }
+
     /// To load all of it.
     pub(crate) fn whole(&self) -> u64 {
         self.bytes(self.long())
@@ -78,8 +93,6 @@ impl Need {
 #[derive(Default)]
 pub(crate) struct Original {
     kept: Mutex<Option<Kept>>,
-    /// The one of the engine's there was room for.
-    checked: Mutex<Weak<Rgb32f>>,
 }
 
 struct Kept {
@@ -90,22 +103,52 @@ struct Kept {
     source: DecodedSource,
 }
 
+impl Kept {
+    fn is(&self, what: &str, need: Need) -> bool {
+        self.what == what && self.profiles == cache_key() && self.good_for >= need.edge
+    }
+}
+
+/// What tells the original of `job` from others.
+fn what_of(job: &RenderJob) -> Option<String> {
+    let SourceRef::File { path, denoise, camera_profile, outliers, infrared, lens, .. } = &job.source else { return None };
+    let (denoise, profile) = (denoise.as_ref().map(|(spec, _)| &spec.key), camera_profile.as_ref().map(|(id, _)| id));
+    Some(format!("{path} {:?} {denoise:?} {profile:?} {outliers} {infrared} {lens:?}", job.source_key))
+}
+
 impl Original {
+    /// Whether one for `job` is here, however large.
+    pub(crate) fn has(&self, job: &RenderJob) -> bool {
+        what_of(job).is_some_and(|what| self.kept().as_ref().is_some_and(|k| k.what == what && k.profiles == cache_key()))
+    }
+
+    /// Give `job` the one that is here.
+    pub(crate) fn reuse(&self, job: &mut RenderJob) {
+        if job.level == SourceLevel::Full
+            && self.has(job)
+            && let Some(k) = self.kept().as_ref()
+        {
+            job.source = SourceRef::Loaded(Box::new(k.source.clone()));
+        }
+    }
+
+    /// Whether the one for `job` and what it needs is here.
+    pub(crate) fn holds(&self, job: &RenderJob, need: Need) -> bool {
+        what_of(job).is_some_and(|what| self.kept().as_ref().is_some_and(|k| k.is(&what, need)))
+    }
+
     fn kept(&self) -> MutexGuard<'_, Option<Kept>> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn clear(&self) {
-        *self.kept() = None;
-        *self.checked.lock().unwrap_or_else(PoisonError::into_inner) = Weak::new();
+    /// The photo that is here.
+    #[cfg(test)]
+    pub(crate) fn image(&self) -> Option<std::sync::Arc<lightcraft_raster::Rgb32f>> {
+        self.kept().as_ref().map(|k| k.source.image.clone())
     }
 
-    /// Whether `source`, which the engine still has, is new to the views zoomed in: the GPU gets its copies now.
-    pub(crate) fn is_new(&self, source: &DecodedSource) -> bool {
-        let mut checked = self.checked.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_new = !checked.upgrade().is_some_and(|c| Arc::ptr_eq(&c, &source.image));
-        *checked = Arc::downgrade(&source.image);
-        is_new
+    pub(crate) fn clear(&self) {
+        *self.kept() = None;
     }
 
     /// Give `job` the original it needs, if it would load it from the file. `room` empties what can be made again and says what is
@@ -114,16 +157,11 @@ impl Original {
         if job.level != SourceLevel::Full {
             return Ok(());
         }
-        let SourceRef::File { path, max_edge, denoise, camera_profile, outliers, infrared, lens, .. } = &mut job.source else { return Ok(()) };
+        let Some(what) = what_of(job) else { return Ok(()) };
+        let SourceRef::File { max_edge, denoise, .. } = &mut job.source else { return Ok(()) };
         need.is_double = denoise.is_some();
-        let what = format!(
-            "{path} {:?} {:?} {:?} {outliers} {infrared} {lens:?}",
-            job.source_key,
-            denoise.as_ref().map(|(spec, _)| &spec.key),
-            camera_profile.as_ref().map(|(id, _)| id)
-        );
         let long = need.long();
-        if let Some(k) = self.kept().as_ref().filter(|k| k.what == what && k.profiles == cache_key() && k.good_for >= need.edge) {
+        if let Some(k) = self.kept().as_ref().filter(|k| k.is(&what, need)) {
             job.source = SourceRef::Loaded(Box::new(k.source.clone()));
             return Ok(());
         }

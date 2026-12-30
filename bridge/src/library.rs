@@ -174,6 +174,7 @@ pub(crate) fn free_memory(s: &mut Session) {
     let budget = memory::budget();
     s.set_memory_budget(0); // the engine's minimum
     s.set_memory_budget(budget);
+    crate::recycle_again();
     memory::release();
 }
 

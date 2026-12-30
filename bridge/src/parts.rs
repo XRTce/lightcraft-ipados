@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use lightcraft_engine::catalog::{PhotoId, rules};
+use lightcraft_engine::develop::Spot;
 use lightcraft_engine::export::{ExportFormat, ExportOptions, encode_gain_map_jpeg, encode_rendered, export_metadata, output_size};
 use lightcraft_engine::media::{DecodedSource, RenderJob, SourceRef};
 use lightcraft_engine::memory;
@@ -10,13 +11,12 @@ use lightcraft_engine::pipeline::{self, DeepImage, DeepSamples, OutputDepth, Pix
 use lightcraft_engine::{Session, gpu};
 use lightcraft_raster::{Histogram, Plane, Rgba8};
 
+use crate::near::{grown, margin, reads, spots_in, to_8_bits};
 use crate::original::{PER_PIXEL, PER_SHOWN, SPARE};
 
 /// For each pixel rendered at once: more than a view, as nothing of the last part is used again.
-const PER_RENDERED: u64 = 380;
+const PER_RENDERED: u64 = 210;
 
-/// As the desktop app's zoomed view: what lies this near, in shares of the long side, changes a pixel.
-const MARGIN: f64 = 0.045;
 /// Pixels rendered at once.
 const LEAST: u64 = 5 << 19;
 const MOST: u64 = 16 << 20;
@@ -77,7 +77,8 @@ impl PartsExport {
     pub(crate) fn run(mut self, available: impl Fn() -> u64, is_cancelled: impl Fn() -> bool) -> Result<Option<Vec<u8>>, String> {
         let source = self.job.source.load_source()?;
         memory::release();
-        let reach = self.settle(&source);
+        let near = self.settle(&source);
+        let reach = |window| near(window).1;
         self.job.source = SourceRef::Loaded(Box::new(source));
         if let Some(hdr) = &mut self.hdr {
             hdr.source = self.job.source.clone();
@@ -87,30 +88,43 @@ impl PartsExport {
         let picture = (w * h) as u64 * if self.hdr.is_some() { 16 } else { 12 };
         let left = available().saturating_sub(self.native * 24 + picture + SPARE);
         let at_once = (left / PER_RENDERED).clamp(LEAST, MOST);
-        let largest = |parts: &[(PixelWindow, PixelWindow)]| parts.iter().map(|(part, _)| (part.w * part.h) as u64).max().unwrap_or(0);
+        let largest = |parts: &[Piece]| parts.iter().map(|p| (p.read.w * p.read.h) as u64).max().unwrap_or(0);
         let no_room = "There is not enough memory for this photo's retouching. Export it smaller.";
-        let mut windows = windows_of(w, h, at_once, &reach).ok_or(no_room)?;
+        let mut windows = windows_of(w, h, at_once, &reach);
         let needed = largest(&windows);
         if needed > at_once {
             // (a spot reads from far away. As one part has to be that large, the others may be)
             if needed > at_once * 2 {
                 return Err(no_room.into());
             }
-            windows = windows_of(w, h, needed, &reach).ok_or(no_room)?;
+            windows = windows_of(w, h, needed, &reach);
         }
         let stages = Arc::new(StageCache::default());
+        // (at 8 bits the engine makes the parts larger itself, by more than they need)
+        let has_auto = self.job.request.depth == OutputDepth::U8 && windows.iter().any(|p| near(p.window).2);
         let render = |job: &RenderJob| -> Result<Option<Rendered>, String> {
             let mut whole = Assembled::new(w, h);
-            for &(window, keep) in &windows {
+            for &Piece { window, read, keep } in &windows {
                 if is_cancelled() {
                     return Ok(None);
                 }
                 let mut job = job.clone();
-                job.request.window = Some(window);
+                job.request.window = Some(read);
+                if !job.settings.spots.is_empty() {
+                    Arc::make_mut(&mut job.settings).spots = near(window).0;
+                }
+                let is_8_bits = has_auto && job.request.depth == OutputDepth::U8;
+                if is_8_bits {
+                    job.request.depth = OutputDepth::U16;
+                    job.request.omit_deep_preview = true;
+                }
                 // (they keep the original on the GPU for the next part)
-                let part = job.with_stages(stages.clone()).run().rendered?;
+                let mut part = job.with_stages(stages.clone()).run().rendered?;
+                if is_8_bits {
+                    part.image = part.deep.take().as_ref().and_then(|deep| to_8_bits(deep, (read.x, read.y))).ok_or("the render has no samples")?;
+                }
                 stages.clear();
-                whole.add(&part, window, keep)?;
+                whole.add(&part, read, keep)?;
             }
             Ok(Some(whole.rendered))
         };
@@ -131,9 +145,9 @@ impl PartsExport {
 }
 
 impl PartsExport {
-    /// Choose where retouched spots take their pixels from once, not in each part, and tell what a part has to hold for its spots. The
-    /// engine sees to that only for 8 bits.
-    fn settle(&mut self, source: &DecodedSource) -> impl Fn(PixelWindow) -> Option<PixelWindow> + use<> {
+    /// Choose where retouched spots take their pixels from once, not in each part, and tell which of them a part needs and what it has
+    /// to hold for them. The engine sees to that only for 8 bits.
+    fn settle(&mut self, source: &DecodedSource) -> impl Fn(PixelWindow) -> (Vec<Spot>, PixelWindow, bool) + use<> {
         let info = source.info.as_ref().unwrap_or(&self.job.info);
         let mut settings = pipeline::upright::resolve(&source.image, info, &self.job.settings).into_owned();
         let offsets: Vec<_> = settings
@@ -150,15 +164,27 @@ impl PartsExport {
         for (spot, offset) in settings.spots.iter_mut().zip(offsets) {
             spot.source_offset = offset;
         }
-        let ((w, h), scale) = (self.size, frame.px_per_long(self.size.0));
-        move |window| pipeline::spots::window_for_reads_checked(&settings, &frame, w, h, scale, window)
+        let (w, h) = self.size;
+        move |window| {
+            let near = spots_in(&settings, &frame, (w, h), window);
+            let (read, has_auto) = reads(&settings, &near, &frame, (w, h), window);
+            (near, read, has_auto)
+        }
     }
 }
 
-/// The parts of a picture to render, each with what to keep of it. Kept parts meet without a gap. `reach`: a part with all it reads, if
-/// that can be.
-fn windows_of(w: usize, h: usize, at_once: u64, reach: &impl Fn(PixelWindow) -> Option<PixelWindow>) -> Option<Vec<(PixelWindow, PixelWindow)>> {
-    let margin = (w.max(h) as f64 * MARGIN).ceil() as usize;
+/// A part of a picture to render.
+struct Piece {
+    /// What is kept, with what lies near it.
+    window: PixelWindow,
+    /// The same with what its spots read: what is rendered.
+    read: PixelWindow,
+    keep: PixelWindow,
+}
+
+/// The parts of a picture to render. What is kept of them meets without a gap. `reach`: a part with all it reads.
+fn windows_of(w: usize, h: usize, at_once: u64, reach: &impl Fn(PixelWindow) -> PixelWindow) -> Vec<Piece> {
+    let margin = margin(w, h);
     let side = (at_once as f64).sqrt() as usize;
     let cells = |length: usize, side: usize| {
         let core = if length <= side { length } else { side.saturating_sub(2 * margin).max(margin).max(1) };
@@ -170,20 +196,15 @@ fn windows_of(w: usize, h: usize, at_once: u64, reach: &impl Fn(PixelWindow) -> 
     } else {
         (cells(w, if h < side { at_once as usize / h.max(1) } else { side }), cells(h, side))
     };
-    let around = |from: usize, size: usize, length: usize| {
-        let start = from.saturating_sub(margin);
-        (start, (from + size + margin).min(length) - start)
-    };
     let mut left: Vec<_> = down.iter().rev().flat_map(|y| across.iter().rev().map(|x| PixelWindow { x: x.0, y: y.0, w: x.1, h: y.1 })).collect();
     let mut all = Vec::with_capacity(left.len());
     while let Some(keep) = left.pop() {
-        let ((x, w), (y, h)) = (around(keep.x, keep.w, w), around(keep.y, keep.h, h));
-        let window = PixelWindow { x, y, w, h };
+        let window = grown(keep, margin, (w, h));
         let read = reach(window);
-        let is_small = read.is_some_and(|r| r == window || (r.w * r.h) as u64 <= at_once);
+        let is_small = read == window || (read.w * read.h) as u64 <= at_once;
         // (a spot that reads from far away: in a smaller part it asks for less beside itself)
         if is_small || keep.w.max(keep.h) <= margin.max(2) {
-            all.push((read?, keep));
+            all.push(Piece { window, read, keep });
         } else if keep.w >= keep.h {
             let half = keep.w / 2;
             left.extend([PixelWindow { x: keep.x + half, w: keep.w - half, ..keep }, PixelWindow { w: half, ..keep }]);
@@ -192,7 +213,7 @@ fn windows_of(w: usize, h: usize, at_once: u64, reach: &impl Fn(PixelWindow) -> 
             left.extend([PixelWindow { y: keep.y + half, h: keep.h - half, ..keep }, PixelWindow { h: half, ..keep }]);
         }
     }
-    Some(all)
+    all
 }
 
 /// A picture growing part by part.
@@ -265,21 +286,20 @@ impl Place {
 
 #[cfg(test)]
 mod tests {
-    use super::windows_of;
+    use super::{Piece, windows_of};
 
     #[test]
     fn the_parts_cover_the_picture_once_and_stay_small() {
         for (w, h, at_once) in [(8214, 5476, 3 << 20), (5476, 8214, 6 << 20), (300, 200, 3 << 20), (30_000, 900, 3 << 20), (1, 1, 1)] {
-            let all = windows_of(w, h, at_once, &Some).unwrap();
-            assert_eq!(all.iter().map(|(_, k)| k.w * k.h).sum::<usize>(), w * h);
-            for (i, (window, k)) in all.iter().enumerate() {
+            let all = windows_of(w, h, at_once, &|window| window);
+            assert_eq!(all.iter().map(|p| p.keep.w * p.keep.h).sum::<usize>(), w * h);
+            for (i, Piece { window, keep: k, .. }) in all.iter().enumerate() {
                 assert!(window.x <= k.x && window.y <= k.y && window.x + window.w >= k.x + k.w && window.y + window.h >= k.y + k.h);
                 assert!(window.x + window.w <= w && window.y + window.h <= h);
                 assert!(k.x == 0 || window.x < k.x, "sees what is beside it");
-                assert!(all[..i].iter().all(|(_, o)| o.x + o.w <= k.x || k.x + k.w <= o.x || o.y + o.h <= k.y || k.y + k.h <= o.y));
+                assert!(all[..i].iter().map(|p| p.keep).all(|o| o.x + o.w <= k.x || k.x + k.w <= o.x || o.y + o.h <= k.y || k.y + k.h <= o.y));
                 assert!(all.len() == 1 || window.w * window.h <= at_once as usize * 2, "{window:?}");
             }
         }
-        assert!(windows_of(8000, 5000, 3 << 20, &|_| None).is_none(), "says so rather than export it wrong");
     }
 }

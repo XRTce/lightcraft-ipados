@@ -4,7 +4,7 @@ use lightcraft_engine::catalog::PhotoId;
 use lightcraft_engine::memory;
 use lightcraft_engine::prep::{Mode, NeighbourCost, NeighbourPlan, Scope, marked};
 
-use crate::Core;
+use crate::{Core, recycle};
 
 #[uniffi::export]
 impl Core {
@@ -53,5 +53,6 @@ impl Core {
     pub fn set_memory_limit(&self, bytes: u64) {
         let budget = (bytes / 4).clamp(64 << 20, 1536 << 20);
         self.lock().set_memory_budget(budget as usize);
+        recycle(bytes);
     }
 }

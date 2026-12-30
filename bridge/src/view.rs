@@ -12,7 +12,8 @@ use lightcraft_engine::{Session, gpu, memory};
 use lightcraft_geom::Point;
 use lightcraft_raster::Rgb32f;
 
-use crate::original::Need;
+use crate::near::{keep_near, reads, spots_in, to_8_bits};
+use crate::original::{Need, SPARE};
 use crate::{Core, CoreError, Pixels, SoftProof, library};
 
 /// Which picture of a photo to render.
@@ -185,6 +186,8 @@ pub(crate) struct Stages {
     idle: Mutex<Option<Idle>>,
     /// The white balance the last pictures of a photo were worked out with.
     balance: Mutex<Option<(u64, WhiteBalance)>>,
+    /// The last part asked for, as [`part_key`] tells them apart, and how it was made to fit into memory: again, it takes no more than it did.
+    fitting: Mutex<Option<(u64, ViewRequest)>>,
 }
 
 /// How long nobody has needed them.
@@ -192,6 +195,7 @@ struct Idle {
     since: Instant,
     /// What the GPU recycles between two pictures was given back.
     trimmed: bool,
+    is_part: bool,
 }
 
 /// As in the desktop app: a pause between two sliders is shorter than the first, looking at a photo longer than the second.
@@ -204,8 +208,13 @@ impl Stages {
         if request.part.is_some() { self.part.clone() } else { self.whole.clone() }
     }
 
+    fn fitting(&self) -> MutexGuard<'_, Option<(u64, ViewRequest)>> {
+        self.fitting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(crate) fn clear(&self) {
         *self.idle() = None;
+        *self.fitting() = None;
         self.whole.clear();
         self.part.clear();
         pipeline::haze::clear_cache();
@@ -220,13 +229,12 @@ impl Stages {
         self.idle.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// After a picture. Both together may have a quarter of the engine's memory; the ones in use stay longest.
-    fn used(&self, is_part: bool, budget: usize) {
-        // (zoomed in, the GPU's copy of the photo is among it, and the next pan needs that)
-        *self.idle() = Some(Idle { since: Instant::now(), trimmed: is_part });
+    /// After a picture. Both together may have `most` bytes; the ones in use stay longest.
+    fn used(&self, is_part: bool, most: usize) {
+        *self.idle() = Some(Idle { since: Instant::now(), trimmed: false, is_part });
         let (own, other) = if is_part { (&self.part, &self.whole) } else { (&self.whole, &self.part) };
         for stages in [other, own] {
-            if self.bytes() > budget / 4 {
+            if self.bytes() > most {
                 stages.clear();
             }
         }
@@ -244,8 +252,11 @@ impl Stages {
             return true;
         } else if past >= TRIM_AFTER && !state.trimmed {
             state.trimmed = true;
+            // (zoomed in, the GPU's copy of the photo stays: the next pan needs it)
+            let keep = u64::from(state.is_part);
             drop(idle);
-            give_back();
+            gpu::trim_pool(keep);
+            memory::release();
         }
         false
     }
@@ -280,6 +291,29 @@ const DRAFT_HISTOGRAM_STEP: usize = 13;
 /// `hdr`: it has other pixels than an ordinary render of the same.
 fn key_of(job: &RenderJob, hdr: bool) -> u64 {
     job.key ^ if hdr { 0x9e37_79b9_7f4a_7c15 } else { 0 }
+}
+
+/// The key of `window` of a picture that has `key`.
+fn key_in(key: u64, window: PixelWindow) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hash = DefaultHasher::new();
+    (key, window.x, window.y, window.w, window.h).hash(&mut hash);
+    hash.finish()
+}
+
+/// How many pixels a job renders, at most.
+fn pixels_of(job: &RenderJob) -> u64 {
+    job.request.window.map_or(job.request.max_w * job.request.max_h, |part| part.w * part.h) as u64
+}
+
+/// What tells one part from another, whatever the edits.
+fn part_key(request: &ViewRequest, hdr: bool) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hash = DefaultHasher::new();
+    let part = request.part.map(|p| [p.x, p.y, p.width, p.height].map(f64::to_bits));
+    (request.photo, request.max_width, request.max_height, request.cropped, request.before, hdr, part).hash(&mut hash);
+    matches!(request.overlay, Overlay::None).hash(&mut hash);
+    hash.finish()
 }
 
 /// The engine keeps a blurred photo until one of the masks that blur it changes, in whatever way: a mask's Temperature would
@@ -359,14 +393,40 @@ fn balance_apart(job: &mut RenderJob, base: WhiteBalance) -> bool {
     true
 }
 
+/// A part of a picture and what it reads beside itself.
+struct Read {
+    asked: PixelWindow,
+    all: PixelWindow,
+    has_auto: bool,
+}
+
+struct Job {
+    job: RenderJob,
+    hdr: bool,
+    /// The part of the picture it really covers.
+    part: Option<Part>,
+    /// What to keep of what is rendered.
+    keep: Option<PixelWindow>,
+}
+
+/// For each pixel of a view that is made anew while what was worked out for it is still there, beside what it takes without that.
+const PER_KEPT: u64 = 70;
+
+/// With this many bytes a view is made again as it was the last time.
+const ENOUGH_AGAIN: u64 = 500 << 20;
+
+/// A view is made no coarser than this for want of memory: less would not be the photo any more.
+const COARSEST: f64 = 0.3;
+
 impl Core {
-    /// The engine's job for a request, whether it is an HDR one, and the part it really covers.
-    fn job(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<(RenderJob, bool, Option<Part>), CoreError> {
+    /// The engine's job for a request.
+    fn job(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Job, CoreError> {
         let id = PhotoId(request.photo);
         let proof = request.proof.as_ref().map(SoftProof::for_engine).transpose()?;
+        let is_proof = proof.is_some();
         let missing = || CoreError::NoPhoto(request.photo);
         let (w, h) = (request.max_width.max(1) as usize, request.max_height.max(1) as usize);
-        let mut real = None;
+        let (mut real, mut read) = (None, None);
         let (job, hdr, is_active, long_edge) = {
             let mut s = self.lock();
             let long_edge = s.catalog.photo(id).map_or(0, |p| p.width.max(p.height) as usize);
@@ -377,7 +437,8 @@ impl Core {
                 && matches!(request.overlay, Overlay::None)
                 && s.catalog.photo(id).is_some_and(|p| p.develop.hdr.enabled);
             let job = if request.before || request.part.is_some() {
-                let (w, h) = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?.fit(w, h);
+                let picture = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?;
+                let (w, h) = picture.fit(w, h);
                 let window = match request.part {
                     None => PixelWindow { x: 0, y: 0, w, h },
                     Some(p) => {
@@ -390,7 +451,18 @@ impl Core {
                         window
                     }
                 };
-                if request.before { s.region_job_before(id, w, h, window, request.cropped) } else { s.region_job(id, w, h, window, request.cropped) }
+                s.render_job(id, w, h, request.before, request.cropped).map(|mut job| {
+                    job.request.window = Some(window);
+                    job.key = key_in(job.key, window);
+                    // (a perspective still to be found: where a spot is on the picture is not known yet)
+                    if request.part.is_some() && !request.before && !pipeline::upright::needs_resolution(&job.settings) {
+                        let near = spots_in(&job.settings, &picture, (w, h), window);
+                        let (with_reads, has_auto) = reads(&job.settings, &near, &picture, (w, h), window);
+                        read = Some(Read { asked: window, all: with_reads, has_auto });
+                        keep_near(&mut job.settings, &picture, (w, h), window);
+                    }
+                    job
+                })
             } else {
                 s.loupe_job(id, w, h, request.cropped)
             }
@@ -426,7 +498,17 @@ impl Core {
         if is_active && !request.before {
             job = job.with_stages(self.stages.of(request));
         }
-        Ok((job, hdr, real))
+        // The engine makes a part larger only at 8 bits, and for a brush with Auto Mask by more than it needs.
+        let keep = read.filter(|r| r.all != r.asked && (hdr || r.has_auto && matches!(request.overlay, Overlay::None) && !is_proof)).map(|r| {
+            job.request.window = Some(r.all);
+            if !hdr {
+                job = job.clone().with_space(OutputSpace::DisplayP3);
+                job.request.depth = OutputDepth::U16;
+                job.request.omit_deep_preview = true;
+            }
+            PixelWindow { x: r.asked.x - r.all.x, y: r.asked.y - r.all.y, ..r.asked }
+        });
+        Ok(Job { job, hdr, part: real, keep })
     }
 
     /// The whole picture of a job for the screen, in Display P3 and with what is known of the photo's last pictures.
@@ -437,23 +519,18 @@ impl Core {
         job.request.display = DisplaySpace::of(OutputSpace::DisplayP3, DISPLAY_P3);
         job.key ^= DISPLAY_P3;
         job.view_cache = None;
-        let key = job.key;
+        let (key, pixels) = (job.key, pixels_of(&job));
         let result = job.on_screen().with_stages(self.stages.whole.clone()).run();
-        self.stages.used(false, memory::budget());
+        self.stages.used(false, self.most_kept(pixels));
         self.lock().accept(&result);
         let rendered = result.rendered.map_err(CoreError::Render)?;
         let histogram = histogram(&rendered.histogram);
         Ok(Render { rendered, frame: result.frame, histogram, part: None, key })
     }
 
-    /// Before a photo is read from its file: see that there is room, and for a view zoomed in read it no larger than that.
-    fn make_room(&self, job: &mut RenderJob, request: &ViewRequest) -> Result<(), CoreError> {
-        let is_part = job.request.window.is_some();
-        match &job.source {
-            SourceRef::File { .. } => {}
-            SourceRef::Loaded(source) if is_part && job.level == SourceLevel::Full && self.original.is_new(source) => {}
-            _ => return Ok(()),
-        }
+    /// Before a picture is made: see that there is room for it, and for a view zoomed in read the photo no larger than there is. If not even
+    /// that is enough, the answer is a request for a coarser picture of the same part.
+    fn make_room(&self, job: &mut RenderJob, request: &ViewRequest) -> Result<Option<ViewRequest>, CoreError> {
         let need = {
             let s = self.lock();
             let id = PhotoId(request.photo);
@@ -462,33 +539,70 @@ impl Core {
             let native = (u64::from(photo.width), u64::from(photo.height));
             let picture = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?;
             let ((w, h), (fw, fh)) = (picture.fit(request.max_width.max(1) as usize, request.max_height.max(1) as usize), picture.native_size());
-            let shown = job.request.window.map_or(w * h, |part| part.w * part.h) as u64;
+            let shown = job.request.window.map_or(w * h, |part| {
+                // (at 8 bits the engine makes it larger)
+                let is_8_bits = job.request.depth == OutputDepth::U8;
+                let all =
+                    if is_8_bits { pipeline::spots::window_for_reads(&job.settings, &picture, w, h, picture.px_per_long(w), part) } else { part };
+                all.w * all.h
+            }) as u64;
             // (of a crop, the original needs as many more pixels as it is larger)
             let edge = native.0.max(native.1) as f64 * w.max(h) as f64 / fw.max(fh).max(1.0);
             Need { native, edge: edge as u64, shown, is_double: false }
         };
-        if matches!(job.source, SourceRef::Loaded(_)) {
-            let available = self.available();
-            if available > 0 && available < need.whole() {
-                // (read again, as large as there is room for)
-                let (on_screen, hdr) = (job.on_screen, job.request.depth == OutputDepth::F32Hdr);
-                job.source = SourceRef::Loaded(Box::new(DecodedSource::new(Arc::new(Rgb32f::new(1, 1)), None)));
-                self.original.clear();
-                self.room_for(need.whole());
-                *job = self.job(request, on_screen, hdr)?.0;
-                return if matches!(job.source, SourceRef::File { .. }) { self.make_room(job, request) } else { Ok(()) };
-            }
-            Ok(())
-        } else if is_part {
-            self.original.provide(job, need, |need| self.room_for(need.whole())).map_err(CoreError::Render)
-        } else {
-            let available = self.available();
-            if available > 0 && available < need.whole() {
+        let available = self.available();
+        if job.request.window.is_none() {
+            if matches!(job.source, SourceRef::File { .. }) && available > 0 && available < need.whole() {
                 self.original.clear();
                 self.room_for(need.whole());
             }
-            Ok(())
+            return Ok(None);
         }
+        if job.level != SourceLevel::Full {
+            return Ok(None);
+        }
+        if available == 0 || available >= need.whole() {
+            self.original.provide(job, need, |_| available).map_err(CoreError::Render)?;
+            return Ok(None);
+        }
+        let is_there = self.original.holds(job, need);
+        if is_there && available >= need.beside_source() {
+            self.original.provide(job, need, |_| available).map_err(CoreError::Render)?;
+            return Ok(None);
+        }
+        // (the engine's own copy of the photo goes as well: it is read again, as large as there is room for)
+        let was_loaded = matches!(job.source, SourceRef::Loaded(_));
+        if was_loaded {
+            job.source = SourceRef::Loaded(Box::new(DecodedSource::new(Arc::new(Rgb32f::new(1, 1)), None)));
+        }
+        let mut left = self.room_for(if is_there { need.beside_source() } else { need.whole() });
+        if is_there && left < need.beside_source() {
+            self.original.clear();
+            left = self.room_for(need.whole());
+        }
+        let is_there = is_there && self.original.holds(job, need);
+        let least = if is_there { need.beside_source() } else { need.sharp() };
+        if left < least && request.max_width > 1 {
+            let scale = need.scale_for(left, is_there).clamp(COARSEST, 0.98);
+            let side = |v: u32| ((f64::from(v) * scale) as u32).max(1);
+            return Ok(Some(ViewRequest { max_width: side(request.max_width), max_height: side(request.max_height), ..request.clone() }));
+        }
+        if was_loaded {
+            return Ok(Some(request.clone()));
+        }
+        self.original.provide(job, need, |_| left).map_err(CoreError::Render)?;
+        Ok(None)
+    }
+
+    /// Whether the photo behind a view need not be read from its file.
+    fn is_at_hand(&self, job: &RenderJob) -> bool {
+        matches!(job.source, SourceRef::Loaded(_)) || self.original.has(job)
+    }
+
+    /// How many bytes of what views worked out may stay after one of `pixels`. All of it while there is room to make the same view anew
+    /// beside it: a slider's step then takes a thirtieth of the time.
+    fn most_kept(&self, pixels: u64) -> usize {
+        if self.available() >= SPARE + pixels * PER_KEPT { usize::MAX } else { memory::budget() / 4 }
     }
 
     pub(crate) fn available(&self) -> u64 {
@@ -515,24 +629,58 @@ impl Core {
         }
         library::free_memory(&mut self.lock());
         // (the GPU gives back what it held a moment later)
-        let start = Instant::now();
-        while available < bytes && start.elapsed() < GIVEN_BACK_AFTER {
+        let (start, mut grew) = (Instant::now(), Instant::now());
+        while available < bytes && grew.elapsed() < GIVEN_BACK_AFTER && start.elapsed() < GIVEN_BACK_AFTER * 5 {
             std::thread::sleep(Duration::from_millis(10));
             give_back();
-            available = self.available();
+            let now = self.available();
+            if now > available + (16 << 20) {
+                grew = Instant::now();
+            }
+            available = now;
         }
         available
     }
 
     /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
     pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
-        let (mut job, hdr, real) = self.job(request, on_screen, hdr)?;
-        let key = key_of(&job, hdr);
-        self.make_room(&mut job, request)?;
+        let mut made = self.job(request, on_screen, hdr)?;
+        let key = key_of(&made.job, made.hdr);
+        let this = part_key(request, hdr);
+        let before = self.stages.fitting().clone().filter(|(k, _)| *k == this && self.available() >= ENOUGH_AGAIN).map(|(_, request)| request);
+        let mut fitting = before.clone().unwrap_or_else(|| request.clone());
+        if before.is_some() {
+            made = self.job(&fitting, on_screen, hdr)?;
+        }
+        if before.is_none() || !self.is_at_hand(&made.job) {
+            // (coarser once or twice; then it is made with what there is)
+            for _ in 0..4 {
+                let Some(next) = self.make_room(&mut made.job, &fitting)? else { break };
+                made = self.job(&next, on_screen, hdr)?;
+                fitting = next;
+            }
+        } else {
+            self.original.reuse(&mut made.job);
+        }
+        if request.part.is_some() {
+            *self.stages.fitting() = Some((this, fitting));
+        }
+        let Job { job, hdr, part: real, keep } = made;
+        let is_deep = job.request.depth == OutputDepth::U16;
+        let pixels = pixels_of(&job);
+        let origin = job.request.window.zip(keep).map_or((0, 0), |(all, k)| (all.x + k.x, all.y + k.y));
         let result = job.run();
-        self.stages.used(request.part.is_some(), memory::budget());
+        self.stages.used(request.part.is_some(), self.most_kept(pixels));
         self.lock().accept(&result);
-        let rendered = result.rendered.map_err(CoreError::Render)?;
+        let mut rendered = result.rendered.map_err(CoreError::Render)?;
+        if let Some(k) = keep {
+            rendered.deep = rendered.deep.map(|deep| deep.crop(k.x, k.y, k.w, k.h));
+        }
+        if is_deep {
+            let deep = rendered.deep.take();
+            rendered.image =
+                deep.as_ref().and_then(|deep| to_8_bits(deep, origin)).ok_or_else(|| CoreError::Render("the render has no samples".into()))?;
+        }
         // (as the engine shows an HDR edit's: SDR on the left half, what is above white on the right)
         let of_hdr = match rendered.deep.as_ref().map(|d| &d.samples) {
             Some(DeepSamples::F32(v)) if hdr => {
@@ -564,7 +712,7 @@ impl Core {
 
     /// Stands for the picture [`Core::frame`] or [`Core::view`] would give now: while it is the same, the picture on screen is still right.
     pub fn view_key(&self, request: ViewRequest, hdr: bool) -> Result<u64, CoreError> {
-        let (job, hdr, _) = self.job(&request, true, hdr)?;
+        let Job { job, hdr, .. } = self.job(&request, true, hdr)?;
         Ok(key_of(&job, hdr))
     }
 
