@@ -19,8 +19,7 @@ struct ShellView: View {
                     }
                     ToolbarSpacer(.flexible, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) {
-                        // (a toolbar is built anew when the window becomes narrow or wide, for a moment without the environment)
-                        ActivityButton().environment(library)
+                        ActivityButton(library: library)
                     }
                 }
         } detail: {

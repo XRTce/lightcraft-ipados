@@ -15,6 +15,8 @@ struct LibraryView: View {
     /// Beside the sidebar; the toolbar has as much room.
     @State private var room = Double.infinity
     @Environment(StorageModel.self) private var storage
+    @Environment(ExportModel.self) private var exporter
+    @Environment(MergeModel.self) private var merger
     @Environment(\.scenePhase) private var phase
     @State private var work = FileWork()
     @State private var renaming: Chosen?
@@ -34,9 +36,9 @@ struct LibraryView: View {
 
     var body: some View {
         @Bindable var router = router
-        content
+        supplied(content)
             // (inside the title and toolbar: around them, it keeps both from the navigation bar)
-            .inspector(isPresented: $router.showsInfo) { InfoPanel().inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
+            .inspector(isPresented: $router.showsInfo) { supplied(InfoPanel()).inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
             .navigationTitle(isSelecting ? String(localized: "\(library.sweptCount ?? library.state.selection.ids.count) Selected") : library.state.title)
             .navigationSubtitle(isSelecting ? "" : counted("^[\(library.photos.count) photo](inflect: true)"))
@@ -63,6 +65,12 @@ struct LibraryView: View {
             }
             // Commands work on every selected photo, so the person always sees which these are.
             .onChange(of: library.state.selection.ids.count > 1, initial: true) { _, several in if several { isSelecting = true } }
+    }
+
+    /// When the window becomes narrow or wide, an inspector builds the page beside it anew, for a moment without the environment, which stops
+    /// the app.
+    private func supplied(_ page: some View) -> some View {
+        page.environment(library).environment(router).environment(storage).environment(exporter).environment(merger)
     }
 
     // MARK: Grid
@@ -191,14 +199,13 @@ struct LibraryView: View {
             Button("Filter", systemImage: FilterText.chips(library.state.filter).isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
                 isFiltering = true
             }
-            .popover(isPresented: $isFiltering) { FilterPanel() }
+            .popover(isPresented: $isFiltering) { FilterPanel().environment(library) }
             .accessibilityIdentifier("filter")
             if !isNarrow {
-                // (a toolbar is built anew when the window becomes narrow or wide, for a moment without the environment)
-                SortMenu(style: $style).environment(library)
+                SortMenu(library: library, style: $style)
                 info
             }
-            more.environment(library)
+            more
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
@@ -234,7 +241,7 @@ struct LibraryView: View {
                 Section {
                     if !showsCull { cull }
                     info
-                    SortMenu(style: $style)
+                    SortMenu(library: library, style: $style)
                 }
             }
             Section {
@@ -293,9 +300,11 @@ private struct SelectionBar: View {
                     }
                     .accessibilityIdentifier("quick-adjust")
                 Menu("Actions", systemImage: "ellipsis.circle") {
-                    PhotoActionItems(sections: sections, perform: perform)
                     if ids.count > 1 { Section { MergeMenu(photos: ids) } }
+                    PhotoActionItems(sections: sections, perform: perform)
                 }
+                // (else it opens at its end, as it is at the bottom of the screen)
+                .menuOrder(.fixed)
                 .frame(minHeight: Design.row)
                 .accessibilityIdentifier("actions")
                 if PhotoSource(library.state) != .recentlyDeleted {

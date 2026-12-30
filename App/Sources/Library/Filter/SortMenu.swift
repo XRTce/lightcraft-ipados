@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The grid's order, headers and look.
 struct SortMenu: View {
-    @Environment(LibraryModel.self) private var library
+    /// (handed over: a toolbar is built anew when the window becomes narrow or wide, for a moment without the environment)
+    let library: LibraryModel
     @Binding var style: GridStyle
 
     private var keys: [(id: String, title: LocalizedStringKey)] {

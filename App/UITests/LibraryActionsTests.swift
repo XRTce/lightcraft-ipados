@@ -113,6 +113,21 @@ final class LibraryActionsTests: XCTestCase {
         keep("selection-after-sort")
     }
 
+    /// The menu opens at its top, with what several photos are chosen for.
+    @MainActor
+    func testTheActionsMenuShowsMergingAtOnce() {
+        let app = launch()
+        app.buttons["select"].firstMatch.tap()
+        for i in 0..<3 { app.collectionViews["photo-grid"].cells.element(boundBy: i).tap() }
+        app.buttons["actions"].firstMatch.tap()
+        let merge = app.buttons["Merge Photos"].firstMatch
+        XCTAssertTrue(merge.waitForExistence(timeout: 10))
+        keep("actions-menu")
+        XCTAssertTrue(merge.isHittable)
+        merge.tap()
+        XCTAssertTrue(app.buttons["HDR…"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     @MainActor
     private func selected(_ app: XCUIApplication) -> Int {
         app.collectionViews["photo-grid"].cells.matching(NSPredicate(format: "selected == YES")).count

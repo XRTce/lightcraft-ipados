@@ -21,7 +21,7 @@ struct SidebarPlaces: View {
 
 /// Shows that something runs in the background, what, and stops it.
 struct ActivityButton: View {
-    @Environment(LibraryModel.self) private var library
+    let library: LibraryModel
     @State private var isOpen = false
 
     var body: some View {
@@ -30,7 +30,7 @@ struct ActivityButton: View {
                 Label { Text("\(library.tasks.count) running") } icon: { Image(systemName: "progress.indicator").symbolEffect(.variableColor.iterative, isActive: true) }
                     .labelStyle(.titleAndIcon)
             }
-            .popover(isPresented: $isOpen) { ActivityList().frame(minWidth: 340, idealWidth: 380).presentationCompactAdaptation(.popover) }
+            .popover(isPresented: $isOpen) { ActivityList().environment(library).frame(minWidth: 340, idealWidth: 380).presentationCompactAdaptation(.popover) }
             .accessibilityIdentifier("activity")
         }
     }
