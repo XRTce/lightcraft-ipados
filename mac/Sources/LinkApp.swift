@@ -64,7 +64,7 @@ private struct LinkMenu: View {
             Divider()
             // (a button, as the menu shows plain text pale; the settings list the devices)
             ForEach(model.connected) { device in
-                Button("Connected to \(device.name)", systemImage: device.kind == "Mac" ? "macbook" : "ipad") { showSettings() }.labelStyle(.titleAndIcon)
+                Button("Connected to \(device.name)", systemImage: device.symbol) { showSettings() }.labelStyle(.titleAndIcon)
             }
             if model.connected.isEmpty { Label("No device connected", systemImage: "wifi.slash").labelStyle(.titleAndIcon) }
         }
@@ -143,7 +143,7 @@ private struct LinkSettings: View {
                     ForEach(model.devices) { device in
                         LabeledContent {
                             if model.near.contains(device.id) { Label("Connected", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon) } else { Text("Last seen \(device.time.formatted(.relative(presentation: .named)))") }
-                        } label: { Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad") }
+                        } label: { Label(device.name, systemImage: device.symbol) }
                     }
                     if model.connected.isEmpty {
                         Text("No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account.").font(.footnote).foregroundStyle(.secondary)

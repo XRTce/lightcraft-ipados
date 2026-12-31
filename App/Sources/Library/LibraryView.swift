@@ -10,7 +10,7 @@ struct LibraryView: View {
     @State private var opened: GridPlace?
     @State private var covered = PhotoGrid.Contents.Bars()
     @AppStorage("grid.style") private var style = GridStyle.justified
-    @AppStorage("grid.size") private var size = 200.0
+    @AppStorage("grid.size") private var size = GridGeometry.usualSize
     @State private var isSelecting = false
     /// Beside the sidebar; the toolbar has as much room.
     @State private var room = Double.infinity

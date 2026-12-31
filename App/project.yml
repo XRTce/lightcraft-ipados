@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
-    TARGETED_DEVICE_FAMILY: "2"
+    TARGETED_DEVICE_FAMILY: "1,2"
     SUPPORTS_MACCATALYST: NO
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
@@ -85,7 +85,7 @@ targets:
             UTTypeConformsTo: [public.data]
         NSPhotoLibraryUsageDescription: LightCraft imports the originals of photos you choose, and puts exports into the album you name.
         NSPhotoLibraryAddUsageDescription: LightCraft adds the photos you export to your library.
-        NSCameraUsageDescription: LightCraft imports photos from a camera you connect with a cable. It does not use the iPad's own cameras.
+        NSCameraUsageDescription: LightCraft imports photos from a camera you connect with a cable. It does not use this device's own cameras.
         # Long exports, merges and imports go on in the background. The first entry names them (BackgroundWork).
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).work.*]
         UIBackgroundModes: [processing]
@@ -100,7 +100,8 @@ targets:
             UTTypeDescription: Raw Photo
             UTTypeConformsTo: [public.camera-raw-image]
             UTTypeTagSpecification: { public.filename-extension: [x3f, iiq, mos, kdc, mef, erf, ori, rwl, nrw, 3fr, fff, srf, sr2, mrw] }
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
   # LightCraft in the share sheet of other apps. It has no engine: it hands the files to the app (Shared/ShareInbox).
   LightCraftShare:
     type: app-extension

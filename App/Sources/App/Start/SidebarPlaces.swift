@@ -9,7 +9,8 @@ struct SidebarPlaces: View {
     @Environment(SyncModel.self) private var sync
 
     var body: some View {
-        ContinueSection()
+        // (an iPhone has a page for them)
+        if !Device.isPhone { ContinueSection() }
         Section {
             place(.people, "People", "person.2")
             place(.map, "Map", "map")

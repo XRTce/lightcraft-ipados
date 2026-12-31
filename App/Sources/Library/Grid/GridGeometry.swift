@@ -16,6 +16,8 @@ nonisolated struct GridGeometry: Sendable {
     }
 
     static let sizes = 70.0...480.0
+    /// Until the person pinches: three or four beside each other on an iPhone.
+    @MainActor static var usualSize: Double { Device.isPhone ? 110 : 200 }
 
     private(set) var frames: [CGRect] = []
     private(set) var sections: [Section] = []

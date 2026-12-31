@@ -141,7 +141,7 @@ struct ContinueSection: View {
             if sync.isConnected(device.id) { Text("Connected").font(.caption).foregroundStyle(Design.quiet) }
             if let photo { Text(photo).font(.caption).foregroundStyle(Design.quiet) }
         } icon: {
-            Image(systemName: device.kind == "Mac" ? "macbook" : "ipad")
+            Image(systemName: device.symbol)
         }
     }
 }

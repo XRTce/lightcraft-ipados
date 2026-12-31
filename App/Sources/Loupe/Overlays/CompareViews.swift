@@ -133,7 +133,7 @@ struct ViewMenu: View {
             if let sync, !sync.devicesNear.isEmpty {
                 Section {
                     ForEach(sync.devicesNear) { device in
-                        Button("Continue on \(device.name)", systemImage: device.kind == "Mac" ? "macbook" : "ipad") { Task { await sync.handOver(to: device) } }
+                        Button("Continue on \(device.name)", systemImage: device.symbol) { Task { await sync.handOver(to: device) } }
                             .accessibilityIdentifier("hand-over")
                     }
                 }

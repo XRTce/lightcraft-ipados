@@ -43,7 +43,7 @@ struct LightCraftPadApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { shared(ShellView()) }
+        WindowGroup { shared(Group { if Device.isPhone { PhoneShell() } else { ShellView() } }) }
             .commands { AppMenus(library: model) }
         WindowGroup("Photo", id: "photo", for: UInt64.self) { photo in shared(PhotoWindow(photo: photo.wrappedValue)) }
     }

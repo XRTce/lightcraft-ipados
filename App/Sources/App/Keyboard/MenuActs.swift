@@ -165,7 +165,7 @@ extension Router {
         case .survey: culling = CullStart(photos: chosen)
         case .step(let by): if let cull { cull.step(by) } else { editor?.step(by) }
         case .thumbnails(let by):
-            let size = UserDefaults.standard.object(forKey: "grid.size") as? Double ?? 200
+            let size = UserDefaults.standard.object(forKey: "grid.size") as? Double ?? GridGeometry.usualSize
             UserDefaults.standard.set((size + Double(by) * 30).clamped(to: 90...480), forKey: "grid.size")
         case .info: if let editor { editor.tool = editor.tool == .info ? .adjust : .info } else { showsInfo.toggle() }
         case .keywords: if let editor { editor.tool = .info } else { showsInfo = true }

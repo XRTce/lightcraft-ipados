@@ -38,6 +38,9 @@ struct SyncView: View {
                 }
                 Section {
                     Toggle("Live Preview Nearby", isOn: $sync.settings.isLinked)
+                    if sync.settings.isLinked {
+                        Toggle("Remote Control", isOn: Binding { sync.settings.isControllable ?? true } set: { sync.settings.isControllable = $0 }).accessibilityIdentifier("sync-controllable")
+                    }
                     LabeledContent("Name") { TextField("Name", text: $name).multilineTextAlignment(.trailing).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name") }
                     ForEach(sync.devices) { device in
                         LabeledContent {
@@ -47,7 +50,7 @@ struct SyncView: View {
                                 Text("Last seen \(device.time.formatted(.relative(presentation: .named)))").foregroundStyle(Design.quiet)
                             }
                         } label: {
-                            Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad")
+                            Label(device.name, systemImage: device.symbol)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("sync-device")
@@ -230,13 +233,13 @@ nonisolated enum SyncText {
         }
     }
 
-    static func symbol(_ state: SyncedPhoto.State?) -> String {
+    @MainActor static func symbol(_ state: SyncedPhoto.State?) -> String {
         switch state {
         case .waiting, .sending: "arrow.up.circle"
         case .there: "checkmark.icloud"
         case .failed: "exclamationmark.icloud"
         case .trashed, .gone: "xmark.icloud"
-        case .left, nil: "ipad"
+        case .left, nil: Device.isPhone ? "iphone" : "ipad"
         }
     }
 }
