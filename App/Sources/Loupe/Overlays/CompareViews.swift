@@ -124,10 +124,20 @@ struct ViewMenu: View {
     let editor: EditorModel
     @AppStorage("edit.grid") private var grid = GuideGrid.none
     @AppStorage("edit.showsFocus") private var showsFocus = false
+    /// (a toolbar is without the environment for a moment while the window changes its width)
+    @Environment(SyncModel.self) private var sync: SyncModel?
 
     var body: some View {
         @Bindable var editor = editor
         Menu {
+            if let sync, !sync.devicesNear.isEmpty {
+                Section {
+                    ForEach(sync.devicesNear) { device in
+                        Button("Continue on \(device.name)", systemImage: device.kind == "Mac" ? "macbook" : "ipad") { Task { await sync.handOver(to: device) } }
+                            .accessibilityIdentifier("hand-over")
+                    }
+                }
+            }
             Picker("Compare", selection: $editor.compare) {
                 Label("No Comparison", systemImage: "photo").tag(CompareMode.off)
                 Label("Side by Side", systemImage: "rectangle.split.2x1").tag(CompareMode.sideBySide)

@@ -8,12 +8,22 @@ struct LinkApp: App {
 
     init() { if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { model.start() } }
 
+    #if DEBUG
+        private static var asked: (any DispatchSourceSignal)?
+    #endif
+
     private static func model() -> LinkModel {
         #if DEBUG
             // A library and a server of a test: a folder with `settings.json`, `key` and `port` (see docs/sync.md).
             if let test = ProcessInfo.processInfo.environment["LINK_TEST"].map({ URL(filePath: $0) }), let settings = try? JSONDecoder().decode(LinkModel.Settings.self, from: Data(contentsOf: test.appending(path: "settings.json"))) {
                 func text(_ name: String) -> String { ((try? String(contentsOf: test.appending(path: name), encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
-                return LinkModel(app: AppDriver(port: Int(text("port"))), home: test, settings: settings, key: text("key"), id: "test-mac")
+                let model = LinkModel(app: AppDriver(port: Int(text("port"))), home: test, settings: settings, key: text("key"), id: "test-mac")
+                // (`kill -USR1`: the menu's “Continue on …”)
+                signal(SIGUSR1, SIG_IGN)
+                asked = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+                asked?.setEventHandler { MainActor.assumeIsolated { if let near = model.near.first { model.handOver(to: near) } } }
+                asked?.resume()
+                return model
             }
         #endif
         return LinkModel()
@@ -48,7 +58,7 @@ private struct LinkMenu: View {
             }
         }
         ForEach(model.devices.filter { model.near.contains($0.id) }) { device in
-            Button("Show on \(device.name)") { model.handOver(to: device.id) }.disabled(!model.canHandOver)
+            Button("Continue on \(device.name)") { model.handOver(to: device.id) }.disabled(!model.canHandOver)
         }
         Divider()
         Toggle("Show Live What the iPad Edits", isOn: $model.settings.follows)

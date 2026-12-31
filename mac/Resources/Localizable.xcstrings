@@ -383,12 +383,12 @@
         }
       }
     },
-    "Show on %@" : {
+    "Continue on %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf %@ zeigen"
+            "value" : "Auf %@ fortfahren"
           }
         }
       }

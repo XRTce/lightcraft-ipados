@@ -78,11 +78,14 @@ final class DirectLink {
 
     // MARK: Connections
 
+    nonisolated static func name(of key: Data) -> Data { Data(("lightcraft" + key.sha1.prefix(8).map { String(format: "%02x", $0) }.joined()).utf8) }
+
     private func parameters(_ keys: [Data]) -> NWParameters {
         let tls = NWProtocolTLS.Options()
         for key in keys {
             let secret = key.withUnsafeBytes { DispatchData(bytes: $0) } as __DispatchData
-            let name = Data("lightcraft".utf8) + key.sha1.prefix(6)
+            // (letters and digits: TLS ends the name at the first zero byte, and then the other side does not know it)
+            let name = Self.name(of: key)
             let identity = name.withUnsafeBytes { DispatchData(bytes: $0) } as __DispatchData
             sec_protocol_options_add_pre_shared_key(tls.securityProtocolOptions, secret, identity)
         }

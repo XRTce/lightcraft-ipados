@@ -212,6 +212,11 @@ struct SyncModelTests {
         #expect(try await exporter.run([ids[2]], [job], to: folder).files.count == 1 && isHere(2))
     }
 
+    @Test func aKeysNameHasNoByteThatEndsItEarly() {
+        // (SHA-1 of the number's bytes: some begin with a zero among the first ones)
+        for n in 0..<2000 { #expect(DirectLink.name(of: Data("\(n)".utf8)).allSatisfy { $0 > 32 && $0 < 127 }) }
+    }
+
     @Test func devicesOnOneNetworkFollowEachOtherAndStrangersDoNot() async throws {
         let id = UUID().uuidString.prefix(6), own = LinkKey.own.publicKey
         let stranger = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation

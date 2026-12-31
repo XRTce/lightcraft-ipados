@@ -551,6 +551,13 @@ final class SyncModel {
         live.tell(now, isMoving: library.isDragging) { [library] in (try? await library.engine?.syncDevelop(photo)) ?? nil }
     }
 
+    /// The other device opens what is open here, with everything that was done to it.
+    func handOver(to device: SyncDevice) async {
+        go()
+        await work?.value
+        live.handOver(to: device.id)
+    }
+
     // MARK: Told to the person
 
     /// For the grid, as symbols: what is on its way, was refused, or is only in Immich.

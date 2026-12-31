@@ -230,15 +230,20 @@ struct LivePreviewView: View {
         guard let place else { return }
         isOpening = true
         Task {
-            do {
-                let id = try await sync.photo(at: place)
-                router.wantedTool = place.tool.flatMap(EditTool.init)
-                router.wantedPart = place.width.map { Part(x: place.x ?? 0, y: place.y ?? 0, width: $0, height: place.height ?? 1) }
-                dismiss()
-                router.edit(id)
-            } catch { problem = text(of: error) }
+            do { try await router.goOn(at: place, sync) } catch { problem = text(of: error) }
             isOpening = false
         }
+    }
+}
+
+extension Router {
+    /// Open here what is open on another device: photo, tool and the part that is seen.
+    func goOn(at place: SyncPlace, _ sync: SyncModel) async throws {
+        let id = try await sync.photo(at: place)
+        wantedTool = place.tool.flatMap(EditTool.init)
+        wantedPart = place.width.map { Part(x: place.x ?? 0, y: place.y ?? 0, width: $0, height: place.height ?? 1) }
+        follows = nil
+        edit(id)
     }
 }
 

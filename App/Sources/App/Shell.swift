@@ -70,10 +70,17 @@ private struct WindowModifier: ViewModifier {
     @Environment(LibraryModel.self) private var library
     @Environment(\.openWindow) private var openWindow
     @Environment(ExportModel.self) private var exporter
+    @Environment(SyncModel.self) private var sync
 
     func body(content: Content) -> some View {
         content
             .outputsPhotos(router)
+            // (“Continue on this iPad”, chosen on another device)
+            .onChange(of: sync.live.wanted, initial: true) { _, place in
+                guard let place, router.isKey else { return }
+                sync.live.wanted = nil
+                Task { await library.report { try await router.goOn(at: place, sync) } }
+            }
             .overlay(alignment: .bottom) { ToastView(router: router) }
             .fullScreenCover(item: $router.culling) { start in
                 CullView(library: library, photos: start.photos) { router.edit($0) }

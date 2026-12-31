@@ -127,6 +127,9 @@ extension SyncModel {
 
     // MARK: Continue
 
+    /// Devices on this network that can show the photo now.
+    var devicesNear: [SyncDevice] { isOn ? devices.filter { live.near.contains($0.id) } : [] }
+
     /// What other devices had open last, the newest first.
     var openElsewhere: [(device: SyncDevice, place: SyncPlace)] {
         guard isOn else { return [] }
@@ -142,7 +145,10 @@ extension SyncModel {
         try await edits?.fetch([place.asset])
         let latest = live.shown.values.first { $0.place.asset == place.asset && $0.develop != nil }
         if let settings = latest?.develop, let engine = library.engine {
+            let isClean = try await edits?.isUnsent(id) == false
             _ = try await engine.takeDevelop(settings, for: id, label: String(localized: "Continued from another device"))
+            // (that device sends it: it is no edit of this one)
+            if isClean { try await edits?.followed(id) }
         }
         // (a small copy is enough to begin with)
         if isFreed(id) { Task { await library.report { try await bringBack([id]) } } }

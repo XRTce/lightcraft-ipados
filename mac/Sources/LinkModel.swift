@@ -344,7 +344,8 @@ final class LinkModel {
         guard let state = try? await app.run("library.state"), let id = state["selection"]["active"].double.map(UInt64.init), let asset = links.first(where: { $0.value == id })?.key,
             let store, let develop = try? await AppLibrary(app: app, store: store).payload(id, .develop)
         else { return }
-        let place = SyncPlace(asset: asset, name: "", time: told?.asset == asset ? told?.time ?? .now : .now)
+        if namedPhoto?.id != id { namedPhoto = (id, (try? await AppLibrary(app: app, store: store).inspect([id])[id]?["file_name"].string) ?? "") }
+        let place = SyncPlace(asset: asset, name: namedPhoto?.name ?? "", time: told?.asset == asset ? told?.time ?? .now : .now)
         guard place != told || develop != toldSettings else { return }
         let isNew = place != told
         (told, toldSettings) = (place, develop)
@@ -353,6 +354,7 @@ final class LinkModel {
     }
     @ObservationIgnored private var told: SyncPlace?
     @ObservationIgnored private var toldSettings: String?
+    @ObservationIgnored private var namedPhoto: (id: UInt64, name: String)?
 
     // MARK: Handover
 
@@ -373,6 +375,18 @@ final class LinkModel {
 
     /// The other device shows what is open here.
     func handOver(to device: String) {
+        guard told != nil else { return }
+        Task {
+            // (its edits first, so that it finds them in Immich too)
+            await tell()
+            if let told, let photo = links[told.asset] {
+                try? await edits?.send([photo])
+                try? await edits?.tell()
+            }
+            sendAll(to: device)
+        }
+    }
+    private func sendAll(to device: String) {
         guard let told else { return }
         link.send(LinkMessage(place: told, develop: toldSettings, goesOn: true), to: device)
     }
