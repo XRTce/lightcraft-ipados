@@ -89,7 +89,7 @@ jobs:
       matrix:
         part:
           - { name: library, only: LibraryTests LibraryActionsTests SmokeTests ShellTests LookTests GermanTests WayBackTests }
-          - { name: editor and output, only: EditTests ToolsTests ToolTourTests OutputTests DeliveryTests InfoTests DataScreensTests }
+          - { name: editor and output, only: EditTests ToolsTests ToolTourTests OutputTests DeliveryTests InfoTests DataScreensTests SyncUITests }
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ inputs.ref }}', persist-credentials: false }
