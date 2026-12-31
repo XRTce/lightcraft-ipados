@@ -114,6 +114,19 @@ final class LinkModel {
         return await home.answers(within: 3) ? home : away
     }
 
+    /// LightCraft can't be talked to until it is opened with ``openApp()``.
+    private(set) var isAppClosed = false
+    private(set) var isOpening = false
+    func openApp() {
+        guard !isOpening else { return }
+        isOpening = true
+        Task {
+            do { try await app.openForSyncing(); isAppClosed = false } catch { problem = error.localizedDescription }
+            isOpening = false
+            wake()
+        }
+    }
+
     // MARK: The round
 
     @ObservationIgnored private var loop: Task<Void, Never>?
@@ -128,8 +141,8 @@ final class LinkModel {
                 if !settings.address.isEmpty {
                     do {
                         try await round()
-                        (problem, lastSync) = (nil, .now)
-                    } catch is CancellationError {} catch { problem = error.localizedDescription; if (error as? ImmichError)?.passes == true { immich = nil } }
+                        (problem, lastSync, isAppClosed) = (nil, .now, false)
+                    } catch is CancellationError {} catch { problem = error.localizedDescription; isAppClosed = error as? AppDriver.Failure == .closed; if (error as? ImmichError)?.passes == true { immich = nil } }
                 }
                 pause = Task { try await Task.sleep(for: .seconds(problem == nil ? 3 : 15)) }
                 _ = await pause?.result
@@ -163,7 +176,7 @@ final class LinkModel {
             let store = try SyncStore(home.appending(path: "\(name).db"))
             self.store = store
             edits = EditSync(library: AppLibrary(app: app, store: store), store: store, me: .init(id: id, name: settings.name, kind: "Mac", publicKey: LinkKey.own.publicKey), server: server)
-            (open, links, active, lastSweep) = (name, [:], nil, .distantPast)
+            (open, links, active, lastSweep, shelfStamp) = (name, [:], nil, .distantPast, nil)
         }
         guard let edits, let store else { return }
         await edits.use(server)
@@ -174,6 +187,12 @@ final class LinkModel {
         try await edits.list()
         devices = await edits.devices
         if !Self.isUnitTest { link.use(Dictionary(devices.compactMap { device in device.publicKey.map { (device.id, $0) } }) { $1 }) }
+        if !isFollowing, following == nil {
+            let stamp = try await AppLibrary(app: app, store: store).shelfStamp()
+            try await edits.syncShelf(isChanged: stamp != shelfStamp)
+            shelfStamp = stamp
+            try await edits.tell()
+        }
         links = Dictionary(await edits.links().map { ($0.value, $0.key) }) { $1 }
         linked = links.count
         missing = try await edits.listed().subtracting(links.keys).sorted()
@@ -181,6 +200,8 @@ final class LinkModel {
         if settings.getsAll, let next = missing.first { _ = try await fetch(next); wake() }
     }
     @ObservationIgnored private var open = ""
+    /// The presets and albums that were compared last.
+    @ObservationIgnored private var shelfStamp: UInt64?
 
     private nonisolated struct Known: Codable { let path: String; let bytes: Int; let time: Date; let sha1: Data; var isAsked = false }
 

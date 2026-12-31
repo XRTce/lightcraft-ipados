@@ -56,6 +56,9 @@ private struct LinkMenu: View {
         } else {
             Text("\(model.linked) photos in sync")
         }
+        if model.isAppClosed {
+            Button(model.app.isRunning ? "Restart LightCraft for Syncing" : "Open LightCraft for Syncing") { model.openApp() }.disabled(model.isOpening)
+        }
         if let note = model.note { Text(note) }
         if !model.settings.address.isEmpty {
             Divider()
@@ -157,7 +160,7 @@ private struct LinkSettings: View {
                     do { if opensAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { problem = error.localizedDescription }
                 }
             } footer: {
-                Text("LightCraft must be open and accept other programs: in LightCraft, Settings, AI Agents. Everything stays on this Mac and your server; no AI is involved.").foregroundStyle(.secondary)
+                Text("Open LightCraft from LightCraft Link's menu: only then the two can talk to each other. Until you quit it, other programs on this Mac could talk to LightCraft too, but nothing from the network. Everything stays on this Mac and your server; no AI is involved.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

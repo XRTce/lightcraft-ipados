@@ -323,6 +323,9 @@ final class SyncModel {
     }
     private static let log = Logger(subsystem: "io.github.xrtce.lightcraft", category: "sync")
 
+    /// The engine's number for the presets, albums and brackets that were compared last.
+    @ObservationIgnored private var shelfStamp: UInt64?
+
     private func syncEdits(_ edits: EditSync) async throws {
         let due = changedAll ? nil : Array(changed.keys), before = changed
         if due?.isEmpty != true, !library.isDragging {
@@ -336,6 +339,12 @@ final class SyncModel {
         let all = asksForEverything
         try await edits.poll(everything: all)
         if all { asksForEverything = false }
+        if let engine = library.engine {
+            let stamp = try await engine.shelfStamp()
+            if try await edits.syncShelf(isChanged: stamp != shelfStamp) { library.shelfTaken += 1 }
+            shelfStamp = stamp
+            try await edits.tell()
+        }
         try await edits.list()
         devices = await edits.devices
         if settings.isLinked, isInFront, test == nil { live.use(devices) }

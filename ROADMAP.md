@@ -2,20 +2,17 @@
 
 ## Only a real iPad can tell (*device*)
 
-- Import 500 raws from an SD card, then from a USB-C SSD. Speed, stalls?
-- Import from a camera by cable, unplug it during the transfer, take new pictures while it is connected
+- Unplug a camera during an import, take new pictures while it is connected
 - Install a newer build over an older one: are photos and edits still there?
 - Back up to a USB-C drive, delete the app, install it, restore
 - Export 50 raws to an SSD and lock the iPad
 - Exposure on a 45 MP raw: does the picture follow the finger?
-- Merge 3 × 45 MP to HDR, and a panorama of 6
-- AI denoise on ten 45 MP raws in a row: time and heat
-- Pencil: pressure, roll, squeeze; painting a mask fast
+- AI denoise on ten 45 MP raws in a row: time and heat (single photos work)
+- Pencil: roll and squeeze
 - HDR editing on an iPad with an HDR display
 - AirPrint: size and colour
-- Sync with Immich: a day with a second device, uploads while the app is closed, away from home
+- Sync with Immich: presets, albums and HDR brackets between iPad and Mac, a day with a second device, uploads while the app is closed, away from home
 - Live preview and *Continue on …* between iPad and Mac over Wi-Fi
-- An hour of real work: crashes, heat, battery
 
 ## To build
 
@@ -25,8 +22,6 @@
   may not get. Until then: *Import*, or select the files in Files and open them in LightCraft
 - Live Photos come in without their video
 - Masks from a description, as on the desktop (needs a model of about 3.4 GB)
-- HDR bracket groups, presets and albums between devices
-- More languages
 
 ## Ideas
 

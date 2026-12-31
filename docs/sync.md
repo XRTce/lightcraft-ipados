@@ -12,6 +12,7 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
 2. On a second device, add the same server and turn on sync. *In Immich* in the sidebar lists what the others have; take photos whole, or small to edit.
 3. Edits, stars, flags, labels, texts, versions and virtual copies travel by themselves. If two devices changed the same photo, the newer edit shows and
    the other one is kept as a version, "Edited on …".
+   Presets, albums, folders, smart albums and changed HDR brackets are the same on all devices too.
 4. *Export › Immich* puts finished pictures into a new or existing album. They wait in the *Outbox* until the server has them.
 5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
    devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
@@ -44,7 +45,8 @@ A server can have a second address for away from home. From outside, use a VPN o
 Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados/releases/latest); the notes of 0.1.4 show how to set it up, with pictures.
 
 *LightCraft Link* (`mac/`, `scripts/build-mac.sh`) is a small menu bar app of ours beside the official LightCraft, which stays as it is. It talks to it through its own
-`lightcraft-cli mcp`: turn on *Settings › AI Agents* there. It syncs edits both ways, fetches new photos into a folder, and shows or takes over what is open on
+`lightcraft-cli mcp`. For that, LightCraft must be opened from the menu of *LightCraft Link*: *Open LightCraft for Syncing* starts it with `--control` and a free
+port, open to programs on this Mac but not to the network, until it is quit. It syncs edits, presets and albums both ways, fetches new photos into a folder, and shows or takes over what is open on
 the iPad. It works while LightCraft is open.
 
 - The key lies in the Mac's keychain, under a name of its own for each build. An app without a paid signature would otherwise make macOS ask for the
@@ -90,16 +92,23 @@ Each value: `id` (`device:number`, never used twice), `from` (the last 20 states
 - **`uses`** names the settings that differ from an unedited photo's. A LightCraft that drops one of these when it takes the edit over is too old for it: it leaves
   the photo's value in Immich alone. Settings it does not know but that are unused do not matter.
 
-**On two tiny pictures.** Immich's change feed refuses API keys. So there are two pictures with the same bytes on every device, in the archive, found by
+**On three tiny pictures.** Immich's change feed refuses API keys. So there are three pictures with the same bytes on every device, in the archive, found by
 their checksum. Each device writes only its own key.
 
 | Picture | Key | Content |
 |---|---|---|
-| board | `device.<id>` | name, kind, which photos changed last with a running number, what is open, the public link key |
+| board | `device.<id>` | name, kind, which photos changed last with a running number, what is open, the public link key, how often its shelf changed |
 | index | `index.<id>` | the ids of all photos this device linked, 16 bytes each |
+| shelf | `shelf.presets.<id>` `shelf.albums.<id>` `shelf.brackets.<id>` | the presets, albums and brackets this device changed last |
 
 One request every few seconds reads the board; only changed photos are fetched. A device that missed too much looks at every photo once. If somebody deletes the
 pictures, they are made again.
+
+**The shelf** (`Shelf`) is many small items: `p/<preset>`, `a/<album>`, `m/<album>/<photo>` for a photo in an album, `b/<photo>` for the bracket it is in. Each is
+`[number, value]`, `null` for deleted. The highest number counts; at a tie, what keeps something, then the device's id. So two devices can fill one album at
+the same time. Every device writes only the items it changed last, and nobody writes over another. What two devices had before they met is told by its name and
+content, and is there once. A preset changed on two devices is kept twice, the second with the device's name. A photo that is not on a device yet
+comes into its albums when it is; deleting a photo from one library takes it out of no album elsewhere.
 
 ## The direct link
 
@@ -129,5 +138,6 @@ To try the helper (debug build) without your own library, start LightCraft with 
 folder holds `settings.json` (`LinkModel.Settings`), `key` (of a test user) and `port`. Such a run touches neither keychain nor preferences. `kill -USR1` is
 the menu's *Continue on …*.
 
-Known limits: LightCraft on the Mac takes one command per frame, so with its window hidden a live preview there moves only a few times per second. HDR bracket groups, presets and
-LightCraft's own albums do not travel (albums can be made in Immich).
+Known limits: LightCraft on the Mac takes one command per frame, so with its window hidden a live preview there moves only a few times per second. It does not
+show brackets, the order inside an album or an album's place in the list, but keeps them for the other devices. These do not travel: the Quick Collection, stacks, empty preset
+groups, albums of photos found by likeness, and rules about a folder mean the folder of each device.

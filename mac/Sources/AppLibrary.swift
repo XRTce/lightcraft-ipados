@@ -178,6 +178,113 @@ nonisolated struct AppLibrary: SyncLibrary {
     }
 
     func deleteCopy(_ photo: UInt64) async throws { try await app.run("photo.delete", ["ids": [JSON(Int(photo))]]) }
+
+    // MARK: Presets and albums
+
+    /// Changes when one of them may have: the library's own count of its changes, and the list of presets.
+    func shelfStamp() async throws -> UInt64 {
+        Self.stamp([try await app.run("library.info")["seq"], try await app.run("presets.list")])
+    }
+
+    /// HDR brackets a person changed are the iPad app's own; LightCraft has no list of them.
+    func shelf() async throws -> JSON {
+        var presets: [JSON] = []
+        let own = try await app.run("presets.list").array.filter { $0["builtin"].bool != true }
+        if !own.isEmpty {
+            // (the list has no settings, a file has)
+            let file = URL.temporaryDirectory.appending(path: "Link \(UUID().uuidString).lcpreset")
+            defer { try? FileManager.default.removeItem(at: file) }
+            try await app.run("preset.export", ["path": .string(file.path(percentEncoded: false))])
+            let settings = Dictionary(try JSONDecoder().decode(JSON.self, from: Data(contentsOf: file))["presets"].array.map { ($0["id"].string ?? "", $0["settings"]) }) { $1 }
+            presets = own.compactMap { preset in
+                guard let id = preset["id"].string, let settings = settings[id] else { return nil }
+                return ["id": .string(id), "name": preset["name"], "group": preset["group"], "favorite": preset["favorite"], "settings": settings]
+            }
+        }
+        var albums: [JSON] = []
+        func add(_ list: JSON, in parent: JSON) async throws {
+            for album in list.array {
+                var one: [String: JSON] = ["id": album["id"], "name": album["name"], "folder": album["folder"], "parent": parent, "rules": album["rules"]]
+                if album["folder"].bool != true, album["rules"] == .null { one["photos"] = JSON(try await photos(in: album["id"])) }
+                albums.append(.object(one))
+                try await add(album["children"], in: album["id"])
+            }
+        }
+        // (the Quick Collection is for the moment, and stays where it is; the list tells it by its name only)
+        try await add(.array(try await app.run("albums.list").array.filter { $0["name"].string != "Quick Collection" || $0["folder"].bool == true || $0["rules"] != .null }), in: .null)
+        return ["presets": .array(presets), "albums": .array(albums), "brackets": .null]
+    }
+
+    private func photos(in album: JSON) async throws -> [UInt64] {
+        var found: [UInt64] = []
+        while true {
+            let answer = try await app.tool("query_photos", ["filter": ["album": album], "limit": 5000, "offset": JSON(found.count)])
+            let some = answer["photos"].array.compactMap { $0["id"].double.map(UInt64.init) }
+            found += some
+            if some.isEmpty || found.count >= Int(answer["total"].double ?? 0) { return found }
+        }
+    }
+
+    func take(_ changes: [JSON], label: String) async throws -> (made: [JSON], shelf: JSON) {
+        var made: [JSON] = []
+        for change in changes { made.append(try await take(change)) }
+        return (made, try await shelf())
+    }
+
+    /// The id of what was made or changed, `null` if LightCraft would not.
+    private func take(_ change: JSON) async throws -> JSON {
+        let id = change["id"]
+        func run(_ command: String, _ parameters: JSON) async throws -> JSON? {
+            do { return try await app.run(command, parameters) } catch AppDriver.Failure.refused { return nil }
+        }
+        switch change["op"].string {
+        case "preset":
+            let there = id == .null ? nil : try await app.run("presets.list").array.first { $0["id"] == id }
+            let file = URL.temporaryDirectory.appending(path: "Link \(UUID().uuidString).lcpreset")
+            defer { try? FileManager.default.removeItem(at: file) }
+            let preset: JSON = ["id": there == nil ? "" : id, "name": change["name"], "group": change["group"], "settings": change["settings"]]
+            try JSONEncoder().encode([preset]).write(to: file)
+            // (LightCraft changes a preset only to what a photo is edited to; so the new one takes the place of the old one)
+            if there != nil { guard try await run("preset.delete", ["id": id]) != nil else { return .null } }
+            let done = try await app.run("preset.import", ["paths": [.string(file.path(percentEncoded: false))]])
+            var new = done["imported"].array.first?["id"] ?? .null
+            if new == .null { new = try await app.run("presets.list").array.first { $0["name"] == change["name"] && $0["group"] == change["group"] && $0["builtin"].bool != true }?["id"] ?? .null }
+            if new != .null { _ = try await run("preset.favorite", ["id": new, "favorite": .bool(change["favorite"].bool == true)]) }
+            return new
+        case "noPreset": return try await run("preset.delete", ["id": id]) == nil ? .null : id
+        case "album":
+            let all = AppLibrary.flat(try await app.run("albums.list"))
+            guard let old = all.first(where: { $0.album["id"] == id }) else {
+                var new: [String: JSON] = ["name": change["name"]]
+                if change["parent"] != .null { new["parent"] = change["parent"] }
+                if change["rules"] != .null { new["rules"] = change["rules"] } else if change["folder"].bool == true { new["folder"] = true } else { new["ids"] = [] }
+                return try await run(change["rules"] == .null ? "album.create" : "album.createSmart", .object(new))?["id"] ?? .null
+            }
+            if old.album["name"] != change["name"] { _ = try await run("album.rename", ["id": id, "name": change["name"]]) }
+            if old.parent != change["parent"] { _ = try await run("album.move", ["id": id, "parent": change["parent"]]) }
+            if change["rules"] != .null, !SyncMerge.same(old.album["rules"].text, change["rules"].text) { _ = try await run("album.setRules", ["id": id, "rules": change["rules"], "replace": true]) }
+            return id
+        case "noAlbum":
+            guard let old = Self.flat(try await app.run("albums.list")).first(where: { $0.album["id"] == id }), old.album["children"].array.isEmpty else { return .null }
+            return try await run("album.delete", ["id": id]) == nil ? .null : id
+        case "members":
+            var isDone = true
+            if !change["add"].array.isEmpty, try await run("album.addPhotos", ["id": id, "ids": change["add"]]) == nil { isDone = false }
+            if let first = change["remove"].array.first {
+                // (LightCraft takes photos out of an album only while one is selected, whichever it is)
+                let selection = try await app.run("library.state")["selection"], isBare = selection["ids"].array.isEmpty && selection["active"].double == nil
+                if isBare { _ = try await run("library.select", ["ids": [first]]) }
+                if try await run("album.removePhotos", ["id": id, "ids": change["remove"]]) == nil { isDone = false }
+                if isBare { _ = try await run("library.select", ["ids": []]) }
+            }
+            return isDone ? id : .null
+        default: return .null
+        }
+    }
+
+    private static func flat(_ albums: JSON, in parent: JSON = .null) -> [(album: JSON, parent: JSON)] {
+        albums.array.flatMap { [($0, parent)] + flat($0["children"], in: $0["id"]) }
+    }
 }
 
 nonisolated extension JSON {

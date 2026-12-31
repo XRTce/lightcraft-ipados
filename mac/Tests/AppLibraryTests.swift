@@ -81,12 +81,113 @@ actor Pad: SyncLibrary {
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) -> Bool { texts["\(photo).\(part.rawValue)"] = payload; return true }
     func makeCopy(of photo: UInt64, name: String) -> UInt64 { 0 }
     func deleteCopy(_ photo: UInt64) {}
+
+    // Presets, albums and brackets, as the iPad's library gives and takes them.
+    var presets: [JSON] = [], albums: [JSON] = [], brackets: JSON = ["sets": [], "out": []]
+    private var last = 100
+    func shelf() -> JSON { ["presets": .array(presets), "albums": .array(albums), "brackets": brackets] }
+    func setShelf(presets: [JSON], albums: [JSON], brackets: JSON) { (self.presets, self.albums, self.brackets) = (presets, albums, brackets) }
+    func album(_ name: String) -> JSON { albums.first { $0["name"].string == name } ?? .null }
+    func take(_ changes: [JSON], label: String) -> (made: [JSON], shelf: JSON) {
+        func put(_ list: inout [JSON], _ change: JSON, _ new: JSON, keeps: [String]) -> JSON {
+            guard case .object(var one) = change else { return .null }
+            one["op"] = nil
+            let at = list.firstIndex { $0["id"] == change["id"] }
+            if let at { for key in keeps { one[key] = list[at][key] }; list[at] = .object(one) } else { one["id"] = new; for key in keeps { one[key] = [] }; list.append(.object(one)) }
+            return one["id"]!
+        }
+        let made = changes.map { change -> JSON in
+            last += 1
+            switch change["op"].string {
+            case "preset": return put(&presets, change, .string("pad-\(last)"), keeps: [])
+            case "album": return put(&albums, change, JSON(last), keeps: ["photos", "order"])
+            case "noPreset": presets.removeAll { $0["id"] == change["id"] }
+            case "noAlbum": albums.removeAll { $0["id"] == change["id"] }
+            case "brackets": brackets = change["edits"]
+            case "members":
+                guard let at = albums.firstIndex(where: { $0["id"] == change["id"] }), case .object(var one) = albums[at] else { return .null }
+                one["photos"] = .array(one["photos"]!.array.filter { !change["remove"].array.contains($0) } + change["add"].array)
+                albums[at] = .object(one)
+            default: break
+            }
+            return change["id"]
+        }
+        return (made, shelf())
+    }
 }
 
 /// With the real LightCraft for the Mac, on a library and settings made for the test, and a server in memory. Nothing of the person's
 /// is touched. Without the app (`LIGHTCRAFT_APP`) there is nothing to test against.
 @Suite(.serialized, .enabled(if: Bench.app != nil))
 struct AppLibraryTests {
+    @Test func presetsAndAlbumsGoBothWays() async throws {
+        let bench = try await Bench()
+        defer { bench.end() }
+        let immich = try #require(Immich(address: bench.server.address, key: "test-key")), driver = bench.driver
+        var ids: [UInt64] = [], pads: [UInt64: String] = [:]
+        for i in 0..<3 {
+            let file = try bench.photo("p\(i)", hue: Double(i) / 5)
+            ids.append(try await bench.add(file))
+            pads[UInt64(i + 1)] = try await immich.uploadNow(try Data(contentsOf: file), name: "p\(i).jpg")
+        }
+        func own(_ index: Int) -> JSON { JSON(Int(ids[index])) }
+        let model = bench.model(), (pad, sync) = try await bench.pad(pads)
+        func hear() async throws { try await sync.poll(); try await sync.syncShelf(isChanged: true); try await sync.tell() }
+
+        // here: a preset, and an album in a folder
+        try await driver.run("library.select", ["ids": [own(0)]])
+        try await driver.run("develop.set", ["control": "light.exposure", "value": 0.7])
+        let preset = try await driver.run("preset.create", ["name": "Warm", "group": "Mine", "groups": ["light"]])["id"]
+        try await driver.run("album.toggleTarget", ["ids": [own(2)]])
+        let folder = try await driver.run("album.create", ["name": "2026", "folder": true])["id"], sea = try await driver.run("album.create", ["name": "Sea", "parent": folder, "ids": [own(0), own(1)]])["id"]
+        try await model.round()
+        try await hear()
+        let there = await pad.presets.first ?? .null
+        #expect(there["name"].string == "Warm" && there["group"].string == "Mine" && there["settings"]["light"]["exposure"].double == 0.7)
+        #expect(await pad.albums.compactMap { $0["name"].string }.sorted() == ["2026", "Sea"], "not the Quick Collection")
+        #expect(await pad.album("Sea")["photos"] == [1, 2])
+        #expect(await pad.album("Sea")["parent"] == pad.album("2026")["id"])
+
+        // there: all of it changed, with an order and a bracket that this Mac has no place for
+        guard case .object(var changed) = there, case .object(var album) = await pad.album("Sea"), case .object(var light) = there["settings"]["light"], case .object(var settings) = there["settings"] else { throw AppDriver.Failure.closed }
+        light["exposure"] = -0.4
+        settings["light"] = .object(light)
+        (changed["name"], changed["settings"], changed["favorite"]) = ("Golden", .object(settings), true)
+        (album["name"], album["parent"], album["photos"], album["order"], album["place"]) = ("Coast", .null, [3, 2], [3, 2], 7)
+        let smart: JSON = ["id": 50, "name": "Best", "folder": false, "parent": .null, "photos": [], "rules": ["ruleSet": ["match": "all", "rules": [["field": "album", "op": "is", "value": album["id"]!]]]]]
+        await pad.setShelf(presets: [.object(changed)], albums: [.object(album), smart], brackets: ["sets": [[1, 2]], "out": []])
+        try await hear()
+        try await driver.run("library.select", ["ids": []])
+        try await model.round()
+        let presets = try await driver.run("presets.list").array.filter { $0["builtin"].bool != true }
+        #expect(presets.count == 1 && presets.first?["name"].string == "Golden" && presets.first?["favorite"].bool == true && presets.first?["id"] == preset)
+        let library = AppLibrary(app: driver, store: try SyncStore(bench.home.appending(path: "look.db"))), shelf = try await library.shelf()
+        #expect(shelf["presets"].array.first?["settings"]["light"]["exposure"].double == -0.4)
+        func here(_ name: String, _ shelf: JSON) -> JSON { shelf["albums"].array.first { $0["name"].string == name } ?? .null }
+        #expect(shelf["albums"].array.compactMap { $0["name"].string }.sorted() == ["Best", "Coast"])
+        #expect(here("Coast", shelf)["id"] == sea && here("Coast", shelf)["photos"].array.compactMap(\.double).sorted() == [Double(ids[1]), Double(ids[2])])
+        #expect(here("Best", shelf)["rules"]["ruleSet"]["rules"].array.first?["value"] == sea)
+        #expect(try await driver.run("library.state")["selection"]["ids"].array.isEmpty)
+
+        // a change here keeps what this Mac can't show
+        try await driver.run("album.rename", ["id": sea, "name": "Shore"])
+        try await driver.run("preset.delete", ["id": preset])
+        try await model.round()
+        try await hear()
+        #expect(await pad.album("Shore")["place"].double == 7)
+        #expect(await pad.brackets["sets"] == [[1, 2]])
+        #expect(await pad.presets.isEmpty)
+        let before = bench.server.read { $0.assets.count }
+        for _ in 0..<2 { try await model.round(); try await hear() }
+        #expect(await pad.albums.count == 2)
+        #expect(bench.server.read { $0.assets.count } == before)
+    }
+
+    @Test func aPortThatAnswersIsFound() throws {
+        let port = try AppDriver.freePort()
+        #expect(port > 1024 && !AppDriver.answers(port), "nobody is there yet")
+    }
+
     @Test func editsVersionsAndTextsGoBothWays() async throws {
         let bench = try await Bench()
         defer { bench.end() }

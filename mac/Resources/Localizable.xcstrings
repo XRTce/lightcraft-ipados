@@ -263,6 +263,16 @@
         }
       }
     },
+    "From Another Device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von einem anderen Gerät"
+          }
+        }
+      }
+    },
     "Get All Photos from Immich" : {
       "localizations" : {
         "de" : {
@@ -313,6 +323,16 @@
         }
       }
     },
+    "LightCraft is still open. Quit it, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft ist noch geöffnet. Beende es und versuche es noch einmal."
+          }
+        }
+      }
+    },
     "LightCraft Link" : {
       "localizations" : {
         "de" : {
@@ -353,16 +373,6 @@
         }
       }
     },
-    "LightCraft is not open, or does not accept other programs. Turn that on in its Settings, under AI Agents." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LightCraft ist nicht geöffnet oder lässt keine anderen Programme zu. Schalte das in seinen Einstellungen unter „AI Agents“ ein."
-          }
-        }
-      }
-    },
     "LightCraft Link, connected to %@" : {
       "localizations" : {
         "de" : {
@@ -373,12 +383,12 @@
         }
       }
     },
-    "LightCraft must be open and accept other programs: in LightCraft, Settings, AI Agents. Everything stays on this Mac and your server; no AI is involved." : {
+    "LightCraft was not opened for syncing." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LightCraft muss geöffnet sein und andere Programme zulassen: in LightCraft unter „Einstellungen“, „AI Agents“. Alles bleibt auf diesem Mac und deinem Server, eine KI ist nicht beteiligt."
+            "value" : "LightCraft wurde nicht zum Abgleichen geöffnet."
           }
         }
       }
@@ -443,6 +453,26 @@
         }
       }
     },
+    "Open LightCraft for Syncing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft zum Abgleichen öffnen"
+          }
+        }
+      }
+    },
+    "Open LightCraft from LightCraft Link's menu: only then the two can talk to each other. Until you quit it, other programs on this Mac could talk to LightCraft too, but nothing from the network. Everything stays on this Mac and your server; no AI is involved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne LightCraft aus dem Menü von LightCraft Link: Nur dann können die beiden miteinander sprechen. Bis du es beendest, könnten auch andere Programme auf diesem Mac mit LightCraft sprechen, aber nichts aus dem Netzwerk. Alles bleibt auf diesem Mac und deinem Server, eine KI ist nicht beteiligt."
+          }
+        }
+      }
+    },
     "Optional" : {
       "localizations" : {
         "de" : {
@@ -499,6 +529,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beenden"
+          }
+        }
+      }
+    },
+    "Restart LightCraft for Syncing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft zum Abgleichen neu starten"
           }
         }
       }

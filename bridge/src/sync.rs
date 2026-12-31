@@ -64,7 +64,7 @@ const TEXTS: [&str; 16] = [
 ];
 
 /// FNV-1a: must be the same after every start and in every version.
-fn stamp(text: &str) -> u64 {
+pub(crate) fn stamp(text: &str) -> u64 {
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
     hash.max(1)
 }
@@ -105,7 +105,7 @@ fn info_stamp(p: &Photo) -> u64 {
 }
 
 /// Commit a change that another device made: nothing Undo should take back here.
-fn take_over(s: &mut Session, label: &str, ops: Vec<Op>) -> Result<(), CoreError> {
+pub(crate) fn take_over(s: &mut Session, label: &str, ops: Vec<Op>) -> Result<(), CoreError> {
     if ops.is_empty() {
         return Ok(());
     }

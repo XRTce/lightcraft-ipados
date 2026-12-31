@@ -83,6 +83,7 @@ struct PresetsPanel: View {
             amount
         }
         .task(id: library.history) { await load() }
+        .onChange(of: library.shelfTaken) { Task { await load() } }
         .task(id: Seen(photo: editor.photo, history: library.history, isTrying: editor.steady != nil)) {
             if let photo = editor.photo, editor.steady == nil { await AppliedPreset.forgetUndone(of: photo, library) }
         }

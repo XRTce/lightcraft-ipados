@@ -423,6 +423,9 @@ nonisolated final class Engine: Sendable {
     func syncDevelop(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncDevelop(photo: photo) } }
     func syncInfo(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncInfo(photo: photo) } }
     func syncEdited(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncEdited(photo: photo) } }
+    func shelfStamp() async throws -> UInt64 { try await on(commands) { [core] in core.shelfStamp() } }
+    func shelf() async throws -> String { try await on(commands) { [core] in core.shelf() } }
+    func takeShelf(_ changes: String, label: String) async throws -> String { try await on(commands) { [core] in try core.takeShelf(changes: changes, label: label) } }
     /// The XMP that would lie beside its file.
     func sidecar(of photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncSidecar(photo: photo) } }
     /// `false`: a slider of the photo is being dragged.

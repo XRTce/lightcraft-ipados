@@ -45,5 +45,12 @@ nonisolated struct EngineLibrary: SyncLibrary {
     }
 
     func makeCopy(of photo: UInt64, name: String) async throws -> UInt64 { try await engine.takeCopy(of: photo, name: name) }
+    func shelf() async throws -> JSON { try JSONDecoder().decode(JSON.self, from: Data(try await engine.shelf().utf8)) }
+
+    func take(_ changes: [JSON], label: String) async throws -> (made: [JSON], shelf: JSON) {
+        let answer = try JSONDecoder().decode(JSON.self, from: Data(try await engine.takeShelf(String(decoding: JSONEncoder().encode(changes), as: UTF8.self), label: label).utf8))
+        return (answer["made"].array, answer["shelf"])
+    }
+
     func deleteCopy(_ photo: UInt64) async throws { try await engine.run(.delete([photo])) }
 }

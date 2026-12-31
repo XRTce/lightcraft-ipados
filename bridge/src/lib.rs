@@ -32,6 +32,7 @@ mod proof;
 mod scope;
 mod segment;
 mod server;
+mod shelf;
 mod storage;
 mod surface;
 mod sync;

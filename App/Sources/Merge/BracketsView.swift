@@ -17,8 +17,8 @@ struct BracketsView: View {
 
     private var open: [Bracket] { (brackets ?? []).filter { $0.merged == nil } }
 
-    private struct Change: Equatable { let isOpen: Bool; let photos: [UInt64]; let isMerging: Bool }
-    private var change: Change { Change(isOpen: library.engine != nil, photos: library.photos.map(\.id), isMerging: merger.isRunning) }
+    private struct Change: Equatable { let isOpen: Bool; let photos: [UInt64]; let isMerging: Bool; let taken: Int }
+    private var change: Change { Change(isOpen: library.engine != nil, photos: library.photos.map(\.id), isMerging: merger.isRunning, taken: library.shelfTaken) }
 
     var body: some View {
         Group {

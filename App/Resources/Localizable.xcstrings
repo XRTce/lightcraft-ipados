@@ -44,6 +44,16 @@
         }
       }
     },
+    "From Another Device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von einem anderen Gerät"
+          }
+        }
+      }
+    },
     "Last seen %@" : {
       "localizations" : {
         "de" : {

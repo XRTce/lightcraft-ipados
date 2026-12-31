@@ -16,6 +16,15 @@ nonisolated protocol SyncLibrary: Sendable {
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) async throws -> Bool
     func makeCopy(of photo: UInt64, name: String) async throws -> UInt64
     func deleteCopy(_ photo: UInt64) async throws
+    /// Presets, albums and changed brackets, as `Core.shelf` gives them. `null`: this library does not share them.
+    func shelf() async throws -> JSON
+    /// Make these changes, as `Core.take_shelf` takes them. Gives an id for each, and the shelf as it is then.
+    func take(_ changes: [JSON], label: String) async throws -> (made: [JSON], shelf: JSON)
+}
+
+nonisolated extension SyncLibrary {
+    func shelf() async throws -> JSON { .null }
+    func take(_ changes: [JSON], label: String) async throws -> (made: [JSON], shelf: JSON) { ([], .null) }
 }
 
 nonisolated struct SyncEntry: Sendable, Equatable {
@@ -70,6 +79,8 @@ actor EditSync {
         /// Up to where the other devices' changes are taken in.
         var read: [String: Int] = [:]
         var open: SyncPlace?
+        /// The picture with the presets and albums, how often this device wrote there, and what it read of the others.
+        var shelf: String?, shelfCount: Int?, shelfRead: [String: Int]?
         /// Not on the server yet.
         var isDirty = true
     }
@@ -77,6 +88,8 @@ actor EditSync {
     private static let mostChanges = 300
     static let boardPicture = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAHXRFWHRDb21tZW50AExpZ2h0Q3JhZnQgc3luYyBib2FyZHASvsIAAAAqSURBVHja7cxBEQAADAIgo9k/lSH220EA0qMIBAKBQCAQCAQCgUAg+B4M988APS6uZBYAAAAASUVORK5CYII=")!
     static let indexPicture = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAHXRFWHRDb21tZW50AExpZ2h0Q3JhZnQgc3luYyBpbmRleKg38oQAAAAqSURBVHja7cxBEQAADAIgo9k/lSH220EA0qMIBAKBQCAQCAQCgUAg+B4M988APS6uZBYAAAAASUVORK5CYII=")!
+
+    static let shelfPicture = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAHXRFWHRDb21tZW50AExpZ2h0Q3JhZnQgc3luYyBzaGVsZo0DzmYAAAAqSURBVHja7cxBEQAADAIgS9q/iiH220EA0qMIBAKBQCAQCAQCgUAg+B4Ml9RQTELjQggAAAAASUVORK5CYII=")!
 
     private let library: any SyncLibrary
     private let store: SyncStore
@@ -87,6 +100,8 @@ actor EditSync {
     private var news: [News] = []
     /// Photos to look at again: they were being dragged, or their pieces were on their way.
     private var again: Set<String> = []
+    /// The others' counts of their shelves as last heard, and whether to look there. After a start always, once.
+    private var shelfHeard: [String: Int] = [:], isShelfNew = true, shelfPhotos = -1
     /// Photos where both had changed: what came of it is sent.
     private var merged: Set<UInt64> = []
 
@@ -118,6 +133,9 @@ actor EditSync {
     /// A backup was restored: what the library holds now was not made from what lies in Immich. Differences are then kept as versions.
     func forgetStates() throws {
         try store.removeAll("mark")
+        // (what is not in the backup was not deleted by the person: both are put together again)
+        for kind in ["shelfId", "shelfHere"] { try store.removeAll(kind) }
+        isShelfNew = true
         board.read = [:]
         try save()
     }
@@ -351,6 +369,7 @@ actor EditSync {
             found.append(SyncDevice(
                 id: id, name: note["name"].string ?? "", kind: note["kind"].string ?? "", publicKey: note["key"].string.flatMap { Data(base64Encoded: $0) },
                 time: note["time"].string.flatMap { try? Date($0, strategy: .iso8601) } ?? .distantPast, open: open))
+            if let shelf = note["shelf"].double.map({ Int($0) }) { shelfHeard[id] = shelf }
             let count = Int(note["count"].double ?? 0), last = reached[id]
             if last == count { continue }
             if last == nil || last! > count || last! < Int(note["complete"].double ?? 0) { isGap = true }
@@ -404,11 +423,84 @@ actor EditSync {
             "complete": JSON(board.complete), "changes": .object(board.changes.mapValues { JSON($0) }),
         ]
         if let key = me.publicKey { note["key"] = .string(key.base64EncodedString()) }
+        if let shelf = board.shelfCount { note["shelf"] = JSON(shelf) }
         if let open = board.open { note["open"] = try JSONDecoder().decode(JSON.self, from: JSONEncoder().encode(open)) }
         let count = board.count, open = board.open, key = "\(SyncRecord.prefix)device.\(me.id)", value = JSON.object(note)
         try await onBoard(\.picture, Self.boardPicture) { try await server.setMetadata($0, [(key, value)]) }
         if board.count == count, board.open == open { board.isDirty = false }
         try save()
+    }
+
+    // MARK: Presets, albums, brackets
+
+    /// Make presets, albums and HDR brackets the same as elsewhere. `isChanged`: something of them may have changed here. Gives
+    /// whether the library was changed.
+    @discardableResult
+    func syncShelf(isChanged: Bool) async throws -> Bool {
+        let links = links(), count = links.count + store.all("copy", as: Copy.self).count
+        guard isChanged || isShelfNew || shelfHeard != board.shelfRead ?? [:] || count != shelfPhotos else { return false }
+        var names: [UInt64: String] = [:]
+        for entry in try await library.photos() {
+            if let of = entry.copyOf {
+                if let copy: Copy = store.get("copy", "\(entry.id)"), links[of] != nil { names[entry.id] = "\(copy.asset)~\(copy.uid)" }
+            } else { names[entry.id] = links[entry.id] }
+        }
+        var library = try await library.shelf()
+        if library == .null { return false }
+        isShelfNew = true
+        let heard = shelfHeard
+
+        var shelf = Shelf(items: store.all("shelfItem"), ids: store.all("shelfId"), here: store.all("shelfHere"), me: me.id, name: me.name, photos: names)
+        let metadata = try await onBoard(\.shelf, Self.shelfPicture) { try await server.metadata($0) }
+        var isWhole = true
+        for key in metadata.keys where key.hasPrefix(SyncRecord.prefix + "shelf.") && !key.contains(".part.") {
+            guard let device = key.split(separator: ".").last.map(String.init) else { continue }
+            guard let record = SyncRecord(key, in: metadata) else { isWhole = false; continue }
+            shelf.hear((try? JSONDecoder().decode(JSON.self, from: Data(record.payload.utf8))) ?? .null, from: device)
+        }
+        shelf.note(library)
+
+        // (what was changed here counts before anything is taken over, should the app be ended in between)
+        try keep(shelf)
+        var isTaken = false, label = String(localized: "From Another Device")
+        if let other = devices.first, devices.count == 1 { label = String(localized: "Edited on \(other.name)") }
+        for _ in 0..<20 {
+            let changes = shelf.changes(library)
+            if changes.isEmpty { break }
+            let known = shelf.ids.count
+            let answer = try await self.library.take(changes.map(\.change), label: label)
+            (library, isTaken) = (answer.shelf, true)
+            shelf.done(changes, made: answer.made, library: library)
+            try keep(shelf)
+            // (a new folder or album is filled next)
+            if shelf.ids.count <= known { break }
+        }
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        for kind in Shelf.kinds {
+            let key = "\(SyncRecord.prefix)shelf.\(kind).\(me.id)", there = SyncRecord(key, in: metadata), own = String(decoding: try encoder.encode(shelf.own(kind)), as: UTF8.self)
+            if there?.payload == own || there == nil && own == "{}" { continue }
+            try await onBoard(\.shelf, Self.shelfPicture) { try await write(own, key, to: $0, over: there, from: []) }
+            board.shelfCount = (board.shelfCount ?? 0) + 1
+            board.isDirty = true
+        }
+        if isWhole { (board.shelfRead, isShelfNew, shelfPhotos) = (heard, false, count) }
+        try save()
+        return isTaken
+    }
+
+    private func keep(_ shelf: Shelf) throws {
+        func keep<T: Codable & Equatable>(_ kind: String, _ new: [String: T]) throws {
+            let old = store.all(kind, as: T.self)
+            for (key, value) in new where old[key] != value { try store.set(kind, key, value) }
+            for key in old.keys where new[key] == nil { try store.remove(kind, key) }
+        }
+        try store.together {
+            try keep("shelfItem", shelf.items)
+            try keep("shelfId", shelf.ids)
+            try keep("shelfHere", shelf.here)
+        }
     }
 
     /// Photos any device keeps in Immich with LightCraft.
@@ -448,7 +540,7 @@ actor EditSync {
             id = found.id
             if found.isTrashed { try await server.restore([id]) }
         } else {
-            id = try await server.uploadNow(picture, name: place == \Board.picture ? "LightCraft-sync.png" : "LightCraft-index.png")
+            id = try await server.uploadNow(picture, name: place == \Board.picture ? "LightCraft-sync.png" : place == \Board.shelf ? "LightCraft-shelf.png" : "LightCraft-index.png")
             // (out of the way of the person's photos)
             try? await server.set(id, ["visibility": "archive"])
         }

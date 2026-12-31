@@ -44,7 +44,7 @@ fn check_memory(job: &MergeJob, available: u64) -> Result<(), CoreError> {
 }
 
 impl Core {
-    fn bracket_edits(&self, s: &Session) -> BracketEdits {
+    pub(crate) fn bracket_edits(&self, s: &Session) -> BracketEdits {
         match BracketEdits::file(s) {
             // (one that does not read is no reason to show no brackets)
             Some(file) => std::fs::read(file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default(),
@@ -52,7 +52,7 @@ impl Core {
         }
     }
 
-    fn keep_bracket_edits(&self, s: &Session, edits: BracketEdits) -> Result<(), CoreError> {
+    pub(crate) fn keep_bracket_edits(&self, s: &Session, edits: BracketEdits) -> Result<(), CoreError> {
         let Some(file) = BracketEdits::file(s) else {
             *self.brackets.lock().unwrap_or_else(PoisonError::into_inner) = edits;
             return Ok(());
