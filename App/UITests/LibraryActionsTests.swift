@@ -3,6 +3,9 @@ import XCTest
 /// Filters, albums and work on many photos, on the demo library, with screenshots.
 final class LibraryActionsTests: XCTestCase {
     @MainActor
+    /// (another test may have left the iPad on its side, where fewer photos are on screen)
+    override func setUp() async throws { await MainActor.run { XCUIDevice.shared.orientation = .portrait } }
+
     private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-cull.hint", "NO", "-grid.size", "200", "-grid.style", "justified"] + arguments
@@ -373,7 +376,6 @@ final class LibraryActionsTests: XCTestCase {
     @MainActor
     func testPortrait() {
         XCUIDevice.shared.orientation = .portrait
-        defer { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = launch()
         app.buttons["select"].firstMatch.tap()
         let cells = app.collectionViews["photo-grid"].cells
