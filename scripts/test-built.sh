@@ -11,7 +11,7 @@ device=${SIMULATOR:-$(xcrun simctl list devices available | grep -oE 'iPad Air 1
 [ -n "$device" ] || { echo "no iPad Air simulator" >&2; exit 1; }
 # iPadOS 26 can crash in the deinit Swift writes for a class of the main actor. (ResourceBundleClass is Xcode's, and never made.)
 app=$(ls -d "$products"/*-iphonesimulator/LightCraftPad.app | head -1)
-bad=$(xcrun otool -tV "$app/LightCraftPad.debug.dylib" | awk '/^_\$s.*:$/{f=$0} /deinitOnExecutor/{print f}' | sort -u | xcrun swift-demangle | sed 's/.* ---> //' | grep -v ResourceBundleClass)
+bad=$(for code in "$app"/*.debug.dylib "$app"/PlugIns/*.appex/*.debug.dylib; do xcrun otool -tV "$code"; done | awk '/^_\$s.*:$/{f=$0} /deinitOnExecutor/{print f}' | sort -u | xcrun swift-demangle | sed 's/.* ---> //' | grep -v ResourceBundleClass)
 [ -z "$bad" ] || { echo "error: these classes need \`nonisolated deinit {}\`:"; echo "$bad"; exit 1; }
 only=(); for t in "$@"; do only+=("-only-testing:$t"); done
 rm -rf build/results; mkdir -p build/results

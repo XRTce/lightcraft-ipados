@@ -4,6 +4,7 @@ import UIKit
 /// The window iPadOS shows when LightCraft is chosen in another app's share sheet.
 @objc(ShareController)
 final class ShareController: UIViewController {
+    nonisolated deinit {}
     override func viewDidLoad() {
         super.viewDidLoad()
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []

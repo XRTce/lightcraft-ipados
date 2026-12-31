@@ -5,6 +5,7 @@ import OSLog
 /// installs them and switches it on. Lives as long as the library, so a download goes on when its page is closed.
 @Observable
 final class AIFeatures {
+    nonisolated deinit {}
     /// Those that need a download. Everything else comes with the app or with iPadOS.
     enum Feature: String, CaseIterable, Identifiable { case denoise, people; var id: Self { self } }
 
