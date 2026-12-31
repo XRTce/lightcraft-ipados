@@ -41,6 +41,26 @@
         }
       }
     },
+    "%lld photos are only on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Fotos sind nur auf diesem Mac"
+          }
+        }
+      }
+    },
+    "%lld photos could not be synced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Fotos konnten nicht synchronisiert werden"
+          }
+        }
+      }
+    },
     "%lld photos in sync" : {
       "localizations" : {
         "de" : {
@@ -77,6 +97,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Also Photos from Other Apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch Fotos aus anderen Apps"
           }
         }
       }
@@ -299,6 +329,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Immich-Adresse"
+          }
+        }
+      }
+    },
+    "In Immich's trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Immich im Papierkorb"
           }
         }
       }
@@ -543,6 +583,16 @@
         }
       }
     },
+    "Send All Photos to Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Fotos an Immich senden"
+          }
+        }
+      }
+    },
     "Settings…" : {
       "localizations" : {
         "de" : {
@@ -699,6 +749,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Server oder ein Tunnel davor nimmt so große Dateien nicht an. Zu Hause oder über ein VPN klappt es vielleicht."
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
           }
         }
       }

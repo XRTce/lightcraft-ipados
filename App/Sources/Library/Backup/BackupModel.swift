@@ -68,6 +68,7 @@ final class BackupModel {
     func restore(_ found: Found) async {
         if let engine = library.engine { 
             return await run(found.folder) {
+                await library.restoring?()
                 defer { library.restored?() }
                 return try await engine.restoreBackup(from: found.folder).message
             }
@@ -87,6 +88,7 @@ final class BackupModel {
                 (self.rescue, rescueTask) = (nil, nil)
             }
             let (from, to) = (found.folder.path(percentEncoded: false), library.path(percentEncoded: false))
+            await self.library.restoring?()
             defer { self.library.restored?() }
             return try await Task.detached { try rescue.restore(folder: from, dir: to) }.value.message
         }

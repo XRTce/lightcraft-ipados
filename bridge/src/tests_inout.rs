@@ -378,3 +378,24 @@ fn photos_of_a_camera_are_brought_during_the_import_and_an_unplugged_one_keeps_w
     assert_eq!((some.imported.len(), some.failed.len(), core.grid().len()), (6, 4, 6), "{some:?}");
     assert!(some.failed.iter().all(|f| f.reason.contains("disconnected")));
 }
+
+#[test]
+fn a_photo_the_sync_brings_is_no_undo_step() {
+    let dir = tempfile::tempdir().unwrap();
+    let shots = card(&dir.path().join("card"), 3);
+    let core = library_of(&dir.path().join("library"), 0);
+    let add =
+        |shot: &Path, quiet: bool| core.import_photos(json!({"paths": [text(shot)], "mode": "copy", "quiet": quiet}).to_string(), None).unwrap();
+    let first = add(&shots[0], false).imported[0];
+    run(&core, "library.select", json!({"ids": [first]}));
+    run(&core, "photo.rate", json!({"ids": [first], "rating": 3}));
+    run(&core, "photo.rate", json!({"ids": [first], "rating": 5}));
+    run(&core, "edit.undo", json!({}));
+    let before = core.history();
+
+    let brought = add(&shots[1], true);
+    assert_eq!(brought.imported.len(), 1, "{brought:?}");
+    assert_eq!((core.history().undo, core.history().redo), (before.undo, before.redo));
+    run(&core, "edit.undo", json!({}));
+    assert_eq!(ids(&core).len(), 2, "undo takes back the stars, not the photo");
+}

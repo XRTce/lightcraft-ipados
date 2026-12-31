@@ -308,7 +308,9 @@ final class LibraryModel {
 
     /// Told of every change, for the sync.
     @ObservationIgnored var follower: ((Changes) -> Void)?
-    /// A backup was put back into it.
+    /// A backup is about to be put back into it.
+    @ObservationIgnored var restoring: (() async -> Void)?
+    /// A backup was put back into it, or could not be.
     @ObservationIgnored var restored: (() -> Void)?
 
     private func apply(_ changes: Changes, _ engine: Engine) async throws {

@@ -20,6 +20,14 @@ nonisolated struct SyncSettings: Codable, Equatable, Sendable {
     var archives = false
     /// Devices on the same network talk to each other.
     var isLinked = true
+
+    // (what came later is optional, so that settings of an older version can still be read)
+
+    /// Which photos in Immich come here by themselves. `nil`: only those the person chooses.
+    enum Gets: String, Codable, Sendable { case devices, everything }
+    var gets: Gets?
+    /// With their originals. Else a small copy to edit stays here.
+    var getsOriginals: Bool?
 }
 
 /// Where the original of a photo is besides here.
@@ -43,6 +51,8 @@ nonisolated struct SyncedPhoto: Codable, Equatable, Sendable {
     var isFreed: Bool?
     /// The albums in Immich it was put into.
     var albums: Set<String>?
+    /// ``State/left``, but only because of what is chosen for sending: it goes when that changes.
+    var isUnchosen: Bool?
 }
 
 /// Originals and edits between this library and Immich, and the exports on their way there.
@@ -61,6 +71,8 @@ final class SyncModel {
             if !settings.isLinked || settings.server == nil { live.stop() }
             if settings.isPaused || settings.onlyWiFi != oldValue.onlyWiFi { stopOriginals() }
             isLibraryNew = true
+            if settings.gets != oldValue.gets { lastLook = .distantPast }
+            if settings.gets == nil || settings.isPaused { stopGetting() }
             go()
         }
     }
@@ -77,6 +89,16 @@ final class SyncModel {
     private(set) var needsUpdate: String?
     /// Rights the key lacks.
     private(set) var missingRights: [String] = []
+
+    /// Photos whose edits can't be sent or read, and why.
+    private(set) var troubles: [String: String] = [:]
+    /// Photos in Immich that are to come here still, and those that can't.
+    private(set) var toGet = 0
+    private(set) var refused: [String: String] = [:]
+    /// Why no photos come at the moment.
+    private(set) var getProblem: String?
+    /// How many are still to be compared with what is in Immich.
+    var toCompare: Int { photos.count { $0.value.state == .left && $0.value.sha1 == nil && !unreadable.contains($0.key) } }
 
     @ObservationIgnored private var place: SyncPlace?
     @ObservationIgnored private(set) var store: SyncStore?
@@ -130,11 +152,14 @@ final class SyncModel {
             }
         }
         library.follower = { [weak self] in self?.follow($0) }
+        library.restoring = { [weak self] in await self?.libraryRestoring() }
         library.restored = { [weak self] in self?.libraryRestored() }
         open()
         Task {
             let running = await uploads.resume()
             outbox.resume(running)
+            // (an original on a drive that was away may be there now)
+            for (id, photo) in photos where photo.state == .failed && photo.sha1 == nil { change(id) { ($0.state, $0.reason) = (.waiting, nil) } }
             for (id, photo) in photos where photo.state == .sending && !running.contains("\(Self.prefix)\(id)") { change(id) { $0.state = .waiting } }
             isReady = true
             go()
@@ -173,14 +198,22 @@ final class SyncModel {
 
     /// The list of what is there and what is to be sent lies in the library, as photo ids belong to it. One for each server.
     private func open() {
+        stopGetting()
         (store, edits, photos, devices, problem, lastSync) = (nil, nil, [:], [], nil, nil)
-        guard let address = settings.server, let folder = library.folder ?? demoFolder else { return }
+        (troubles, refused, toGet, getProblem, alive, lastLook, unreadable) = ([:], [:], 0, nil, nil, .distantPast, [])
+        guard let file = storeFile else { return }
         do {
-            let store = try SyncStore(folder.appending(path: "Sync/\(Data(address.utf8).sha1.prefix(6).map { String(format: "%02x", $0) }.joined()).db"))
+            let store = try SyncStore(file)
             self.store = store
+            refused = store.all("refused")
             photos = Dictionary(store.all("photo", as: SyncedPhoto.self).compactMap { id, photo in UInt64(id).map { ($0, photo) } }) { $1 }
             (changedAll, isLibraryNew) = (true, true)
         } catch { problem = text(of: error) }
+    }
+
+    private var storeFile: URL? {
+        guard let address = settings.server, let folder = library.folder ?? demoFolder else { return nil }
+        return folder.appending(path: "Sync/\(Data(address.utf8).sha1.prefix(6).map { String(format: "%02x", $0) }.joined()).db")
     }
 
     @ObservationIgnored private lazy var demoFolder: URL? = ProcessInfo.processInfo.arguments.contains("-demo") ? .temporaryDirectory.appending(path: UUID().uuidString) : nil
@@ -199,6 +232,9 @@ final class SyncModel {
         let immich = try await servers.immich(server)
         missingRights = try await immich.missingRights(Immich.rights)
         if missingRights.contains("asset.upload") { throw ImmichError.missingRight("asset.upload") }
+        // (no round before it is clear what is not to be sent)
+        isReady = false
+        defer { isReady = true; go() }
         settings.server = server.address
         if !present, let store, let engine = library.engine {
             let all = try await engine.syncPhotos().filter { $0.copyOf == nil }
@@ -210,7 +246,6 @@ final class SyncModel {
                 }
             }
         }
-        go()
     }
 
     /// Everything stays, here and there.
@@ -219,14 +254,48 @@ final class SyncModel {
         settings.server = nil
     }
 
-    /// A backup was put back into the library.
+    /// A backup is about to be put back. Nothing may be compared while the library changes: what the backup lacks would count as deleted.
+    func libraryRestoring() async {
+        isReady = false
+        stopGetting()
+        await work?.value
+    }
+
+    /// A backup was put back into the library, or could not be.
     func libraryRestored() {
+        isReady = false
         Task {
-            try? await edits?.forgetStates()
-            // (a photo that came after the backup may have the number of another one now)
-            for id in photos.keys where photos[id]?.asset != nil { try? await forget(id) }
+            await work?.value
+            stopGetting()
+            // (the restored library is another folder. The list of what is in Immich came with it, unless the backup is older than the sync)
+            if let store, let file = storeFile, !FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+                await library.report {
+                    try store.copy(to: file)
+                    let new = try SyncStore(file)
+                    for kind in ["was", "unwanted"] { try new.removeAll(kind) }
+                }
+            }
+            open()
+            if let store {
+                await library.report {
+                    try store.set("sync", "isRestored", true)
+                    let now = Dictionary((try await library.engine?.syncPhotos() ?? []).map { ($0.id, $0) }) { $1 }
+                    for (id, photo) in photos {
+                        // (a photo that came after the backup may have the number of another one now)
+                        let isSame = now[id].map { $0.name == photo.name && (photo.isFreed == true || $0.bytes == photo.bytes) } == true
+                        // (its original is only in Immich: that must not be forgotten)
+                        if isSame, photo.isFreed == true, let path = now[id]?.path, !FileManager.default.fileExists(atPath: path) { continue }
+                        if isSame, photo.asset == nil { continue }
+                        try store.remove("asset", "\(id)")
+                        if isSame { change(id) { ($0.state, $0.sha1, $0.asset, $0.reason, $0.albums, $0.isFreed) = (.waiting, nil, nil, nil, nil, nil) } } else {
+                            photos[id] = nil
+                            try store.remove("photo", "\(id)")
+                        }
+                    }
+                }
+            }
             outbox.libraryReplaced()
-            (isLibraryNew, changedAll, asksForEverything) = (true, true, true)
+            (isLibraryNew, changedAll, asksForEverything, lastLook, isReady) = (true, true, true, .distantPast, true)
             go()
         }
     }
@@ -277,7 +346,7 @@ final class SyncModel {
         while !Task.isCancelled {
             go()
             // (often only while another device is in use too)
-            let isShared = devices.contains { $0.time > .now - 15 * 60 }
+            let isShared = hasMore || devices.contains { $0.time > .now - 15 * 60 }
             try? await Task.sleep(for: .seconds(problem != nil ? 20 : isShared ? 4 : 15))
         }
     }
@@ -307,17 +376,27 @@ final class SyncModel {
                 edits = EditSync(library: EngineLibrary(engine: engine), store: store, me: me, server: immich)
                 self.edits = edits
             }
+            if store.get("sync", "isRestored", as: Bool.self) == true {
+                try await edits.forgetStates()
+                try store.remove("sync", "isRestored")
+            }
             if isLibraryNew {
                 isLibraryNew = false
                 try await compare(engine, store)
             }
+            if lastLook < .now - max(settings.gets == .everything ? 300 : 3600, lookTook * 30) { try await lookAtAll(engine, store, edits, immich) }
             if !settings.isPaused { try await sendOriginals(engine, edits, immich) }
             try await syncEdits(edits)
+            hasMore = try await compareLeft(edits, immich)
+            if await edits.hasMore { hasMore = true }
+            // (in between, what is edited here goes out)
+            if hasMore, isInFront { isAskedAgain = true }
             (problem, needsKey, lastSync) = (nil, false, .now)
+            get(edits)
         } catch is CancellationError {
         } catch {
             if (error as? ImmichError)?.passes == true { servers.forgetWay(to: server) }
-            (problem, needsKey) = (text(of: error), error as? ImmichError == .keyRejected)
+            (problem, needsKey, hasMore) = (text(of: error), error as? ImmichError == .keyRejected, false)
             Self.log.error("\(String(describing: error), privacy: .public)")
         }
     }
@@ -328,7 +407,8 @@ final class SyncModel {
 
     private func syncEdits(_ edits: EditSync) async throws {
         let due = changedAll ? nil : Array(changed.keys), before = changed
-        if due?.isEmpty != true, !library.isDragging {
+        let isDue = if due?.isEmpty != true { true } else { await edits.hasUnsent }
+        if isDue, !library.isDragging {
             try await edits.send(due)
             changedAll = false
             // (what changed again meanwhile is sent again)
@@ -345,7 +425,8 @@ final class SyncModel {
             shelfStamp = stamp
             try await edits.tell()
         }
-        try await edits.list()
+        try await edits.list(exports: outbox.exported(on: settings.server ?? ""))
+        troubles = await edits.troubles
         devices = await edits.devices
         if settings.isLinked, isInFront, test == nil { live.use(devices) }
         for news in await edits.takeNews() {
@@ -359,14 +440,91 @@ final class SyncModel {
 
     /// Deleted in Immich: nothing is deleted here.
     private func lookForDeleted(_ edits: EditSync) async throws {
-        guard let store else { return }
-        let gone = store.all("gone", as: Bool.self)
-        if gone.isEmpty { return }
-        for (id, photo) in photos where photo.state == .there && gone[photo.asset ?? ""] != nil {
-            try await edits.unlink(id)
-            change(id) { ($0.state, $0.asset) = (.gone, nil) }
+        for (id, asset) in try await edits.takeGone() where photos[id]?.asset == asset { change(id) { ($0.state, $0.asset) = (.gone, nil) } }
+    }
+
+    // MARK: Comparing with all of Immich
+
+    /// Everything in the account, the newest first, as it was at the last look.
+    @ObservationIgnored private(set) var alive: [Immich.Listed]?
+    @ObservationIgnored private(set) var lastLook = Date.distantPast
+    @ObservationIgnored private var lookTook = 0.0
+    @ObservationIgnored private var hasMore = false
+    /// Originals that could not be read since the start, as on a drive that is not connected.
+    private var unreadable: Set<UInt64> = []
+
+    /// Other apps and people change things in Immich without a word: photos appear, go to the trash and come back.
+    private func lookAtAll(_ engine: Engine, _ store: SyncStore, _ edits: EditSync, _ immich: Immich) async throws {
+        let before = photos, start = Date.now, all = try await immich.all()
+        (alive, lastLook, lookTook) = (all, .now, Date.now.timeIntervalSince(start))
+        let byID = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+        let bySum = Dictionary(all.compactMap { one in one.sha1.map { ($0, one) } }) { $0.isTrashed ? $1 : $0 }
+        for (id, photo) in before where photos[id] == photo && present[id] != nil {
+            switch photo.state {
+            case .there, .trashed:
+                guard let asset = photo.asset else { continue }
+                if let there = byID[asset] {
+                    if there.isTrashed != (photo.state == .trashed) { change(id) { $0.state = there.isTrashed ? .trashed : .there } }
+                } else if let sum = photo.sha1, let other = bySum[sum], !other.isTrashed {
+                    // (deleted, and sent there again by somebody)
+                    try await link(id, to: other.id, edits)
+                } else {
+                    // (the list may miss one that moved while it was read)
+                    do { _ = try await immich.details(asset) } catch ImmichError.notFound {
+                        try await edits.unlink(id)
+                        change(id) { ($0.state, $0.asset) = (.gone, nil) }
+                    }
+                }
+            case .left, .gone, .failed:
+                if let sum = photo.sha1, let there = bySum[sum], !there.isTrashed { try await link(id, to: there.id, edits) }
+            case .waiting, .sending: break
+            }
         }
-        try store.removeAll("gone")
+        try await adopt(all, engine, immich, edits)
+    }
+
+    private func link(_ id: UInt64, to asset: String, _ edits: EditSync) async throws {
+        try await edits.link(id, to: asset)
+        change(id) { ($0.state, $0.asset, $0.reason) = (.there, asset, nil) }
+        try await edits.fetch([asset])
+        changed[id] = .now
+    }
+
+    /// Photos of a library that was put back, as from a backup on a new iPad, whose originals were only in Immich: nothing here says so.
+    private func adopt(_ all: [Immich.Listed], _ engine: Engine, _ immich: Immich, _ edits: EditSync) async throws {
+        guard let home = library.folder?.deletingLastPathComponent().standardizedFileURL.path(percentEncoded: false) else { return }
+        let names = Dictionary(grouping: all.filter { !$0.isTrashed && $0.sha1 != nil }, by: \.name)
+        for (id, photo) in present where photo.copyOf == nil && photos[id]?.isFreed != true && photos[id]?.state != .there {
+            guard URL(filePath: photo.path).standardizedFileURL.path(percentEncoded: false).hasPrefix(home), !FileManager.default.fileExists(atPath: photo.path) else { continue }
+            var same: [Immich.Listed] = []
+            for one in names[photo.name] ?? [] where try await immich.details(one.id).bytes == Int(clamping: photo.bytes) { same.append(one) }
+            guard same.count == 1, let one = same.first, let store else { continue }
+            try keep(id, SyncedPhoto(state: .there, name: photo.name, bytes: photo.bytes, sha1: one.sha1, asset: one.id, isFreed: true), in: store)
+            try await link(id, to: one.id, edits)
+        }
+    }
+
+    /// Photos that are not to be sent may be in Immich already, from a phone or another device. Then they are the same photo, and
+    /// their edits travel. Some at a time; `true`: there are more.
+    private func compareLeft(_ edits: EditSync, _ immich: Immich) async throws -> Bool {
+        if settings.isPaused { return false }
+        let some = photos.filter { $0.value.state == .left && $0.value.sha1 == nil && !unreadable.contains($0.key) }.keys.sorted()
+        var sums: [(id: String, sha1: Data)] = []
+        let start = Date.now
+        var tried = 0
+        for id in some.prefix(200) {
+            tried += 1
+            guard let path = present[id]?.path, let sum = try? await Task.detached(priority: .utility, operation: { try URL(filePath: path).sha1() }).value else { unreadable.insert(id); continue }
+            sums.append(("\(id)", sum))
+            if start < .now - 5 { break }
+        }
+        let known = try await immich.known(sums)
+        for (name, sum) in sums {
+            guard let id = UInt64(name), photos[id]?.state == .left else { continue }
+            if let there = known[name], !there.isTrashed { try await link(id, to: there.id, edits) }
+            change(id) { $0.sha1 = sum }
+        }
+        return some.count > tried
     }
 
     // MARK: Originals
@@ -395,16 +553,24 @@ final class SyncModel {
         present = Dictionary(all.map { ($0.id, $0) }) { $1 }
         for photo in all where photo.copyOf == nil {
             guard let known = photos[photo.id] else {
-                if isWanted(photo) { add(photo) }
+                // (back from Recently Deleted: what was known of it still holds)
+                if var was: SyncedPhoto = store.get("was", "\(photo.id)"), was.name == photo.name, was.isFreed == true || was.bytes == photo.bytes {
+                    if was.state == .sending { was.state = .waiting }
+                    try keep(photo.id, was, in: store)
+                    if let asset = was.asset { try await edits?.link(photo.id, to: asset); changed[photo.id] = .now }
+                } else { add(photo, isWanted: isWanted(photo)) }
+                try store.remove("was", "\(photo.id)")
                 continue
             }
-            if known.state == .left, settings.originals == .albums, isWanted(photo) { add(photo) }
+            if known.state == .left, settings.originals == .albums || known.isUnchosen == true, isWanted(photo) { add(photo) }
             // (converted, or replaced: another file is another photo to Immich)
             if known.isFreed != true, photo.bytes > 0, known.bytes != photo.bytes, known.state != .left { try await forget(photo.id) }
             if known.name != photo.name || known.bytes != photo.bytes { change(photo.id) { ($0.name, $0.bytes) = (photo.name, known.isFreed == true ? known.bytes : photo.bytes) } }
         }
         for id in photos.keys where present[id] == nil {
-            // (deleted here: nothing is deleted there)
+            // (deleted here: nothing is deleted there. It may come back, and its original may be only there.)
+            try store.set("was", "\(id)", photos[id])
+            try await edits?.deletedHere(id)
             photos[id] = nil
             try store.remove("photo", "\(id)")
         }
@@ -416,8 +582,8 @@ final class SyncModel {
         change(id) { ($0.state, $0.sha1, $0.asset, $0.reason, $0.albums) = (.waiting, nil, nil, nil, nil) }
     }
 
-    private func add(_ photo: SyncPhoto) {
-        photos[photo.id] = SyncedPhoto(state: .waiting, name: photo.name, bytes: photo.bytes)
+    private func add(_ photo: SyncPhoto, isWanted: Bool = true) {
+        photos[photo.id] = SyncedPhoto(state: isWanted ? .waiting : .left, name: photo.name, bytes: photo.bytes, sha1: photos[photo.id]?.sha1, isUnchosen: isWanted ? nil : true)
         try? store?.set("photo", "\(photo.id)", photos[photo.id])
     }
 
@@ -431,7 +597,10 @@ final class SyncModel {
         go()
     }
 
-    func retryAll() { sendNow(photos.filter { $0.value.state == .failed }.map(\.key)) }
+    func retryAll() {
+        Task { await edits?.retry(); go() }
+        sendNow(photos.filter { $0.value.state == .failed }.map(\.key))
+    }
 
     /// The photo is in Immich's trash: take it out there.
     func restoreInImmich(_ id: UInt64) {
@@ -468,7 +637,10 @@ final class SyncModel {
                     let sum = if let known = photos[id]?.sha1 { known } else { try await Task.detached(priority: .utility) { try URL(filePath: path).sha1() }.value }
                     change(id) { $0.sha1 = sum }
                     sums.append(("\(id)", sum))
-                } catch { change(id) { $0.state = .failed; $0.reason = String(localized: "The original can't be read. It may be on a drive that isn't connected.") } }
+                } catch {
+                    // (it may have been got from Immich and freed at this moment)
+                    if photos[id]?.state == .waiting { change(id) { $0.state = .failed; $0.reason = String(localized: "The original can't be read. It may be on a drive that isn't connected.") } }
+                }
             }
             let known = try await immich.known(sums)
             var sent = 0
@@ -476,6 +648,9 @@ final class SyncModel {
                 guard let id = UInt64(name), let photo = photos[id], photo.state == .waiting else { continue }
                 if let there = known[name] {
                     if there.isTrashed { change(id) { $0.state = .trashed; $0.asset = there.id } } else { try await arrived(id, there.id, edits, immich) }
+                } else if photo.isFreed == true {
+                    // (it was only there, and is not any more)
+                    change(id) { ($0.state, $0.asset) = (.gone, nil) }
                 } else if sent < room, !mayNotSend {
                     do {
                         let upload = Self.prefix + name, body = uploads.body(for: upload), path = present[id]?.path ?? ""
@@ -500,7 +675,8 @@ final class SyncModel {
 
     private func arrived(_ id: UInt64, _ asset: String, _ edits: EditSync, _ immich: Immich) async throws {
         try await edits.link(id, to: asset)
-        if settings.archives { try? await immich.set(asset, ["visibility": "archive"]) }
+        // (a photo that was there already stays where the person sees it)
+        if settings.archives, photos[id]?.tries ?? 0 > 0 { try? await immich.set(asset, ["visibility": "archive"]) }
         change(id) { ($0.state, $0.asset, $0.reason) = (.there, asset, nil) }
         // (another device may have edits of it, and this one had some before it was sent)
         try await edits.fetch([asset])
@@ -543,11 +719,77 @@ final class SyncModel {
         isReady = false
         outbox.isClosed = true
         library.follower = nil
+        stopGetting()
         uploads.close()
     }
     #endif
 
+    // MARK: Getting photos by themselves
+
+    @ObservationIgnored private var getting: Task<Void, Never>?
+    @ObservationIgnored private var lastGet = Date.distantPast
+    private func stopGetting() {
+        getting?.cancel()
+        (getting, lastGet) = (nil, .distantPast)
+        (toGet, getProblem) = (0, nil)
+    }
+
+    /// Get what is in Immich and not here, one photo after another, beside everything else.
+    private func get(_ edits: EditSync) {
+        guard let gets = settings.gets, !settings.isPaused, getting == nil, lastGet < .now - 60, !(settings.onlyWiFi && servers.isCostly) else { return }
+        getting = Task {
+            defer { if !Task.isCancelled { (getting, lastGet) = (nil, .now) } }
+            do {
+                let wanted = try await elsewhere(gets == .everything).filter { refused[$0] == nil }, unwanted = await edits.unwanted
+                let all = wanted.filter { !unwanted.contains($0) }
+                (toGet, getProblem) = (all.count, nil)
+                for asset in all {
+                    if settings.onlyWiFi && servers.isCostly { return }
+                    // (one import at a time: the person's own goes first)
+                    while library.tasks.contains(where: { $0.kind == "import" }) || library.isDragging { try await Task.sleep(for: .seconds(1)) }
+                    try Task.checkCancellation()
+                    do { try await fetch(asset, small: settings.getsOriginals != true, quiet: true) } catch {
+                        if error is CancellationError || error is NoRoom || (error as? ImmichError)?.stopsAll == true { throw error }
+                        // (gone there meanwhile: the next look tells)
+                        if error as? ImmichError != .notFound {
+                            try store?.set("refused", asset, text(of: error))
+                            refused[asset] = text(of: error)
+                        }
+                    }
+                    toGet = max(0, toGet - 1)
+                }
+            } catch is CancellationError {} catch { getProblem = text(of: error) }
+        }
+    }
+
+    /// Photos that could not be got: once more.
+    func getRefused() {
+        refused = [:]
+        try? store?.removeAll("refused")
+        lastGet = .distantPast
+        go()
+    }
+
     // MARK: For Elsewhere.swift
+
+    @ObservationIgnored var fetching: [String: Task<UInt64, any Error>] = [:]
+    /// Photos a device told of that the last look did not find.
+    @ObservationIgnored var missed: Set<String> = []
+
+    /// Look at the whole account now.
+    func look() async throws {
+        guard let engine = library.engine, let store, let edits else { return }
+        try await lookAtAll(engine, store, edits, immich())
+    }
+
+    /// Changed here: it is to be sent.
+    func edited(_ id: UInt64) {
+        changed[id] = .now
+        wake(after: 2)
+    }
+
+    /// Originals that are only in Immich, and there in the trash or gone.
+    var atRisk: [UInt64] { photos.filter { $0.value.isFreed == true && [.trashed, .gone].contains($0.value.state) }.map(\.key) }
 
     func keep(_ id: UInt64, _ photo: SyncedPhoto, in store: SyncStore) throws {
         try store.set("photo", "\(id)", photo)

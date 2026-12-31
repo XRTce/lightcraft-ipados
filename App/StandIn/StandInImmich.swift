@@ -5,7 +5,7 @@ import Network
 /// Stands for an Immich server in tests: photos, albums, stacks, links and stored values in memory. It can refuse, break off,
 /// fill up and forget. Written from api.immich.app and the answers of a real server (docs/sync.md).
 nonisolated final class StandInImmich: @unchecked Sendable {
-    struct Asset { var name: String; var data: Data; var sidecar: Data?; var isTrashed = false; var visibility = "timeline"; var rating: Double?; var metadata: [String: Any] = [:] }
+    struct Asset { var name: String; var data: Data; var sidecar: Data?; var isTrashed = false; var visibility = "timeline"; var rating: Double?; var caption = ""; var metadata: [String: Any] = [:] }
     struct Album { var name: String; var assets: [String] }
     struct Stack { var primary: String; var assets: [String] }
     struct Key { let id: String; let name: String; let rights: [String] }
@@ -217,6 +217,11 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         switch (parts[0], parts[1], parts.count) {
         case ("GET", "server", _): return parts[2] == "ping" ? (200, ["res": "pong"]) : (200, ["major": 4, "minor": 0, "patch": 1])
         case ("GET", "api-keys", _): return (200, ["permissions": asking])
+        case ("POST", "search", _):
+            let size = json["size"] as? Int ?? 250, page = json["page"] as? Int ?? 1, all = state.assets.filter { !$0.value.isTrashed || json["withDeleted"] as? Bool == true }.sorted { $0.key < $1.key }
+            let some = all.dropFirst((page - 1) * size).prefix(size)
+            let items = some.map { ["id": $0.key, "originalFileName": $0.value.name, "checksum": $0.value.data.sha1.base64EncodedString(), "isTrashed": $0.value.isTrashed] as [String: Any] }
+            return (200, ["assets": ["items": items, "nextPage": all.count > page * size ? "\(page + 1)" : NSNull()] as [String: Any]])
         case ("POST", "assets", 2): return may("asset.upload") ? upload(request) : refused("asset.upload")
         case ("POST", "assets", 3) where parts[2] == "bulk-upload-check":
             return (200, ["results": (json["assets"] as? [[String: String]] ?? []).map { asked -> [String: Any] in
@@ -279,7 +284,7 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         switch (method, rest.first) {
         case ("GET", nil):
             var answer: [String: Any] = ["id": id, "originalFileName": asset.name, "checksum": asset.data.sha1.base64EncodedString(), "isTrashed": asset.isTrashed]
-            answer["exifInfo"] = ["fileSizeInByte": asset.data.count]
+            answer["exifInfo"] = ["fileSizeInByte": asset.data.count, "rating": asset.rating ?? NSNull(), "description": asset.caption] as [String: Any]
             if let stack = state.stacks.first(where: { $0.value.assets.contains(id) }) { answer["stack"] = ["id": stack.key, "primaryAssetId": stack.value.primary] }
             return (200, answer)
         case ("PATCH", nil):

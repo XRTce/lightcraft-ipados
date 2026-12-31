@@ -14,6 +14,50 @@
         }
       }
     },
+    "^[%lld original](inflect: true) not on this iPad, and in Immich's trash or deleted there" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Original ist nicht auf diesem iPad und in Immich im Papierkorb oder gelöscht"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Originale sind nicht auf diesem iPad und in Immich im Papierkorb oder gelöscht"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "^[%lld photo](inflect: true) could not be got" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto konnte nicht geholt werden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos konnten nicht geholt werden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A trained model for AI Denoise. In raw photos taken at high ISO it tells noise from fine detail better than the built-in method." : {
       "localizations" : {
         "de" : {
@@ -144,6 +188,16 @@
         }
       }
     },
+    "Download the Originals" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale laden"
+          }
+        }
+      }
+    },
     "Email" : {
       "localizations" : {
         "de" : {
@@ -160,6 +214,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlüssel selbst eingeben"
+          }
+        }
+      }
+    },
+    "Everything" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles"
+          }
+        }
+      }
+    },
+    "Everything in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles in Immich"
           }
         }
       }
@@ -204,6 +278,36 @@
         }
       }
     },
+    "From Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Immich"
+          }
+        }
+      }
+    },
+    "From My Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von meinen Geräten"
+          }
+        }
+      }
+    },
+    "From My Other Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von meinen anderen Geräten"
+          }
+        }
+      }
+    },
     "Get Everything · %@" : {
       "localizations" : {
         "de" : {
@@ -214,12 +318,42 @@
         }
       }
     },
+    "Get Photos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos holen"
+          }
+        }
+      }
+    },
     "Get · %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laden · %@"
+          }
+        }
+      }
+    },
+    "Immich empties its trash after a while. Download them now, or put them back in Immich." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immich leert seinen Papierkorb nach einiger Zeit. Lade sie jetzt, oder stelle sie in Immich wieder her."
+          }
+        }
+      }
+    },
+    "Keep Their Originals Here Too" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre Originale auch hier behalten"
           }
         }
       }
@@ -304,6 +438,16 @@
         }
       }
     },
+    "Only Those I Choose" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur von mir ausgewählte"
+          }
+        }
+      }
+    },
     "Other Devices" : {
       "localizations" : {
         "de" : {
@@ -330,6 +474,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort"
+          }
+        }
+      }
+    },
+    "Photos from Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos aus Immich"
+          }
+        }
+      }
+    },
+    "Photos that your other devices put into Immich show up here. “Everything” also shows those of other apps, like Immich's own on a phone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier erscheinen Fotos, die deine anderen Geräte in Immich abgelegt haben. „Alles“ zeigt auch die anderer Apps, etwa der von Immich auf einem Telefon."
           }
         }
       }
@@ -414,6 +578,16 @@
         }
       }
     },
+    "Still to Get" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch zu holen"
+          }
+        }
+      }
+    },
     "Takes purple and green rims off branches, hair and bright edges." : {
       "localizations" : {
         "de" : {
@@ -440,6 +614,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Antwort gehört nicht zu dieser Anmeldung. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The edits of ^[%lld photo](inflect: true) could not be synced" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Die Bearbeitungen von %lld Foto konnten nicht synchronisiert werden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Die Bearbeitungen von %lld Fotos konnten nicht synchronisiert werden"
+                }
+              }
+            }
           }
         }
       }
@@ -494,6 +690,16 @@
         }
       }
     },
+    "They come while the app is open, with their edits, and the newest first. Without originals, a small copy to edit stays here and exports fetch the original. What you delete here does not come back by itself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie kommen, während die App offen ist, mit ihren Bearbeitungen und die neuesten zuerst. Ohne Originale bleibt hier eine kleine Kopie zum Bearbeiten, und Exporte laden das Original. Was du hier löschst, kommt nicht von selbst zurück."
+          }
+        }
+      }
+    },
     "This address is not encrypted: what you sign in with and the photos can be read by others on the network." : {
       "localizations" : {
         "de" : {
@@ -514,12 +720,32 @@
         }
       }
     },
+    "This library has all photos that are in Immich." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Mediathek hat alle Fotos, die in Immich sind."
+          }
+        }
+      }
+    },
     "This server offers no sign-in that works here. Make a key on the server and enter it yourself." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Server bietet keine Anmeldung, die hier funktioniert. Erstelle auf dem Server einen Schlüssel und gib ihn selbst ein."
+          }
+        }
+      }
+    },
+    "To Compare with Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch mit Immich zu vergleichen"
           }
         }
       }
@@ -14093,16 +14319,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos, die es verwenden, behalten ihr Aussehen."
-          }
-        }
-      }
-    },
-    "Photos that your other devices put into Immich show up here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hier erscheinen Fotos, die deine anderen Geräte in Immich gelegt haben."
           }
         }
       }

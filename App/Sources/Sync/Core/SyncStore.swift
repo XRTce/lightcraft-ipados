@@ -42,6 +42,20 @@ nonisolated final class SyncStore: @unchecked Sendable {
         return found
     }
 
+    /// All of it as it is now, also when its own file was moved away: SQLite then still reads it, but writes nothing more.
+    func copy(to file: URL) throws {
+        var all: [(kind: String, name: String, value: Data)] = []
+        for kind in try kinds() { try run("SELECT name, value FROM items WHERE kind = ?", [.text(kind)]) { all.append((kind, $0, $1)) } }
+        let new = try SyncStore(file)
+        try new.together { for item in all { try new.run("INSERT OR REPLACE INTO items VALUES (?, ?, ?)", [.text(item.kind), .text(item.name), .bytes(item.value)]) } }
+    }
+
+    private func kinds() throws -> [String] {
+        var all: [String] = []
+        try run("SELECT DISTINCT kind, kind FROM items", []) { kind, _ in all.append(kind) }
+        return all
+    }
+
     /// Several changes at once, all of them or none.
     func together(_ work: () throws -> Void) throws {
         lock.lock()

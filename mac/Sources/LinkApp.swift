@@ -81,7 +81,17 @@ private struct LinkMenu: View {
         Divider()
         Toggle("Show Live What the iPad Edits", isOn: $model.settings.follows)
         Toggle("Get All Photos from Immich", isOn: $model.settings.getsAll)
+        if model.settings.getsAll { Toggle("Also Photos from Other Apps", isOn: Binding { model.settings.getsForeign == true } set: { model.settings.getsForeign = $0 }) }
         if !model.missing.isEmpty { Text("\(model.missing.count) photos are only in Immich") }
+        Toggle("Send All Photos to Immich", isOn: Binding { model.settings.sendsAll == true } set: { model.settings.sendsAll = $0 })
+        if model.unsent > 0 { Text("\(model.unsent) photos are only on this Mac") }
+        let failed = model.stuck.count + model.troubles.count
+        if failed > 0 {
+            Menu("\(failed) photos could not be synced") {
+                ForEach(Array(Set(model.stuck.values).union(model.troubles.values)).sorted().prefix(5), id: \.self) { Text($0) }
+                Button("Try Again") { model.retry() }
+            }
+        }
         Divider()
         Button("Settings…") { showSettings() }.keyboardShortcut(",")
         Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")

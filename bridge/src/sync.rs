@@ -257,6 +257,8 @@ impl Core {
     pub fn take_copy(&self, photo: u64, name: String) -> Result<u64, CoreError> {
         self.change(|s| {
             let (selection, steps, redo) = (s.selection.clone(), s.commits(), s.redo.clone());
+            // (the engine wants a photo to be selected, whichever it copies)
+            s.selection.ids = vec![PhotoId(photo)];
             let made = s.execute("photo.virtualCopy", &json!({"ids": [photo], "name": name}));
             if s.commits() != steps {
                 s.undo.pop();
@@ -356,5 +358,10 @@ mod tests {
         let made = s.catalog.photo(PhotoId(copy)).unwrap();
         assert_eq!((made.copy_of, made.copy_name.as_deref()), (Some(PhotoId(ids[0])), Some("Black and White")));
         assert!(s.undo.is_empty());
+        drop(s);
+
+        run(&core, "library.select", json!({"ids": []}));
+        core.take_copy(ids[0], "Cool".into()).unwrap();
+        assert!(core.lock().selection.ids.is_empty(), "and none is needed");
     }
 }

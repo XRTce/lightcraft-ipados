@@ -287,6 +287,93 @@ nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(settings, ["ev": 1])
     }
 
+    func testOnePhotoThatFailsDoesNotHoldUpTheOthers() async throws {
+        var links: [UInt64: String] = [:]
+        for i in 1...4 { links[UInt64(i)] = try await immich.uploadNow(Data("p\(i)".utf8), name: "\(i).dng") }
+        let a = try await device("A", PlainLibrary(photos: Array(links.keys)), linked: links), b = try await device("B", PlainLibrary(photos: Array(links.keys)), linked: links)
+        try await b.sync.poll()
+        for i in 1...4 { try await a.library.edit(UInt64(i), ["ev": 1]) }
+        server.fail("PUT /assets/\(links[1]!)/metadata", .status(500, "no"))
+        try await a.sync.send(); try await a.sync.tell()
+        let troubles = await a.sync.troubles
+        XCTAssertEqual(Array(troubles.keys), [links[1]!])
+        server.fail("GET /assets/\(links[2]!)/metadata", .status(500, "no"))
+        try await b.sync.poll()
+        for i in [3, 4] as [UInt64] { let settings = await b.library.settings(i); XCTAssertEqual(settings, ["ev": 1]) }
+
+        // both come later, also after the app was closed in between
+        await a.sync.retry()
+        try await a.sync.send([]); try await a.sync.tell()
+        let again = EditSync(library: b.library, store: b.store, me: .init(id: "B", name: "B", kind: "iPad"), server: immich)
+        try await again.poll()
+        for i in [1, 2] as [UInt64] { let settings = await b.library.settings(i); XCTAssertEqual(settings, ["ev": 1]) }
+        let left = await a.sync.troubles
+        XCTAssertTrue(left.isEmpty)
+    }
+
+    func testAnEditThatWaitedForAFingerOutlivesTheApp() async throws {
+        let (a, b, _) = try await two()
+        try await b.sync.poll()
+        try await a.library.edit(1, ["ev": 1])
+        try await a.sync.send(); try await a.sync.tell()
+        await b.library.drag(true)
+        try await b.sync.poll()
+        await b.library.drag(false)
+        let again = EditSync(library: b.library, store: b.store, me: .init(id: "B", name: "B", kind: "iPad"), server: immich)
+        try await again.poll()
+        let settings = await b.library.settings(7)
+        XCTAssertEqual(settings, ["ev": 1])
+    }
+
+    func testTwoThatReadTheSamePhotoMakeItsCopyOnce() async throws {
+        let (a, b, asset) = try await two()
+        await a.library.add(SyncEntry(id: 3, copyOf: 1, copyName: "Warm"))
+        try await a.sync.send(); try await a.sync.tell()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<4 { group.addTask { try await b.sync.fetch([asset]) } }
+            group.addTask { try await b.sync.poll() }
+            try await group.waitForAll()
+        }
+        let copies = await b.library.photos().count { $0.copyOf == 7 }
+        XCTAssertEqual(copies, 1)
+    }
+
+    func testAPhotoDeletedHereTakesItsCopiesWithItOnlyHere() async throws {
+        let (a, b, asset) = try await two()
+        await a.library.add(SyncEntry(id: 3, copyOf: 1, copyName: "Warm"))
+        try await a.sync.send(); try await a.sync.tell()
+        try await b.sync.poll()
+        // deleted with its copy, then got again: another number, the same copy
+        for photo in await b.library.photos() { await b.library.remove(photo.id) }
+        try await b.sync.deletedHere(7)
+        try await b.sync.send(); try await b.sync.tell(); try await a.sync.poll()
+        let onA = await a.library.photos().count { $0.copyOf == 1 }
+        XCTAssertEqual(onA, 1)
+        await b.library.add(SyncEntry(id: 20))
+        try await b.sync.link(20, to: asset)
+        try await b.sync.fetch([asset])
+        let onB = await b.library.photos().filter { $0.copyOf == 20 }.map(\.copyName)
+        XCTAssertEqual(onB, ["Warm"])
+    }
+
+    func testALargeAccountIsReadInWholeAndTheListsSayWhatIsAnExport() async throws {
+        server.change { state in for i in 0..<2500 { state.assets["id-\(i)"] = .init(name: "\(i).jpg", data: Data("\(i)".utf8), isTrashed: i == 7) } }
+        let all = try await immich.all()
+        XCTAssertEqual(all.count, 2500)
+        XCTAssertEqual(all.filter(\.isTrashed).map(\.id), ["id-7"])
+        XCTAssertEqual(all.first { $0.id == "id-1" }?.sha1, Data("1".utf8).sha1)
+        let (a, b, asset) = try await two(), export = UUID().uuidString.lowercased()
+        try await a.sync.list(exports: [export])
+        var index = try await b.sync.index()
+        XCTAssertEqual(index.photos, [asset]); XCTAssertEqual(index.exports, [export])
+        // somebody deletes that picture: the device writes it again
+        server.change { state in for id in state.named("LightCraft-index.png").map(\.id) { state.assets[id] = nil } }
+        _ = try await a.sync.index()
+        try await a.sync.list(exports: [export])
+        index = try await b.sync.index()
+        XCTAssertEqual(index.photos, [asset])
+    }
+
     // MARK: Values and files
 
     func testALargeEditIsSplitAndAHalfWrittenOneIsNotRead() throws {

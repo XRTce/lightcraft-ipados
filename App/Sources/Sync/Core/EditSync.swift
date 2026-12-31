@@ -98,8 +98,14 @@ actor EditSync {
     private var board: Board
     private(set) var devices: [SyncDevice] = []
     private var news: [News] = []
-    /// Photos to look at again: they were being dragged, or their pieces were on their way.
-    private var again: Set<String> = []
+    /// Photos to look at still: told of by another device, being dragged, or their pieces were on their way. On disk too: the app may
+    /// be ended before all are read, and nobody tells of them twice.
+    private var again: Set<String>
+    /// Photos whose edits could not be sent or read, by their id in Immich, and when to try next. One of them must not hold up the others.
+    private(set) var troubles: [String: String] = [:]
+    private var pausedUntil: [String: Date] = [:], unsent: Set<UInt64> = [], lastSent = Date.distantPast
+    /// At most so many are read in one go, so that what is edited here is sent in between.
+    private static let atOnce = 120
     /// The others' counts of their shelves as last heard, and whether to look there. After a start always, once.
     private var shelfHeard: [String: Int] = [:], isShelfNew = true, shelfPhotos = -1
     /// Photos where both had changed: what came of it is sent.
@@ -109,7 +115,52 @@ actor EditSync {
     init(library: any SyncLibrary, store: SyncStore, me: Me, server: Immich) {
         (self.library, self.store, self.me, self.server) = (library, store, me, server)
         board = store.get("sync", "board") ?? Board()
+        again = Set(store.all("again", as: Bool.self).keys)
     }
+
+    // MARK: One after another
+
+    private var isBusy = false, queue: [CheckedContinuation<Void, Never>] = []
+
+    /// The app asks from several places at once, and every step here waits for the server in between: two that read the same
+    /// photo would make its copies twice.
+    private func alone<T: Sendable>(_ work: () async throws -> T) async throws -> T {
+        if isBusy { await withCheckedContinuation { queue.append($0) } } else { isBusy = true }
+        defer { if queue.isEmpty { isBusy = false } else { queue.removeFirst().resume() } }
+        try Task.checkCancellation()
+        return try await work()
+    }
+
+    /// Whether the others can go on without this photo. If not, the error is thrown.
+    private func skip(_ asset: String, _ error: any Error) throws {
+        if error is CancellationError { throw error }
+        if let error = error as? ImmichError, error.stopsAll { throw error }
+        troubles[asset] = error.localizedDescription
+        pausedUntil[asset] = .now + 10 * 60
+    }
+
+    private func isPaused(_ asset: String) -> Bool { pausedUntil[asset].map { $0 > .now } ?? false }
+    private func isFine(_ asset: String) { (troubles[asset], pausedUntil[asset]) = (nil, nil) }
+
+    /// Try now what did not work before.
+    func retry() { (pausedUntil, lastSent) = ([:], .distantPast) }
+
+    private func look(at assets: some Sequence<String>) throws {
+        let new = Set(assets).subtracting(again)
+        if new.isEmpty { return }
+        try store.together { for asset in new { try store.set("again", asset, true) } }
+        again.formUnion(new)
+    }
+
+    private func isRead(_ asset: String) throws { if again.remove(asset) != nil { try store.remove("again", asset) } }
+
+    /// Something of this device could not be sent, and can be tried again.
+    var hasUnsent: Bool { !unsent.isEmpty && lastSent < .now - 60 }
+
+    /// Edits of other devices are still to be read, and can be.
+    var hasMore: Bool { again.contains { !isPaused($0) && !held.contains($0) } }
+    /// Those of ``again`` that wait for something here, like a finger on a slider.
+    private var held: Set<String> = []
 
     func use(_ server: Immich) { self.server = server }
 
@@ -124,15 +175,41 @@ actor EditSync {
     func link(_ photo: UInt64, to asset: String) throws {
         try store.set("asset", "\(photo)", asset)
         try store.set("listed", asset, true)
+        try store.remove("unwanted", asset)
+        try store.remove("gone", asset)
     }
 
     func unlink(_ photo: UInt64) throws { try store.remove("asset", "\(photo)") }
 
     func links() -> [UInt64: String] { Dictionary(store.all("asset", as: String.self).compactMap { k, v in UInt64(k).map { ($0, v) } }) { $1 } }
 
+    /// The person deleted the photo here. In Immich it stays, and does not come back by itself.
+    func deletedHere(_ photo: UInt64) throws {
+        if let asset = store.get("asset", "\(photo)", as: String.self) { try store.set("unwanted", asset, true) }
+        try unlink(photo)
+    }
+
+    var unwanted: Set<String> { Set(store.all("unwanted", as: Bool.self).keys) }
+
+    /// Photos that are no longer in Immich, found on the way.
+    func takeGone() throws -> [(photo: UInt64, asset: String)] {
+        let gone = store.all("gone", as: Bool.self)
+        if gone.isEmpty { return [] }
+        let found = links().filter { gone[$0.value] != nil }
+        try store.together {
+            for (photo, _) in found { try unlink(photo) }
+            for asset in gone.keys { try store.remove("listed", asset) }
+            try store.removeAll("gone")
+        }
+        return found.map { ($0.key, $0.value) }
+    }
+
     /// A backup was restored: what the library holds now was not made from what lies in Immich. Differences are then kept as versions.
-    func forgetStates() throws {
+    func forgetStates() async throws {
+        let copies = Dictionary(try await library.photos().compactMap { entry in entry.copyOf.map { (entry.id, $0) } }) { $1 }
         try store.removeAll("mark")
+        // (a copy made after the backup was not deleted by the person: it comes again, and is not taken from the other devices)
+        for (id, copy) in store.all("copy", as: Copy.self) where copies[UInt64(id) ?? 0] != copy.of { try store.remove("copy", id) }
         // (what is not in the backup was not deleted by the person: both are put together again)
         for kind in ["shelfId", "shelfHere"] { try store.removeAll(kind) }
         isShelfNew = true
@@ -144,7 +221,11 @@ actor EditSync {
 
     /// Send what changed of these photos; all of them when `nil`. Returns how many were sent.
     @discardableResult
-    func send(_ photos: [UInt64]? = nil) async throws -> Int {
+    func send(_ photos: [UInt64]? = nil) async throws -> Int { try await alone { try await sendNow(photos) } }
+
+    private func sendNow(_ photos: [UInt64]?) async throws -> Int {
+        let photos = photos.map { $0 + unsent }
+        lastSent = .now
         let entries = try await library.photos(), links = links()
         let present = Set(entries.map(\.id)), wanted = photos.map(Set.init)
         let some = entries.filter { wanted?.contains($0.id) ?? true && links[$0.copyOf ?? $0.id] != nil }
@@ -162,21 +243,32 @@ actor EditSync {
                 }
                 if changed.isEmpty { continue }
                 do {
+                    if isPaused(asset) { unsent.insert(entry.id); continue }
+                    unsent.remove(entry.id)
                     if try await send(entry, changed, to: asset) { sent.insert(asset) }
+                    isFine(asset)
                 } catch ImmichError.notFound {
                     // (deleted in Immich: it stays here, and whoever looks after the originals finds out)
                     try store.set("gone", asset, true)
+                } catch {
+                    unsent.insert(entry.id)
+                    try skip(asset, error)
                 }
             }
         }
         // copies that were deleted here
         for (photo, uid) in store.all("copy", as: Copy.self) where !present.contains(UInt64(photo) ?? 0) {
-            guard links[uid.of] == uid.asset, present.contains(uid.of) else { try store.remove("copy", photo); continue }
+            // (its photo was deleted too: both may come back from Recently Deleted)
+            guard present.contains(uid.of) else { continue }
+            guard links[uid.of] == uid.asset else { try store.remove("copy", photo); continue }
+            if isPaused(uid.asset) { continue }
             let key = SyncRecord.key(.info, copy: uid.uid)
-            let old = SyncRecord(key, in: try await server.metadata(uid.asset))
-            if let old, !old.payload.isEmpty { try await write("", key, to: uid.asset, over: old, from: []) }
-            try store.remove("copy", photo)
-            sent.insert(uid.asset)
+            do {
+                let old = SyncRecord(key, in: try await server.metadata(uid.asset))
+                if let old, !old.payload.isEmpty { try await write("", key, to: uid.asset, over: old, from: []) }
+                try store.remove("copy", photo)
+                sent.insert(uid.asset)
+            } catch ImmichError.notFound { try store.set("gone", uid.asset, true) } catch { try skip(uid.asset, error) }
         }
         return sent.count
     }
@@ -195,8 +287,8 @@ actor EditSync {
         var sent = false
         for part in parts {
             let key = SyncRecord.key(part, copy: copy), there = SyncRecord(key, in: metadata)
-            if there == nil, metadata[key] != nil { again.insert(asset); continue }
-            if let there { guard try await take(there, part, for: entry.id) else { again.insert(asset); continue } }
+            if there == nil, metadata[key] != nil { try look(at: [asset]); unsent.insert(entry.id); continue }
+            if let there { guard try await take(there, part, for: entry.id) else { try look(at: [asset]); unsent.insert(entry.id); continue } }
             guard let stamp = try await library.stamps([entry.id])[entry.id]?[part], var payload = try await library.payload(entry.id, part) else { continue }
             let before = mark(entry.id, part)
             guard before?.stamp != stamp || before?.seen == nil, before?.needs == nil else { continue }
@@ -304,26 +396,55 @@ actor EditSync {
     }
 
     /// Take in what lies in Immich for these photos of it.
-    func fetch(_ assets: Set<String>) async throws {
+    func fetch(_ assets: Set<String>) async throws { try await alone { try await fetchNow(assets) } }
+
+    private func fetchNow(_ assets: Set<String>) async throws {
+        if assets.isEmpty { return }
         let here = Dictionary(grouping: links(), by: \.value).mapValues { $0.map(\.key) }
         let entries = Dictionary(try await library.photos().map { ($0.id, $0) }) { $1 }
-        for asset in assets {
+        let wanted = assets.sorted().filter { here[$0]?.contains { entries[$0] != nil && entries[$0]?.copyOf == nil } == true }
+        for asset in assets.subtracting(wanted) { try isRead(asset) }
+        for start in stride(from: 0, to: wanted.count, by: 6) {
             try Task.checkCancellation()
-            guard let photos = here[asset]?.filter({ entries[$0] != nil && entries[$0]?.copyOf == nil }), !photos.isEmpty else { again.remove(asset); continue }
-            let metadata: [String: JSON]
-            do { metadata = try await server.metadata(asset) } catch ImmichError.notFound { try store.set("gone", asset, true); again.remove(asset); continue }
-            var isDone = true
-            for photo in photos {
-                for part in SyncPart.allCases {
-                    let key = SyncRecord.key(part)
-                    if let record = SyncRecord(key, in: metadata) {
-                        if try await !take(record, part, for: photo) { isDone = false }
-                    } else if metadata[key] != nil { isDone = false }
+            // (asked for together, taken over one after another)
+            let some = wanted[start..<min(start + 6, wanted.count)], server = server
+            let answers = await withTaskGroup(of: (String, Result<[String: JSON], any Error>).self) { group in
+                for asset in some { group.addTask { do { return (asset, .success(try await server.metadata(asset))) } catch { return (asset, .failure(error)) } } }
+                return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+            }
+            for asset in some {
+                guard let answer = answers[asset] else { continue }
+                do {
+                    isFine(asset)
+                    try await takeIn(asset, try answer.get(), here[asset] ?? [], entries)
+                } catch ImmichError.notFound {
+                    try store.set("gone", asset, true)
+                    try isRead(asset)
+                } catch {
+                    try look(at: [asset])
+                    try skip(asset, error)
                 }
             }
-            if let photo = photos.min(), try await !fetchCopies(of: photo, asset, metadata, entries) { isDone = false }
-            if isDone { again.remove(asset) } else { again.insert(asset) }
         }
+    }
+
+    private func takeIn(_ asset: String, _ metadata: [String: JSON], _ all: [UInt64], _ entries: [UInt64: SyncEntry]) async throws {
+        let photos = all.filter { entries[$0] != nil && entries[$0]?.copyOf == nil }
+        var isDone = true
+        for photo in photos {
+            for part in SyncPart.allCases {
+                let key = SyncRecord.key(part)
+                if let record = SyncRecord(key, in: metadata) {
+                    if try await !take(record, part, for: photo) { isDone = false }
+                } else if metadata[key] != nil {
+                    // (half of it is there: whoever writes the rest tells, else it is looked at now and then)
+                    isDone = false
+                    pausedUntil[asset] = .now + 60
+                }
+            }
+        }
+        if let photo = photos.min(), try await !fetchCopies(of: photo, asset, metadata, entries) { isDone = false }
+        if isDone { held.remove(asset); try isRead(asset) } else { held.insert(asset); try look(at: [asset]) }
     }
 
     private func fetchCopies(of photo: UInt64, _ asset: String, _ metadata: [String: JSON], _ entries: [UInt64: SyncEntry]) async throws -> Bool {
@@ -332,12 +453,15 @@ actor EditSync {
         for uid in SyncRecord.copies(in: metadata).sorted() {
             guard let info = SyncRecord(SyncRecord.key(.info, copy: uid), in: metadata) else { isDone = false; continue }
             var copy = known[uid].flatMap { entries[$0] == nil ? nil : $0 }
+            // (the copy of a photo that is not here any more says nothing about this one)
+            let isOfThis = known[uid].flatMap { store.get("copy", "\($0)", as: Copy.self) }?.of == photo
+            if copy == nil, !isOfThis, let old = known[uid] { try store.remove("copy", "\(old)") }
             if info.payload.isEmpty {
                 if let copy { try await library.deleteCopy(copy); try store.remove("copy", "\(copy)") }
                 continue
             }
             // (deleted here a moment ago: that is sent next)
-            if copy == nil, known[uid] != nil { continue }
+            if copy == nil, isOfThis { continue }
             if copy == nil {
                 let name = (try? JSONDecoder().decode(JSON.self, from: Data(info.payload.utf8)))?["name"].string
                 copy = try await library.makeCopy(of: photo, name: name.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Copy"))
@@ -358,10 +482,12 @@ actor EditSync {
     // MARK: The board
 
     /// Look what the other devices changed and take it in. `everything`: also ask for photos nobody told of.
-    func poll(everything: Bool = false) async throws {
+    func poll(everything: Bool = false) async throws { try await alone { try await pollNow(everything) } }
+
+    private func pollNow(_ everything: Bool) async throws {
         let notes = try await onBoard(\.picture, Self.boardPicture) { try await server.metadata($0) }
         let prefix = SyncRecord.prefix + "device."
-        var found: [SyncDevice] = [], assets = again, reached = board.read, isGap = everything, own: JSON?
+        var found: [SyncDevice] = [], assets: Set<String> = [], reached = board.read, isGap = everything, own: JSON?
         for (key, note) in notes where key.hasPrefix(prefix) {
             let id = String(key.dropFirst(prefix.count))
             if id == me.id { own = note; continue }
@@ -377,11 +503,15 @@ actor EditSync {
             reached[id] = count
         }
         devices = found.sorted { $0.time > $1.time }
+        for asset in assets { pausedUntil[asset] = nil }
         if isGap { assets.formUnion(links().values) }
-        if !assets.isEmpty { try await fetch(assets) }
+        // (noted first: from here on nobody has to tell of them again)
+        try look(at: assets)
         if reached != board.read { board.read = reached; try save() }
+        held = []
+        try await fetchNow(Set(again.filter { !isPaused($0) }.sorted { assets.contains($0) && !assets.contains($1) }.prefix(isGap ? Self.atOnce : max(Self.atOnce, assets.count))))
         if !merged.isEmpty {
-            try await send(Array(merged))
+            _ = try await sendNow(Array(merged))
             merged = []
         }
         // (a new key for the direct link or a new name: the others need it; and they see by the time who is in use)
@@ -393,10 +523,12 @@ actor EditSync {
     /// The photo that is open here; other devices can go on with it.
     func setOpen(_ place: SyncPlace?) async throws {
         guard board.open != place else { return }
-        board.open = place
-        board.isDirty = true
-        try save()
-        try await writeBoard()
+        try await alone {
+            board.open = place
+            board.isDirty = true
+            try save()
+            try await writeBoard()
+        }
     }
 
     private func note(_ assets: Set<String>) throws {
@@ -415,7 +547,7 @@ actor EditSync {
     }
 
     /// Tell the other devices what was sent. Does nothing when they know.
-    func tell() async throws { if board.isDirty { try await writeBoard() } }
+    func tell() async throws { try await alone { if board.isDirty { try await writeBoard() } } }
 
     private func writeBoard() async throws {
         var note: [String: JSON] = [
@@ -436,7 +568,9 @@ actor EditSync {
     /// Make presets, albums and HDR brackets the same as elsewhere. `isChanged`: something of them may have changed here. Gives
     /// whether the library was changed.
     @discardableResult
-    func syncShelf(isChanged: Bool) async throws -> Bool {
+    func syncShelf(isChanged: Bool) async throws -> Bool { try await alone { try await syncShelfNow(isChanged) } }
+
+    private func syncShelfNow(_ isChanged: Bool) async throws -> Bool {
         let links = links(), count = links.count + store.all("copy", as: Copy.self).count
         guard isChanged || isShelfNew || shelfHeard != board.shelfRead ?? [:] || count != shelfPhotos else { return false }
         var names: [UInt64: String] = [:]
@@ -503,21 +637,44 @@ actor EditSync {
         }
     }
 
-    /// Photos any device keeps in Immich with LightCraft.
-    func listed() async throws -> Set<String> {
-        let notes = try await onBoard(\.index, Self.indexPicture) { try await server.metadata($0) }
-        var all: Set<String> = []
-        for (key, note) in notes where key.hasPrefix(SyncRecord.prefix + "index.") { all.formUnion(Self.unpack(note["z"].string ?? "")) }
-        return all
+    /// What the devices have in Immich.
+    struct Index: Sendable, Equatable {
+        /// Photos any device keeps there with LightCraft.
+        var photos: Set<String> = []
+        /// Finished pictures they put there, which are no photos to edit.
+        var exports: Set<String> = []
+        /// The pictures the devices write to each other on.
+        var boards: Set<String> = []
     }
 
-    /// Add this device's photos to that list, if there are new ones.
-    func list() async throws {
-        let own = store.all("listed", as: Bool.self).keys.sorted()
-        guard own.count != store.get("sync", "listed", as: Int.self) ?? 0 else { return }
-        let key = "\(SyncRecord.prefix)index.\(me.id)", value: JSON = ["v": 1, "count": JSON(own.count), "z": .string(Self.pack(own))]
-        try await onBoard(\.index, Self.indexPicture) { try await server.setMetadata($0, [(key, value)]) }
-        try store.set("sync", "listed", own.count)
+    func index() async throws -> Index {
+        try await alone {
+            let notes = try await onBoard(\.index, Self.indexPicture) { try await server.metadata($0) }
+            var all = Index()
+            for (key, note) in notes {
+                if key.hasPrefix(SyncRecord.prefix + "index.") { all.photos.formUnion(Self.unpack(note["z"].string ?? "")) }
+                if key.hasPrefix(SyncRecord.prefix + "exports.") { all.exports.formUnion(Self.unpack(note["z"].string ?? "")) }
+            }
+            // (somebody deleted the picture: this device's list has to go there again)
+            for kind in ["index", "exports"] where notes["\(SyncRecord.prefix)\(kind).\(me.id)"] == nil { try store.remove("sync", "\(kind)Sum") }
+            all.boards = Set([board.picture, board.index, board.shelf].compactMap(\.self))
+            return all
+        }
+    }
+
+    func listed() async throws -> Set<String> { try await index().photos }
+
+    /// Bring this device's part of that list up to date. `exports`: the finished pictures it put into Immich.
+    func list(exports: Set<String> = []) async throws {
+        try await alone {
+            for (kind, ids) in [("index", store.all("listed", as: Bool.self).keys.sorted()), ("exports", exports.sorted())] {
+                let packed = Self.pack(ids), sum = Data(packed.utf8).sha1
+                if store.get("sync", "\(kind)Sum", as: Data.self) == sum || ids.isEmpty && store.get("sync", "\(kind)Sum", as: Data.self) == nil { continue }
+                let value: JSON = ["v": 1, "count": JSON(ids.count), "z": .string(packed)]
+                try await onBoard(\.index, Self.indexPicture) { try await server.setMetadata($0, [("\(SyncRecord.prefix)\(kind).\(me.id)", value)]) }
+                try store.set("sync", "\(kind)Sum", sum)
+            }
+        }
     }
 
     static func pack(_ ids: [String]) -> String {

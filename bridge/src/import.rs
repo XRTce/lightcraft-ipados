@@ -10,7 +10,7 @@ use lightcraft_engine::activity::{Cancel, TaskGuard};
 use lightcraft_engine::cmd::library::{import_batch_done, import_params};
 use lightcraft_engine::import::{ImportCleanup, ImportJob, batch_size, commit_batch, expand_report};
 use lightcraft_engine::walk::Limits;
-use lightcraft_engine::{Session, guard, memory};
+use lightcraft_engine::{Session, UndoEntry, guard, memory};
 use serde_json::Value;
 
 use crate::listing::{self, ListedFile};
@@ -202,6 +202,7 @@ impl Core {
     /// Import photos: `params` are those of the `library.import` command. Returns when the last file is done, so
     /// give it a thread of its own; everything else goes on meanwhile. Cancel it through its task. One at a time.
     /// The selection stays. Videos are listed apart, as `videos: [{path, width, height, duration, captured?}]`.
+    /// `quiet: true`: photos the sync brings. They are no undo step, as the person did not add them.
     /// `source`: brings the files, which are not there yet.
     pub fn import_photos(&self, params: String, source: Option<Arc<dyn ImportSupply>>) -> Result<ImportSummary, CoreError> {
         let failed = |e: lightcraft_engine::EngineError| CoreError::Command(e.to_string());
@@ -210,6 +211,7 @@ impl Core {
             Some(list) => serde_json::from_value(list.clone()).map_err(|e| CoreError::Command(format!("bad import parameters: {e}")))?,
             None => Vec::new(),
         };
+        let quiet = params["quiet"] == true;
         let cancel = Arc::new(AtomicBool::new(false));
 
         let (request, mut job, task, first_commit, target) = {
@@ -253,12 +255,15 @@ impl Core {
                 };
                 let committed = self.change(|s| {
                     let before = s.commits();
-                    let selection = s.selection.clone();
+                    let (selection, steps) = (s.selection.clone(), (s.undo.len(), s.redo.clone()));
                     let report = s.execute_fn("library.import", |s| {
                         let report = commit_batch(s, &request.opts, &now, prepared, &mut cleanup)?;
                         import_batch_done(s, report, album, request.album_name.as_deref())
                     });
                     s.selection = selection;
+                    if quiet {
+                        no_undo_step(s, before, steps);
+                    }
                     commits += s.commits() - before;
                     (report, None)
                 });
@@ -291,9 +296,12 @@ impl Core {
                 let added = copied.map_err(CoreError::Command).and_then(|copied| {
                     let Some(copied) = copied else { return Ok(album) };
                     self.change(|s| {
-                        let (before, selection) = (s.commits(), s.selection.clone());
+                        let (before, selection, steps) = (s.commits(), s.selection.clone(), (s.undo.len(), s.redo.clone()));
                         let added = copied.add(s, &request.opts, album, request.album_name.as_deref(), &mut summary);
                         s.selection = selection;
+                        if quiet {
+                            no_undo_step(s, before, steps);
+                        }
                         commits += s.commits() - before;
                         (added.map_err(|e| CoreError::Command(e.to_string())), None)
                     })
@@ -310,7 +318,9 @@ impl Core {
 
         task.set_cancellable(false);
         let clean = self.change(|s| {
-            one_undo_step(s, first_commit, commits, &summary);
+            if !quiet {
+                one_undo_step(s, first_commit, commits, &summary);
+            }
             (cleanup.job(s), None)
         });
         if let Some(clean) = clean {
@@ -336,6 +346,16 @@ fn bring(source: Option<&dyn ImportSupply>, batch: &[String], cancel: &AtomicBoo
         }
     }
     there
+}
+
+/// Take back what was added to the undo steps since `before`: `had` is how many there were, and the redo steps then.
+fn no_undo_step(s: &mut Session, before: u64, (undo, redo): (usize, Vec<UndoEntry>)) {
+    let new = (s.commits() - before) as usize;
+    if new > 0 {
+        // (the engine keeps 1000 steps: with more, the oldest went)
+        s.undo.truncate(undo.min(1000_usize.saturating_sub(new)));
+        s.redo = redo;
+    }
 }
 
 /// Make the import one undo step, unless the person edited in between: those steps must stay theirs, and the

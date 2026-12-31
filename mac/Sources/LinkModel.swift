@@ -12,11 +12,15 @@ final class LinkModel {
         var follows = true
         /// Gets every photo that is in Immich, not only those that are opened.
         var getsAll = false
+        /// With ``getsAll``: also those other apps put there. (What came later is optional, so that older settings can still be read.)
+        var getsForeign: Bool?
+        /// Sends the photos of this Mac to Immich, not only their edits.
+        var sendsAll: Bool?
         var folder = URL.picturesDirectory.appending(path: "LightCraft Link").path(percentEncoded: false)
         var name = Host.current().localizedName ?? "Mac"
     }
 
-    var settings: Settings { didSet { if settings != oldValue { save(); if settings.address != oldValue.address { edits = nil }; wake() } } }
+    var settings: Settings { didSet { if settings != oldValue { save(); if settings.address != oldValue.address { edits = nil }; (lookedAt, stuck) = (.distantPast, [:]); wake() } } }
     private(set) var problem: String? { didSet { if let problem, problem != oldValue { Self.log.error("\(problem, privacy: .public)") } } }
     private static let log = Logger(subsystem: "io.github.xrtce.LightCraftLink", category: "sync")
     private(set) var devices: [SyncDevice] = []
@@ -26,6 +30,11 @@ final class LinkModel {
     private(set) var linked = 0
     private(set) var missing: [String] = []
     private(set) var isFetching = false
+    /// Photos of this Mac that Immich does not have.
+    private(set) var unsent = 0
+    /// Photos that could not be got or sent, and why.
+    private(set) var stuck: [String: String] = [:]
+    private(set) var troubles: [String: String] = [:]
     private(set) var lastSync: Date?
     private(set) var note: String?
 
@@ -176,11 +185,14 @@ final class LinkModel {
             let store = try SyncStore(home.appending(path: "\(name).db"))
             self.store = store
             edits = EditSync(library: AppLibrary(app: app, store: store), store: store, me: .init(id: id, name: settings.name, kind: "Mac", publicKey: LinkKey.own.publicKey), server: server)
-            (open, links, active, lastSweep, shelfStamp) = (name, [:], nil, .distantPast, nil)
+            (open, links, active, lastSweep, shelfStamp, lookedAt, alive, stuck) = (name, [:], nil, .distantPast, nil, .distantPast, nil, [:])
         }
         guard let edits, let store else { return }
         await edits.use(server)
+        // (an album or a stack there says nothing about this; a photo that is gone does)
+        for (_, asset) in try await edits.takeGone() { links[asset] = nil }
         try await match(edits, store, server)
+        try await look(server, edits)
         try await send(edits, store)
         // (what is followed directly comes by the server a moment later: first the one, then the other)
         if !isFollowing, following == nil { try await edits.poll() }
@@ -195,9 +207,92 @@ final class LinkModel {
         }
         links = Dictionary(await edits.links().map { ($0.value, $0.key) }) { $1 }
         linked = links.count
-        missing = try await edits.listed().subtracting(links.keys).sorted()
+        missing = try await wanted(edits)
+        troubles = await edits.troubles
         for case .keptBoth(_, let version) in await edits.takeNews() { note = String(localized: "Edited on two devices. The older edit is the version “\(version)”.") }
-        if settings.getsAll, let next = missing.first { _ = try await fetch(next); wake() }
+        try await getAndSend(store, server)
+        if await edits.hasMore { wake() }
+    }
+
+    // MARK: Whole libraries
+
+    /// Everything in the account, the newest first, as it was at the last look.
+    @ObservationIgnored private var alive: [Immich.Listed]?
+    @ObservationIgnored private var lookedAt = Date.distantPast
+    @ObservationIgnored private var lookTook = 0.0
+
+    /// Photos appear in Immich, go to its trash and are deleted without a word.
+    private func look(_ server: Immich, _ edits: EditSync) async throws {
+        guard lookedAt < .now - max(300, lookTook * 30) else { return }
+        let start = Date.now, all = try await server.all(), known = Set(all.map(\.id))
+        (alive, lookedAt, lookTook) = (all, .now, Date.now.timeIntervalSince(start))
+        for (photo, asset) in await edits.links() where !known.contains(asset) {
+            // (the list may miss one that moved while it was read)
+            do { _ = try await server.details(asset) } catch ImmichError.notFound { try await edits.unlink(photo); lastAsked = .distantPast }
+        }
+    }
+
+    /// Photos in Immich that are to come here: not those in its trash, deleted there, or deleted on this Mac by the person.
+    private func wanted(_ edits: EditSync) async throws -> [String] {
+        let index = try await edits.index(), unwanted = await edits.unwanted, here = Set(links.keys)
+        var all = alive ?? []
+        let known = Set(all.map(\.id))
+        // (sent by another device since the last look)
+        let new = index.photos.subtracting(known).subtracting(here).subtracting(unwanted)
+        if !new.isEmpty, new != missed, let immich { missed = new; all = try await immich.all(); (alive, lookedAt) = (all, .now) }
+        return all.filter { one in
+            !one.isTrashed && !here.contains(one.id) && !unwanted.contains(one.id)
+                && (index.photos.contains(one.id) || settings.getsForeign == true && !index.exports.contains(one.id) && !index.boards.contains(one.id))
+        }.map(\.id)
+    }
+    @ObservationIgnored private var missed: Set<String> = []
+
+    /// Some photos each way, for as long as nothing else has to wait for it.
+    private func getAndSend(_ store: SyncStore, _ server: Immich) async throws {
+        guard let edits else { return }
+        let start = Date.now
+        func isOver() -> Bool { start < .now - 10 || isFollowing || Task.isCancelled }
+        if settings.getsAll {
+            for asset in missing where stuck[asset] == nil {
+                if isOver() { return wake() }
+                do { _ = try await fetch(asset); missing.removeAll { $0 == asset } } catch { try stuck(asset, error) }
+            }
+        }
+        let photos = try await AppLibrary(app: app, store: store).all().filter { $0.entry.copyOf == nil }, here = Set(await edits.links().keys)
+        // (only what was compared with Immich, and is not there)
+        let files = store.all("file", as: Known.self)
+        let own = photos.filter { !here.contains($0.entry.id) && files["\($0.entry.id)"]?.isAsked == true }
+        unsent = photos.count { !here.contains($0.entry.id) }
+        guard settings.sendsAll == true else { return }
+        for photo in own {
+            let name = "\(photo.entry.id)"
+            guard stuck[name] == nil, let known = files[name], known.path == photo.path else { continue }
+            if isOver() { return wake() }
+            do {
+                // (the trash is asked too: what the person deleted there is not sent again)
+                if let there = try await server.known([(name, known.sha1)])[name] {
+                    if there.isTrashed { stuck[name] = String(localized: "In Immich's trash") } else { _ = try await link(photo.entry.id, to: there.id, edits) }
+                    continue
+                }
+                let file = URL(filePath: photo.path), body = URL.temporaryDirectory.appending(path: "Link \(UUID().uuidString)")
+                defer { try? FileManager.default.removeItem(at: body) }
+                let upload = try await Task.detached(priority: .utility) { try server.upload(file, name: file.lastPathComponent, sha1: known.sha1, taken: nil, body: body) }.value
+                let asset = try await server.sendNow(upload)
+                _ = try await link(photo.entry.id, to: asset, edits)
+                due.insert(photo.entry.id)
+                unsent -= 1
+            } catch { try stuck(name, error) }
+        }
+    }
+
+    /// One photo that can't be got or sent must not hold up the others.
+    private func stuck(_ name: String, _ error: any Error) throws {
+        if error is CancellationError || (error as? ImmichError)?.stopsAll == true || error as? AppDriver.Failure == .closed { throw error }
+        stuck[name] = error.localizedDescription
+    }
+    func retry() {
+        (stuck, lookedAt) = ([:], .distantPast)
+        Task { await edits?.retry(); wake() }
     }
     @ObservationIgnored private var open = ""
     /// The presets and albums that were compared last.
@@ -209,24 +304,25 @@ final class LinkModel {
     private func match(_ edits: EditSync, _ store: SyncStore, _ server: Immich) async throws {
         let photos = try await AppLibrary(app: app, store: store).all().filter { $0.entry.copyOf == nil }
         let there = Set(photos.map(\.entry.id)), known = store.all("file", as: Known.self), old = await edits.links()
-        for id in old.keys where !there.contains(id) { try await edits.unlink(id) }
+        for id in old.keys where !there.contains(id) { try await edits.deletedHere(id) }
         var new: [(id: String, sha1: Data)] = []
         // (Immich may get a photo later than this Mac: those without a match are asked for again now and then)
-        let again = Date.now.timeIntervalSince(lastAsked) > 60
+        let again = Date.now.timeIntervalSince(lastAsked) > 60, hashed = Date.now
         for photo in photos where old[photo.entry.id] == nil || known["\(photo.entry.id)"]?.path != photo.path {
             let file = URL(filePath: photo.path), name = "\(photo.entry.id)"
             guard let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]), let bytes = values.fileSize, let time = values.contentModificationDate else { continue }
             if let known = known[name], known.path == photo.path, known.bytes == bytes, abs(known.time.timeIntervalSince(time)) < 1 {
                 if again || !known.isAsked { new.append((name, known.sha1)) }
-            } else if let sum = try? await Task.detached(priority: .utility, operation: { try file.sha1() }).value {
+            } else if hashed < .now - 10 { wake(); break } else if let sum = try? await Task.detached(priority: .utility, operation: { try file.sha1() }).value {
                 try store.set("file", name, Known(path: photo.path, bytes: bytes, time: time, sha1: sum))
                 new.append((name, sum))
             }
-            if new.count >= 200 { break }
+            // (what was compared before costs nothing: all of it is asked for again, but only a few files are read at a time)
         }
         if again { lastAsked = .now }
         if new.isEmpty { return }
-        let found = try await server.known(new)
+        var found: [String: Immich.Asset] = [:]
+        for start in stride(from: 0, to: new.count, by: 1000) { found.merge(try await server.known(Array(new[start..<min(start + 1000, new.count)]))) { $1 } }
         for (name, _) in new { if var one: Known = store.get("file", name) { one.isAsked = true; try store.set("file", name, one) } }
         var assets: Set<String> = []
         for (name, asset) in found where !asset.isTrashed {
