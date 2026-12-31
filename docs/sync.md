@@ -1,0 +1,110 @@
+# Sync through Immich
+
+Every device works on a library of its own and never waits for the network. Immich holds what they share: originals, edits, finished pictures.
+On one network the devices also talk to each other directly, for speed only; nothing is kept that way alone.
+
+Written from Immich's public documentation (api.immich.app, docs.immich.app) and tried against Immich 4.0.1. Its source is AGPL: never read it.
+
+## For photographers
+
+1. *Settings › Sync*: choose the server. Imports then go to Immich in the background, also while the app is closed.
+2. On a second device, add the same server and turn on sync. *In Immich* in the sidebar lists what the others have; take photos whole, or small to edit.
+3. Edits, stars, flags, labels, texts, versions and virtual copies travel by themselves. If two devices changed the same photo, the newer edit shows and
+   the other one is kept as a version, "Edited on …".
+4. *Export › Immich* puts finished pictures into a new or existing album. They wait in the *Outbox* until the server has them.
+5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there.
+
+**Immich is no backup by itself.** Edits lie in its database, originals in its folders; both need backing up.
+
+### The API key
+
+| Rights | For |
+|---|---|
+| `asset.read` `asset.view` `asset.download` `asset.upload` `asset.update` `asset.copy` | photos and edits |
+| `album.read` `album.create` `albumAsset.create` `stack.create` `stack.read` `stack.update` `sharedLink.create` | exports |
+| `asset.delete` | only to replace an earlier export |
+
+A server can have a second address for away from home. From outside, use a VPN or HTTPS, never the bare port.
+
+### LightCraft on the Mac
+
+*LightCraft Link* (`mac/`, `scripts/build-mac.sh`) is a small menu bar app of ours beside the official LightCraft, which stays as it is. It talks to it through its own
+`lightcraft-cli mcp`: turn on *Settings › AI Agents* there. It syncs edits both ways, fetches new photos into a folder, and shows or takes over what is open on
+the iPad. It works while LightCraft is open.
+
+- The key lies in the Mac's keychain, under a name of its own for each build. An app without a paid signature would otherwise make macOS ask for the
+  password after every update, and "Always Allow" would not last. So **after an update the key is entered once more**.
+- A Mac with an older LightCraft shows edits that use settings it does not know, but does not write over them, and says so.
+
+## What is kept where
+
+| What | On the device | In Immich | Leaves the device |
+|---|---|---|---|
+| Original | library folder | asset, unchanged | by *Free Up Space*, after the checksum was compared again |
+| Edits, texts, copies | catalog | metadata of the original's asset | never |
+| Exported picture | `Application Support/Outbox` | asset of its own, stacked on its original | when Immich has it, or by *Give Up* |
+| What is sent, linked and read | `Sync/*.db` in the library (SQLite) | no | never |
+| API key, private half of the link key | Keychain | no | when the server is removed |
+
+The catalog's own files are never synced: two devices writing one catalog would destroy it.
+
+## The data
+
+All keys begin with `io.github.xrtce.lightcraft.`; values are JSON with `"v": 1`. `z` is Base64 of zlib-packed text.
+
+**On a photo's asset**
+
+| Key | Content |
+|---|---|
+| `develop` | settings and versions |
+| `info` | rating, flag, label, texts |
+| `copy.<id>.develop`, `copy.<id>.info` | the same for a virtual copy; an empty payload means it was deleted |
+| `<key>.part.<0 or 1>.<n>` | pieces of a value over 3 MB (Immich refuses somewhere between 5 and 12). They are written first, beside those of the state before |
+
+Each value: `id` (`device:number`, never used twice), `from` (the last 20 states it was made from), `device` (its name), `time`, `engine` (LightCraft's version),
+`uses`, `z`.
+
+- **Who is newer** follows from `from`, not from clocks. If neither state was made from the other, both changed: `SyncMerge` keeps both.
+- **`uses`** names the settings that differ from an unedited photo's. A LightCraft that drops one of these when it takes the edit over is too old for it: it leaves
+  the photo's value in Immich alone. Settings it does not know but that are unused do not matter.
+
+**On two tiny pictures.** Immich's change feed refuses API keys. So there are two pictures with the same bytes on every device, in the archive, found by
+their checksum. Each device writes only its own key.
+
+| Picture | Key | Content |
+|---|---|---|
+| board | `device.<id>` | name, kind, which photos changed last with a running number, what is open, the public link key |
+| index | `index.<id>` | the ids of all photos this device linked, 16 bytes each |
+
+One request every few seconds reads the board; only changed photos are fetched. A device that missed too much looks at every photo once. If somebody deletes the
+pictures, they are made again.
+
+## The direct link
+
+`DirectLink`: Bonjour `_lightcraft-link._tcp`, TLS with a pre-shared key, Network framework. There is no pairing code. Each device publishes its Curve25519 public
+key on the board, where only somebody with access to the Immich account can write, and both work out the same secret (`LinkKey`). The name of the key in TLS is plain text: with a
+zero byte in it the connection fails.
+
+`LinkMessage` holds the open photo and the place in it, the settings after each step (some KB), whether a slider is being dragged, and whether the other device should
+take over. The receiver renders from its own original. Only the newest message is sent when the network is slow.
+
+What is followed live is not an edit made here: it is not sent, and leaves no "Edited on two devices" version.
+
+## Rules that protect photos
+
+- Deleting in the app deletes nothing in Immich. Deleted in Immich, the photo stays here and says so.
+- Originals leave a device only after Immich confirmed their checksum at that moment.
+- An upload that breaks off starts that file again; every step can be repeated without a second copy.
+- After a library backup was restored, differences are kept as versions, not written over.
+
+## Tests
+
+`App/StandIn` is a small server in memory that breaks off, refuses and fills up on request. `SyncTests` and `SyncModelTests` run two devices against it, `SyncUITests` the screens,
+`mac/Tests` the helper with the official app if it is installed, with a library made for the test.
+
+To try the helper (debug build) without your own library, start LightCraft with `--control <port>` and a library of its own, and the helper with `LINK_TEST=<folder>`. The
+folder holds `settings.json` (`LinkModel.Settings`), `key` (of a test user) and `port`. Such a run touches neither keychain nor preferences. `kill -USR1` is
+the menu's *Continue on …*.
+
+Known limits: LightCraft on the Mac takes one command per frame, so with its window hidden a live preview there moves only a few times per second. HDR bracket groups, presets and
+LightCraft's own albums do not travel (albums can be made in Immich).

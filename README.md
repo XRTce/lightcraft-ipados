@@ -7,6 +7,9 @@ and raw developer by the ArtCraft team. The ArtCraft team does not make, endorse
 Import from a card, a camera, Files or Photos; cull, develop, mask, merge, export and print, all on the iPad. SwiftUI and UIKit on top,
 LightCraft's Rust engine below, unchanged. In English and German.
 
+With your own [Immich](https://immich.app) server: originals and edits sync in the background, exports go straight into an album to share, and a
+second iPad or LightCraft on a Mac shows live what you edit and carries on with it. How that works: [docs/sync.md](docs/sync.md).
+
 | | |
 |---|---|
 | ![Library](docs/library.jpg) | ![Colour grading](docs/color-grading.jpg) |
