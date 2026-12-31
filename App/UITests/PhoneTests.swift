@@ -65,7 +65,7 @@ final class PhoneTests: XCTestCase {
         XCTAssertTrue(exposure.waitForExistence(timeout: 20))
         let before = exposure.value as? String
         exposure.dragThumb(by: 0.2)
-        XCTAssertTrue(undo.isEnabled)
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         keep("phone-light", both: true)
         undo.tap()
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", before ?? ""), evaluatedWith: exposure)], timeout: 10), .completed)
@@ -94,7 +94,7 @@ final class PhoneTests: XCTestCase {
         keep("phone-crop-square")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["1 × 1"].firstMatch.waitForNonExistence(timeout: 10), "the tool closes")
-        XCTAssertTrue(app.buttons["phone-undo"].firstMatch.isEnabled)
+        XCTAssertTrue(app.buttons["phone-undo"].firstMatch.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         keep("phone-cropped")
     }
 

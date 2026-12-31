@@ -318,8 +318,11 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(cells.count, 4, "the photo stays")
         keep("three-places")
         // opened: the small copy at once, then the original
+        // (it waits at the server until the notice was seen: a slow Mac looks too late otherwise)
+        server.change { $0.holdsOriginals = true }
         cells.matching(NSPredicate(format: "value CONTAINS 'Only in Immich'")).firstMatch.tap()
         XCTAssertTrue(any(app, "offline-notice").waitForExistence(timeout: 30))
+        server.change { $0.holdsOriginals = false }
         XCTAssertTrue(any(app, "offline-notice").waitForNonExistence(timeout: 60))
         app.goBack()
         for _ in 0..<30 where marked("Here and in Immich") < 4 { sleep(1) }
