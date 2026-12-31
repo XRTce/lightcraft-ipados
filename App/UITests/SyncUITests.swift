@@ -198,6 +198,8 @@ final class SyncUITests: XCTestCase {
         field.tap()
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count) + name + "\n")
+        // (the field can be a moment behind the keys, but no letter may be lost)
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in field.value as? String == name }, object: nil)], timeout: 10)
         XCTAssertEqual(field.value as? String, name)
     }
 
