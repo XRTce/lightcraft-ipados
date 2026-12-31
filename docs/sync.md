@@ -28,6 +28,8 @@ A server can have a second address for away from home. From outside, use a VPN o
 
 ### LightCraft on the Mac
 
+Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados/releases/latest); the notes of 0.1.4 show how to set it up, with pictures.
+
 *LightCraft Link* (`mac/`, `scripts/build-mac.sh`) is a small menu bar app of ours beside the official LightCraft, which stays as it is. It talks to it through its own
 `lightcraft-cli mcp`: turn on *Settings › AI Agents* there. It syncs edits both ways, fetches new photos into a folder, and shows or takes over what is open on
 the iPad. It works while LightCraft is open.
