@@ -47,7 +47,8 @@ final class LibraryScaleTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         app.buttons["select"].firstMatch.tap()
-        XCTAssertGreaterThan(sweep(from: 0.7, to: 0.12), 400, "upwards")
+        // (within 80 points of the bar, upright and on its side)
+        XCTAssertGreaterThan(sweep(from: 0.7, to: 0.09), 400, "upwards")
     }
 
     /// From the key press until the next photo is on screen.
