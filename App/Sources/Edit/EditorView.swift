@@ -119,7 +119,7 @@ private struct RunningEditor: ViewModifier {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .task(id: photo) { editor.show(photo) }
             .background { PictureFollower(editor: editor) }
-            .background { LiveFollower(editor: editor) }
+            .background { LiveFollower(photo: editor.photo, part: editor.visiblePart, tool: editor.tool) }
             .onAppear {
                 library.editorAppeared()
                 router.editor = editor

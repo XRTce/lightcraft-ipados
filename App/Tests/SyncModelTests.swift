@@ -375,8 +375,13 @@ struct SyncModelTests {
         let server = try StandInImmich(), pad = try await Device("many", server), (card, files) = try photos(30)
         defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
         for file in files { _ = try await pad.add(file) }
-        server.change { $0.isSlow = true }
+        let last = try #require(try await pad.engine.syncPhotos().map(\.id).max()), name = try #require(files.last).lastPathComponent
+        server.change { ($0.isSlow, $0.passes) = (true, name) }
         try await pad.sync.turnOn(pad.servers.servers[0], present: true)
+        // (the one that is looked at does not wait for the others)
+        pad.sync.opened(last)
+        try await TestMedia.wait { pad.sync.photos[last]?.state == .there }
+        #expect(pad.sync.sentPart > 0 && pad.sync.sentPart < 1)
         try await TestMedia.wait { pad.sync.count(.waiting) == 0 && pad.sync.count(.sending) > 12 }
         server.change { $0.isSlow = false }
         try await pad.settled()

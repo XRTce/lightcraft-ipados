@@ -30,16 +30,52 @@ struct ActivityButton: View {
     @Environment(SyncModel.self) private var sync
     @State private var isOpen = false
 
+    /// Photos on their way to Immich.
+    private var left: Int { (sync.count(.sending) > 0 ? sync.toSend : 0) + sync.outbox.waiting }
+    /// Of all that runs and says how far it is, 0 to 1.
+    private var part: Double? {
+        var parts = library.tasks.filter { !$0.waiting && $0.total > 0 }.map { min(Double($0.done) / Double($0.total), 1) }
+        if sync.count(.sending) > 0 { parts.append(sync.sentPart) }
+        if sync.outbox.waiting > 0 { parts.append(sync.outbox.progress) }
+        return parts.isEmpty ? nil : parts.reduce(0, +) / Double(parts.count)
+    }
+
     var body: some View {
         let count = library.tasks.count + sync.running
         if count > 0 {
             Button { isOpen = true } label: {
-                Label { Text("\(count) running") } icon: { Image(systemName: "progress.indicator").symbolEffect(.variableColor.iterative, isActive: true) }
-                    .labelStyle(.titleAndIcon)
+                ActivityRing(part: part, left: left)
             }
+            .accessibilityLabel(Text("\(count) running"))
+            .accessibilityValue(Text(verbatim: [part?.formatted(.percent.precision(.fractionLength(0))), left > 0 ? counted("^[\(left) photo](inflect: true) left") : nil].compactMap(\.self).joined(separator: ", ")))
             .popover(isPresented: $isOpen) { ActivityList().environment(library).frame(minWidth: 340, idealWidth: 380).presentationCompactAdaptation(.popover) }
             .accessibilityIdentifier("activity")
         }
+    }
+}
+
+/// How far it is: a ring that fills. In it how many photos are left, or a spinner while nobody knows.
+private struct ActivityRing: View {
+    let part: Double?
+    let left: Int
+    @ScaledMetric(relativeTo: .caption) private var size = 32.0
+
+    var body: some View {
+        ZStack {
+            if let part {
+                Circle().stroke(.tertiary, lineWidth: 3)
+                Circle().trim(from: 0, to: max(part, 0.02)).stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                    .animation(.smooth, value: part)
+            }
+            if left > 0 {
+                Text(left, format: .number.notation(.compactName).precision(.significantDigits(1...3)))
+                    .font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+                    .padding(.horizontal, 5)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .frame(width: min(size, 44), height: min(size, 44))
     }
 }
 

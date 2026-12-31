@@ -62,6 +62,9 @@ final class Uploads {
         task.resume()
     }
 
+    /// Before the many that wait already.
+    func hurry(_ id: String) { running[id]?.priority = URLSessionTask.highPriority }
+
     func cancel(where isWanted: (String) -> Bool) {
         for (id, task) in running where isWanted(id) {
             running[id] = nil

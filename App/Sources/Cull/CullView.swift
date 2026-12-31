@@ -40,6 +40,7 @@ struct CullView: View {
             .overlay { if showsHint { CullHint { showsHint = false; hasKeys = true } } }
             .overlay(alignment: .top) { NoticeView() }
             .background { keys }
+            .background { LiveFollower(photo: cull.current) }
             .navigationTitle(title)
             // (beside the buttons three letters of it are left)
             .toolbar(removing: Device.isPhone ? .title : nil)

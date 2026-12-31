@@ -268,21 +268,24 @@ extension Router {
     }
 }
 
-/// Tells the other devices what is open in this window's editor.
+/// Tells the other devices what is open in this window: in the editor, or while going through photos.
 struct LiveFollower: View {
-    let editor: EditorModel
+    let photo: UInt64?
+    var part: Part?
+    var tool = EditTool.adjust
     @Environment(SyncModel.self) private var sync
     @Environment(LibraryModel.self) private var library
     @Environment(Router.self) private var router
 
-    private struct Step: Equatable { let photo: UInt64?; let version: Int; let part: Part?; let tool: EditTool; let isDragging: Bool; let near: Int }
+    // (`asset`: a photo that was not in Immich yet is told once it is)
+    private struct Step: Equatable { let photo: UInt64?; let asset: String?; let version: Int; let part: Part?; let tool: EditTool; let isDragging: Bool; let near: Int }
 
     var body: some View {
         if sync.isOn, router.isKey {
             Color.clear.task(id: Step(
-                photo: editor.photo, version: (editor.photo.map(library.version) ?? 0) + library.steps, part: editor.visiblePart, tool: editor.tool, isDragging: library.isDragging,
+                photo: photo, asset: photo.flatMap { sync.photos[$0]?.asset }, version: (photo.map(library.version) ?? 0) + library.steps, part: part, tool: tool, isDragging: library.isDragging,
                 near: sync.live.near.count)
-            ) { sync.opened(editor) }
+            ) { if let photo { sync.opened(photo, part: part, tool: tool) } }
         }
     }
 }

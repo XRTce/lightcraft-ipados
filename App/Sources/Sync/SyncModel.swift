@@ -116,6 +116,8 @@ final class SyncModel {
     var toCompare: Int { photos.count { $0.value.state == .left && $0.value.sha1 == nil && !unreadable.contains($0.key) } }
 
     @ObservationIgnored private var place: SyncPlace?
+    /// What the person looks at, or looked at last.
+    @ObservationIgnored private var openPhoto: UInt64?
     @ObservationIgnored private(set) var store: SyncStore?
     @ObservationIgnored private(set) var edits: EditSync?
     @ObservationIgnored private var isInFront = true
@@ -695,8 +697,9 @@ final class SyncModel {
         let mayNotSend = settings.onlyWiFi && servers.isCostly
         var seen: Set<UInt64> = [], ready = queued, handed = 0, isFull = false
         while !settings.isPaused, !isFull, handed < 20 {
-            let room = Self.ahead - uploads.count(Self.prefix)
-            let next = photos.filter { $0.value.state == .waiting && !seen.contains($0.key) && !(mayNotSend && $0.value.sha1 != nil) }.keys.sorted().prefix(20)
+            let first = openPhoto.flatMap { photos[$0]?.state == .waiting && !seen.contains($0) ? $0 : nil }
+            let room = max(Self.ahead - uploads.count(Self.prefix), first == nil ? 0 : 1)
+            let next = photos.filter { $0.value.state == .waiting && !seen.contains($0.key) && !(mayNotSend && $0.value.sha1 != nil) }.keys.sorted { ($0 != first ? 1 : 0, $0) < ($1 != first ? 1 : 0, $1) }.prefix(20)
             seen.formUnion(next)
             if room <= 0 || next.isEmpty { break }
             var sums: [(id: String, sha1: Data)] = []
@@ -733,7 +736,7 @@ final class SyncModel {
                             try immich.upload(URL(filePath: path), name: photo.name, sha1: sum, taken: taken, sidecar: sidecar.map { Data($0.utf8) }, body: body)
                         }.value
                         change(id) { $0.state = .sending; $0.tries = ($0.tries ?? 0) + 1 }
-                        uploads.send(upload, made, onlyWiFi: settings.onlyWiFi)
+                        uploads.send(upload, made, onlyWiFi: settings.onlyWiFi, isFirst: id == openPhoto)
                         sent += 1
                         handed += 1
                         ready += photo.bytes
@@ -875,11 +878,17 @@ final class SyncModel {
     }
 
     /// Where the person is in the editor. The devices near hear of it at once, the others by the server.
-    func opened(_ editor: EditorModel) {
-        guard isOn, let photo = editor.photo else { return }
-        guard let asset = photos[photo]?.asset else { return live.tell(nil, isMoving: false) { nil } }
-        let part = editor.visiblePart, name = photos[photo]?.name ?? ""
-        let now = SyncPlace(asset: asset, name: name, x: part?.x, y: part?.y, width: part?.width, height: part?.height, tool: editor.tool.rawValue)
+    func opened(_ photo: UInt64, part: Part? = nil, tool: EditTool = .adjust) {
+        guard isOn else { return }
+        let isNew = openPhoto != photo
+        openPhoto = photo
+        guard let asset = photos[photo]?.asset else {
+            // (the others can show it as soon as it is there, so it goes before the many that wait)
+            if isNew { uploads.hurry("\(Self.prefix)\(photo)"); if photos[photo]?.state == .waiting { go() } }
+            return live.tell(nil, isMoving: false) { nil }
+        }
+        let name = photos[photo]?.name ?? ""
+        let now = SyncPlace(asset: asset, name: name, x: part?.x, y: part?.y, width: part?.width, height: part?.height, tool: tool.rawValue)
         if (place.map { $0.asset != asset || $0.tool != now.tool || $0.x != now.x || $0.width != now.width || $0.y != now.y }) ?? true {
             place = now
             wake(after: 3)
@@ -907,7 +916,11 @@ final class SyncModel {
     func count(_ state: SyncedPhoto.State) -> Int { photos.values.count { $0.state == state } }
     /// How many arrived since there was nothing to send last.
     private(set) var sentCount = 0
-    var sentPart: Double { Double(sentCount) / Double(max(sentCount + toSend, 1)) }
+    var sentPart: Double {
+        // (one that is through still waits for the server to say so)
+        let part = uploads.parts.reduce(0) { $1.key.hasPrefix(Self.prefix) ? $0 + 0.8 * $1.value : $0 }
+        return min((Double(sentCount) + part) / Double(max(sentCount + toSend, 1)), 1)
+    }
     var toSend: Int { count(.waiting) + count(.sending) }
     /// Those iPadOS sends at the moment, and how much of each is through.
     var underWay: [(id: UInt64, name: String, part: Double)] {

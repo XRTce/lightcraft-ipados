@@ -289,6 +289,39 @@ struct AppLibraryTests {
         #expect(info["rating"].double == 2 && info["texts"]["country_code"].string == "DE" && info["texts"]["title"].string == "Lake")
     }
 
+    @Test func theMacGoesAlongFromPhotoToPhoto() async throws {
+        let bench = try await Bench()
+        defer { bench.end() }
+        let immich = try #require(Immich(address: bench.server.address, key: "test-key"))
+        var here: [UInt64] = [], assets: [String] = []
+        for n in 0..<3 {
+            let file = try bench.photo("p\(n)", hue: Double(n) / 4)
+            here.append(try await bench.add(file))
+            assets.append(try await immich.uploadNow(try Data(contentsOf: file), name: "p\(n).jpg"))
+        }
+        let model = bench.model()
+        try await model.round()
+        func active() async throws -> UInt64? { try await bench.driver.run("library.state")["selection"]["active"].double.map(UInt64.init) }
+        for (n, pause) in [(0, 0.0), (1, 0.3), (2, 2.5), (1, 2.5)] {
+            try await Task.sleep(for: .seconds(pause))
+            model.follow(LinkMessage(place: SyncPlace(asset: assets[n], name: "p\(n).jpg", tool: "adjust"), develop: #"{"settings":{},"versions":[]}"#))
+            await model.settle()
+            #expect(try await active() == here[n])
+        }
+
+        // one that is not here yet and takes long to come does not hold up the next
+        let late = try await immich.uploadNow(try Data(contentsOf: try bench.photo("late", hue: 0.9)), name: "late.jpg")
+        bench.server.change { $0.slowAsset = late }
+        model.follow(LinkMessage(place: SyncPlace(asset: late, name: "late.jpg"), develop: #"{"settings":{},"versions":[]}"#))
+        for _ in 0..<100 where !bench.server.read({ $0.requests.contains("GET /assets/\(late)/original") }) { try await Task.sleep(for: .milliseconds(50)) }
+        let start = ContinuousClock.now
+        model.follow(LinkMessage(place: SyncPlace(asset: assets[0], name: "p0.jpg"), develop: #"{"settings":{},"versions":[]}"#))
+        await model.settle()
+        #expect(try await active() == here[0])
+        #expect(ContinuousClock.now - start < .seconds(15), "not only after the other one")
+        #expect(model.problem == nil)
+    }
+
     @Test func theMacShowsWhatTheiPadEditsAndDoesNotTakeItForItsOwn() async throws {
         let bench = try await Bench()
         defer { bench.end() }

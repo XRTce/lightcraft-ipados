@@ -256,6 +256,33 @@ final class SyncUITests: XCTestCase {
 
     /// Asked where to delete: only the original, the photo here, or in Immich too.
     @MainActor
+    func testTheRingShowsHowFarTheUploadsAre() throws {
+        let home = try TestMedia.folder("Ring")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let card = home.appending(path: "Card")
+        try FileManager.default.createDirectory(at: card, withIntermediateDirectories: true)
+        let names = try (0..<4).map { try TestMedia.photo($0, in: card).lastPathComponent }
+        server.change { ($0.isSlow, $0.passes) = (true, names[0]) }
+        let app = launch(["-testLibrary", home.appending(path: "Library").path(percentEncoded: false), "-importFrom", card.path(percentEncoded: false), "-testSync", "YES"], cells: false)
+        XCTAssertTrue(app.buttons["Import 4"].waitForExistence(timeout: 90))
+        app.buttons["import-start"].tap()
+        XCTAssertTrue(app.alerts["Import"].waitForExistence(timeout: 90))
+        app.alerts.buttons["OK"].tap()
+        let ring = app.buttons["activity"].firstMatch
+        if !ring.waitForExistence(timeout: 5) { app.buttons["Show Sidebar"].firstMatch.tap() }
+        XCTAssertTrue(ring.waitForExistence(timeout: 60))
+        wait("three left") { (ring.value as? String)?.contains("3 photos left") == true }
+        XCTAssertEqual((ring.value as? String)?.contains("100"), false, "not full before all are there")
+        keep("activity-ring")
+        ring.tap()
+        XCTAssertTrue(app.staticTexts["Sending originals: 3 photos left"].waitForExistence(timeout: 20))
+        keep("activity-list")
+        app.descendants(matching: .any)["PopoverDismissRegion"].firstMatch.tap()
+        server.change { $0.isSlow = false }
+        XCTAssertTrue(ring.waitForNonExistence(timeout: 60), "gone when all are there")
+    }
+
+    @MainActor
     func testDeletingAsksWhere() throws {
         let home = try TestMedia.folder("Where")
         defer { try? FileManager.default.removeItem(at: home) }

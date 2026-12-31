@@ -379,7 +379,7 @@ final class LinkModel {
 
     /// Get a photo from Immich into the library.
     @discardableResult
-    func fetch(_ asset: String) async throws -> UInt64 {
+    func fetch(_ asset: String, isFollowed: Bool = false) async throws -> UInt64 {
         if let id = links[asset] { return id }
         guard let edits, let store, let immich else { throw AppDriver.Failure.closed }
         isFetching = true
@@ -393,7 +393,10 @@ final class LinkModel {
         let file = URL(filePath: settings.folder).appending(path: String(asset.prefix(8))).appending(path: name.isEmpty || name.hasPrefix(".") ? "\(asset).jpg" : name)
         if (try? await Task.detached(operation: { try file.sha1() }).value) != details.sha1 {
             try? FileManager.default.removeItem(at: file)
-            try await immich.download(asset, to: file)
+            let work = Task { try await immich.download(asset, to: file) }
+            if isFollowed { loading = (asset, work) }
+            defer { if isFollowed { loading = nil } }
+            try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
         }
         let selection = try await app.run("library.state")["selection"]
         let done = try await app.run("library.import", ["paths": [.string(file.path(percentEncoded: false))], "mode": "add"])
@@ -416,6 +419,8 @@ final class LinkModel {
 
     @ObservationIgnored private var next: LinkMessage?
     @ObservationIgnored private var following: Task<Void, Never>?
+    /// The original that has to come before the photo open there can be shown.
+    @ObservationIgnored private var loading: (asset: String, work: Task<Void, any Error>)?
     /// The photo a drag on the iPad is being shown on.
     @ObservationIgnored private var dragged: UInt64?
     /// What kind of device is followed.
@@ -439,11 +444,17 @@ final class LinkModel {
         if message.develop == nil, let next, next.place?.asset == message.place?.asset { message.develop = next.develop }
         message.goesOn = message.goesOn || next?.goesOn == true
         next = message
+        // (they went on to another photo: the one before no longer keeps this Mac from showing it)
+        if let loading, loading.asset != message.place?.asset { loading.work.cancel() }
         guard following == nil else { return }
         following = Task {
             while let now = next {
                 next = nil
-                do { try await show(now) } catch { problem = error.localizedDescription }
+                do { try await show(now) } catch {
+                    // (left behind, see above)
+                    if let next, next.place?.asset != now.place?.asset { continue }
+                    problem = error.localizedDescription
+                }
             }
             following = nil
         }
@@ -453,7 +464,7 @@ final class LinkModel {
 
     private func show(_ message: LinkMessage) async throws {
         guard let place = message.place, let store else { return }
-        let photo = try await fetch(place.asset), id = JSON(Int(photo))
+        let photo = try await fetch(place.asset, isFollowed: true), id = JSON(Int(photo))
         if shown?.asset != place.asset {
             if dragged != nil { try await app.run("develop.endInteraction"); dragged = nil }
             try await app.run("library.select", ["ids": [id]])

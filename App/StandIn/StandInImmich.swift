@@ -29,6 +29,10 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         var requests: [String] = []
         /// Lets photos wait for an answer, but not the sync's own pictures.
         var isSlow = false
+        /// But this one, by its name.
+        var passes: String?
+        /// The original of this one takes long.
+        var slowAsset: String?
         /// Made by a sign-in: what they are, by their secret.
         var keys: [String: Key] = [:]
         /// Sign-ins that go on, by their token.
@@ -102,7 +106,8 @@ nonisolated final class StandInImmich: @unchecked Sendable {
 
     private func reply(_ connection: NWConnection, _ request: Request) {
         let line = "\(request.method) \(request.path.replacing("/api", with: "", maxReplacements: 1))"
-        if state.isSlow, line == "POST /assets", request.body.range(of: Data("IMG_".utf8)) != nil { return queue.asyncAfter(deadline: .now() + 0.2) { self.reply(connection, request) } }
+        if state.isSlow, line == "POST /assets", request.body.range(of: Data("IMG_".utf8)) != nil, state.passes.map({ request.body.range(of: Data($0.utf8)) == nil }) ?? true { return queue.asyncAfter(deadline: .now() + 0.2) { self.reply(connection, request) } }
+        if let slow = state.slowAsset, line == "GET /assets/\(slow)/original" { state.requests.append(line); return queue.asyncAfter(deadline: .now() + 20) { connection.cancel() } }
         state.requests.append(line)
         var (status, answer): (Int, Any)
         if let i = state.failures.firstIndex(where: { line.hasPrefix($0.request) }) {

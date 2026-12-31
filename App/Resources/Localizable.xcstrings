@@ -110,6 +110,28 @@
         }
       }
     },
+    "^[%lld photo](inflect: true) left" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "noch %lld Foto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "noch %lld Fotos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "^[%lld photo](inflect: true) not in Immich: deleted here means deleted." : {
       "localizations" : {
         "de" : {
