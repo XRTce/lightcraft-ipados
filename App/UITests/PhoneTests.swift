@@ -24,8 +24,13 @@ final class PhoneTests: XCTestCase {
     private func openPhoto(_ app: XCUIApplication) {
         let cell = any(app, "photo-cell")
         XCTAssertTrue(cell.waitForExistence(timeout: 90))
-        cell.tap()
-        XCTAssertTrue(app.buttons["phone-light"].firstMatch.waitForExistence(timeout: 60))
+        // (on a slow Mac the first tap after the start can be lost)
+        let light = app.buttons["phone-light"].firstMatch
+        for _ in 0..<3 where !light.exists {
+            cell.tap()
+            _ = light.waitForExistence(timeout: 30)
+        }
+        XCTAssertTrue(light.exists)
     }
     @MainActor
     private func tool(_ app: XCUIApplication, _ id: String) {

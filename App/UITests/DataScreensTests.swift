@@ -327,8 +327,8 @@ final class DataScreensTests: XCTestCase {
 
         key.tap()
         key.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "test-key")
-        app.reveal(app.buttons["Connect"])
-        app.buttons["Connect"].tap()
+        // (by the key “Go”: where the button is, the form can move under the finger as the keyboard comes back)
+        key.typeText("\n")
         XCTAssertTrue(problem.waitForNonExistence(timeout: 30))
         let row = any(app, "server")
         tap(row)

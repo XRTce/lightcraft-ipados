@@ -323,7 +323,11 @@ final class LibraryActionsTests: XCTestCase {
         keep("album-menu")
         let delete = app.buttons.matching(NSPredicate(format: "label IN {'Delete Album', 'Delete Folder'}")).firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
-        delete.tap()
+        // (a tap while the menu still opens is lost)
+        for _ in 0..<3 where delete.exists {
+            delete.tap()
+            _ = delete.waitForNonExistence(timeout: 10)
+        }
         XCTAssertTrue(app.descendants(matching: .any)[name].firstMatch.waitForNonExistence(timeout: 10))
         // (beside the sidebar of an upright iPad mini, the system puts it into a menu of its own)
         if !app.buttons["more"].firstMatch.exists { app.navigationBars.buttons["TopOverflowBarButtonItem"].firstMatch.tap() }

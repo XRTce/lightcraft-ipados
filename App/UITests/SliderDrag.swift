@@ -83,7 +83,8 @@ extension XCUIApplication {
         for _ in 0..<15 where !(element.exists && element.isHittable) {
             // (iPadOS 26 calls a list not hittable when a control lies in its middle: then the last one is in front)
             let lists = collectionViews.allElementsBoundByIndex
-            guard let list = lists.last(where: \.isHittable) ?? lists.last else { return }
+            // (and the grid behind a sheet hittable: it counts only where it is the last)
+            guard let list = lists.last(where: { $0.isHittable && $0.identifier != "photo-grid" }) ?? lists.last else { return }
             // (a drag that ends at rest: a swipe runs on and passes rows in a small window)
             let (from, to) = down ? (0.3, 0.8) : (0.8, 0.3)
             list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: from)).press(
