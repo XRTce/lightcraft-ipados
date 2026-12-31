@@ -33,7 +33,7 @@ struct DenoiseModelsView: View {
                 Section {
                     ForEach(models) { row($0) }
                     if models.isEmpty {
-                        Text(hasLibraryFolder ? "No models are offered." : "Models need a library on this iPad. The demo library has none.").foregroundStyle(.secondary)
+                        Text(hasLibraryFolder ? "No models are offered." : "Models need a library on this device. The demo library has none.").foregroundStyle(.secondary)
                     }
                 } footer: {
                     Text("Without a model, photos are denoised with the built-in method.").foregroundStyle(Design.quiet)

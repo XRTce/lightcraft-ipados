@@ -214,6 +214,108 @@ struct SyncModelTests {
         #expect(try await exporter.run([ids[2]], [job], to: folder).files.count == 1 && isHere(2))
     }
 
+    /// Put there by another app, as Immich's own on a phone.
+    private func foreign(_ file: URL, _ server: StandInImmich, name: String? = nil) async throws -> String {
+        try await #require(Immich(address: server.address, key: "test-key")).uploadNow(Data(contentsOf: file), name: name ?? file.lastPathComponent)
+    }
+
+    @Test func aLibraryThatIsInImmichAlreadyComesHereOnceWithItsStars() async throws {
+        let server = try StandInImmich(), pad = try await Device("h", server), (card, files) = try photos(4)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        // here: the first one, under another name than there
+        let own = try await pad.add(files[0])
+        let same = try await foreign(files[0], server, name: "phone.jpg"), starred = try await foreign(files[1], server), trashed = try await foreign(files[2], server)
+        server.change { $0.assets[starred]?.rating = 4; $0.assets[starred]?.caption = "Pier"; $0.assets[trashed]?.isTrashed = true }
+        let broken = try await #require(Immich(address: server.address, key: "test-key")).uploadNow(Data("no photo".utf8), name: "broken.jpg")
+        try await pad.turnOn(present: false)
+        try await TestMedia.wait { pad.sync.photos[own]?.state == .there }
+        #expect(pad.sync.photos[own]?.asset == same, "what is here already is found by its content, and not sent")
+        #expect(try await pad.sync.elsewhere().isEmpty)
+        #expect(try await Set(pad.sync.elsewhere(true)) == [starred, broken])
+
+        try await pad.engine.run(.rate(2, [own]))
+        let undo = try await pad.engine.history().undo
+        pad.sync.settings.gets = .everything
+        try await TestMedia.wait { pad.sync.photos.values.contains { $0.asset == starred && $0.isFreed == true } && pad.sync.refused[broken] != nil }
+        let new = try #require(pad.sync.photos.first { $0.value.asset == starred }?.key), info = try #require(try await pad.engine.syncInfo(new))
+        #expect(info.contains("\"rating\":4") && info.contains("Pier"), "\(info)")
+        #expect(try await pad.engine.history().undo == undo, "undo is for what the person did")
+        #expect(pad.sync.photos.count == 2)
+
+        // deleted here: it stays there, and does not come back by itself
+        try await pad.engine.run(.delete([new]))
+        try await TestMedia.wait { pad.sync.photos[new] == nil }
+        pad.sync.getRefused()
+        try await TestMedia.wait { pad.sync.refused[broken] != nil }
+        #expect(pad.sync.photos.count == 1 && server.read { $0.assets[starred]?.isTrashed } == false)
+        #expect(try await pad.sync.elsewhere(true).contains(starred), "the person can get it again")
+        let again = try await pad.sync.fetch(starred)
+        #expect(pad.sync.photos[again]?.state == .there)
+    }
+
+    @Test func anOriginalThatIsOnlyInImmichIsNotForgotten() async throws {
+        let server = try StandInImmich(), pad = try await Device("i", server), (card, files) = try photos(2)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        let id = try await pad.add(files[0]), other = try await pad.add(files[1])
+        try await pad.turnOn()
+        #expect(try await pad.sync.free([id]).isEmpty)
+        let path = try #require(try await pad.engine.syncPhotos().first { $0.id == id }?.path)
+        func isHere() -> Bool { FileManager.default.fileExists(atPath: path) }
+
+        // deleted, and back from Recently Deleted
+        try await pad.engine.run(.delete([id]))
+        try await TestMedia.wait { pad.sync.photos[id] == nil }
+        try await pad.engine.run(Call("photo.restore", ["ids": JSON([id])]))
+        try await TestMedia.wait { pad.sync.photos[id]?.state == .there }
+        #expect(pad.sync.isFreed(id))
+
+        // the list of what is where is lost, as with a backup on a new iPad
+        let store = try #require(pad.sync.store)
+        try store.removeAll("photo")
+        try store.removeAll("asset")
+        pad.restart()
+        pad.sync.settings.server = server.address
+        try await TestMedia.wait { pad.sync.photos[id]?.state == .there && pad.sync.photos[other]?.state == .there }
+        #expect(pad.sync.isFreed(id) && !pad.sync.isFreed(other))
+
+        // somebody puts it into the trash there: that is said, and it can still be got
+        let asset = try #require(pad.sync.photos[id]?.asset)
+        server.change { $0.assets[asset]?.isTrashed = true }
+        try await pad.sync.look()
+        #expect(pad.sync.atRisk == [id])
+        try await pad.sync.bringBack([id])
+        #expect(isHere() && FileManager.default.contentsEqual(atPath: path, andPath: files[0].path(percentEncoded: false)) && pad.sync.atRisk.isEmpty)
+        #expect(server.read { $0.assets.values.filter { $0.name.hasPrefix("IMG") }.count } == 2, "nothing was sent twice")
+    }
+
+    @Test func aRestoredBackupKeepsWhatIsOnlyInImmichAndWhatWasNotToBeSent() async throws {
+        let server = try StandInImmich(), pad = try await Device("j", server), (card, files) = try photos(3), drive = try TestMedia.folder("Drive")
+        defer { server.stop(); pad.remove(); for folder in [card, drive] { try? FileManager.default.removeItem(at: folder) } }
+        let left = try await pad.add(files[0])
+        try await pad.turnOn(present: false)
+        let sent = try await pad.add(files[1]), freed = try await pad.add(files[2])
+        try await TestMedia.wait { pad.sync.photos[freed]?.state == .there && pad.sync.photos[sent]?.state == .there }
+        _ = try await pad.sync.free([freed])
+        _ = try await pad.engine.backUp(to: drive)
+        // after the backup: a copy, which the restored library does not have
+        let copy = try await pad.engine.takeCopy(of: sent, name: "Later")
+        try await TestMedia.wait { pad.sync.go(); return server.read { $0.assets.values.contains { $0.metadata.keys.contains { $0.contains(".copy.") && $0.hasSuffix(".info") } } } }
+
+        await pad.library.restoring?()
+        _ = try await pad.engine.restoreBackup(from: drive)
+        pad.library.restored?()
+        for _ in 0..<150 where try await !pad.engine.syncPhotos().contains(where: { $0.copyOf == sent }) { pad.sync.go(); try await Task.sleep(for: .milliseconds(100)) }
+        #expect(try await pad.engine.syncPhotos().contains { $0.copyOf == sent && $0.copyName == "Later" }, "it comes back (it was \(copy))")
+        let asset = try #require(pad.sync.photos[sent]?.asset), metadata = try await #require(Immich(address: server.address, key: "test-key")).metadata(asset)
+        #expect(SyncRecord.copies(in: metadata).allSatisfy { SyncRecord(SyncRecord.key(.info, copy: $0), in: metadata)?.payload.isEmpty == false }, "and is not taken from the others")
+        pad.restart()
+        pad.sync.settings.server = server.address
+        try await pad.settled()
+        try await TestMedia.wait { pad.sync.photos[freed]?.state == .there }
+        #expect(pad.sync.isFreed(freed) && pad.sync.photos[left]?.state == .left && pad.sync.photos[sent]?.state == .there)
+        #expect(server.read { $0.assets.values.filter { $0.name.hasPrefix("IMG") }.count } == 2)
+    }
+
     @Test func aKeysNameHasNoByteThatEndsItEarly() {
         // (SHA-1 of the number's bytes: some begin with a zero among the first ones)
         for n in 0..<2000 { #expect(DirectLink.name(of: Data("\(n)".utf8)).allSatisfy { $0 > 32 && $0 < 127 }) }
@@ -254,6 +356,41 @@ struct SyncModelTests {
         a.meet("b\(id)", at: b.port!)
         try await TestMedia.wait { a.connected.count == 1 && b.connected.count == 1 }
         try await TestMedia.wait { got.last?.place?.asset == "again" }
+    }
+
+    /// Nothing that is tapped on a remote is lost or out of order; only a slider's steps are left out. An earlier version is not disturbed.
+    @Test func whatARemoteAsksForArrivesInOrder() async throws {
+        let id = UUID().uuidString.prefix(6), own = LinkKey.own.publicKey
+        let phone = DirectLink(me: "p\(id)", isAlone: true), pad = DirectLink(me: "q\(id)", isAlone: true)
+        defer { phone.stop(); pad.stop() }
+        var asked: [LinkAsk] = [], told: [LinkMessage] = []
+        pad.received = { _, message in asked += message.asks ?? [] }
+        phone.received = { _, message in told.append(message) }
+        phone.use(["q\(id)": own])
+        pad.use(["p\(id)": own])
+        try await TestMedia.wait { pad.port ?? 0 > 0 }
+        phone.meet("q\(id)", at: pad.port!)
+        try await TestMedia.wait { phone.connected.count == 1 && pad.connected.count == 1 }
+        func ask(_ what: String, _ name: String? = nil, _ value: Double? = nil) { phone.ask(LinkAsk(what, name, value), of: "q\(id)") }
+        ask(LinkAsk.watch, nil, 800)
+        for _ in 0..<5 { ask(LinkAsk.step, nil, 1) }
+        ask(LinkAsk.hold)
+        for value in 0..<200 { ask(LinkAsk.set, "light.exposure", Double(value)) }
+        ask(LinkAsk.letGo)
+        try await TestMedia.wait { asked.last?.what == LinkAsk.letGo }
+        #expect(asked.count { $0.what == LinkAsk.step } == 5)
+        #expect(asked.dropLast().last == LinkAsk(LinkAsk.set, "light.exposure", 199) && asked.count < 200)
+
+        // the picture is kept until it is sent, also when newer words come after it
+        let picture = Data(repeating: 7, count: 2_000_000)
+        pad.send(LinkMessage(remote: LinkRemote(name: "a")))
+        pad.send(LinkMessage(remote: LinkRemote(name: "a"), picture: picture))
+        pad.send(LinkMessage(remote: LinkRemote(name: "a", rating: 3)))
+        try await TestMedia.wait { told.last?.remote?.rating == 3 }
+        #expect(told.contains { $0.picture == picture })
+        // (what a device without remote control sends, and what one that knows more may send)
+        let old = try JSONDecoder().decode(LinkMessage.self, from: Data(#"{"isMoving":false,"goesOn":true,"later":[1]}"#.utf8))
+        #expect(old.goesOn && old.asks == nil && old.remote == nil)
     }
 
     @Test func aNewSignInGoesOnWithWhatTheOldKeyLeft() async throws {

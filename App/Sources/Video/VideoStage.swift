@@ -76,7 +76,7 @@ struct VideoStage: View {
             }
             let asset = AVURLAsset(url: file)
             guard try await asset.load(.isPlayable) else {
-                problem = String(localized: "iPadOS can't play this kind of video.")
+                problem = String(localized: "This kind of video can't be played here.")
                 return
             }
             let duration = try await asset.load(.duration).seconds

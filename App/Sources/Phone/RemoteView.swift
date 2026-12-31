@@ -56,7 +56,7 @@ struct RemoteView: View {
                     ? "Open LightCraft on your iPad, or LightCraft with LightCraft Link on your Mac, on the same Wi-Fi and with the same Immich account."
                     : "Live Preview Nearby is turned off in the sync settings.")
             } actions: {
-                NavigationLink("Sync Settings") { SyncView() }.buttonStyle(.glass)
+                NavigationLink("Open Sync Settings") { SyncView() }.buttonStyle(.glass)
             }
         } else {
             ContentUnavailableView {

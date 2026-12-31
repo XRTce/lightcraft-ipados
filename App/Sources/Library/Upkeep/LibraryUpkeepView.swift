@@ -42,7 +42,7 @@ struct LibraryUpkeepView: View {
             Section {
                 Toggle("Add Photos from “New Photos”", isOn: $watches).accessibilityIdentifier("upkeep-watch")
             } footer: {
-                Text("Photos you put into this folder, in the Files app under On My iPad › LightCraft, join the library while LightCraft is open. They stay in the folder.").foregroundStyle(Design.quiet)
+                Text("Photos you put into this folder, in the Files app under On My \(Device.kind) › LightCraft, join the library while LightCraft is open. They stay in the folder.").foregroundStyle(Design.quiet)
             }
         }
         .disabled(working != nil)

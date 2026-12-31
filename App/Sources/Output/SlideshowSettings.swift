@@ -113,7 +113,7 @@ private struct SlideshowSharing: View {
                 Button("Share as Video") { export("video", "Slideshow.mp4") }
             }
         } footer: {
-            Text("Videos are AV1. iPads with an M3, M4 or A17 Pro chip and later play them; older ones may not.").foregroundStyle(Design.quiet)
+            Text("Videos are AV1. iPads and iPhones with an M3, M4 or A17 Pro chip and later play them; older ones may not.").foregroundStyle(Design.quiet)
         }
         .sheet(item: $shared) { shared in ShareSheet(files: shared.files).onDisappear { Staging.remove(shared.folder) } }
     }

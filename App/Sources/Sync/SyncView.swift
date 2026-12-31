@@ -37,6 +37,30 @@ struct SyncView: View {
                     Text("In the archive they don't show in Immich's timeline, so that it has your finished pictures only.").foregroundStyle(Design.quiet)
                 }
                 Section {
+                    Picker("Get Photos", selection: $sync.settings.gets) {
+                        Text("Only Those I Choose").tag(SyncSettings.Gets?.none)
+                        Text("From My Other Devices").tag(SyncSettings.Gets?.some(.devices))
+                        Text("Everything in Immich").tag(SyncSettings.Gets?.some(.everything))
+                    }
+                    .accessibilityIdentifier("sync-gets")
+                    if sync.settings.gets != nil {
+                        Toggle("Keep Their Originals Here Too", isOn: Binding { sync.settings.getsOriginals == true } set: { sync.settings.getsOriginals = $0 }).accessibilityIdentifier("sync-gets-originals")
+                        if sync.toGet > 0 { LabeledContent("Still to Get") { Text(sync.toGet, format: .number).monospacedDigit().foregroundStyle(Design.quiet) }.accessibilityIdentifier("sync-to-get") }
+                        if let why = sync.getProblem { Label(why, systemImage: "exclamationmark.triangle").font(.footnote) }
+                        if !sync.refused.isEmpty {
+                            VStack(alignment: .leading) {
+                                Text(counted("^[\(sync.refused.count) photo](inflect: true) could not be got"))
+                                ForEach(Array(Set(sync.refused.values)).sorted().prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote) }
+                                Button("Try Again") { sync.getRefused() }.buttonStyle(.borderless).frame(minHeight: Design.row)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Photos from Immich").foregroundStyle(Design.quiet)
+                } footer: {
+                    Text("They come while the app is open, with their edits, and the newest first. Without originals, a small copy to edit stays here and exports fetch the original. What you delete here does not come back by itself.").foregroundStyle(Design.quiet)
+                }
+                Section {
                     Toggle("Live Preview Nearby", isOn: $sync.settings.isLinked)
                     if sync.settings.isLinked {
                         Toggle("Remote Control", isOn: Binding { sync.settings.isControllable ?? true } set: { sync.settings.isControllable = $0 }).accessibilityIdentifier("sync-controllable")
@@ -60,7 +84,7 @@ struct SyncView: View {
                             .font(.footnote).accessibilityIdentifier("sync-none-near")
                     }
                 } header: {
-                    Text("This iPad and Other Devices").foregroundStyle(Design.quiet)
+                    Text("This Device and Other Devices").foregroundStyle(Design.quiet)
                 } footer: {
                     Text("The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and does not go through the server. Immich is still needed: the devices find each other there.").foregroundStyle(Design.quiet)
                 }
@@ -69,7 +93,7 @@ struct SyncView: View {
                         .confirmationDialog("Turn Off Sync?", isPresented: $turningOff, titleVisibility: .visible) {
                             Button("Turn Off") { sync.turnOff() }
                         } message: {
-                            Text("All photos and edits stay here and on the server. Changes from now on stay on this iPad.")
+                            Text("All photos and edits stay here and on the server. Changes from now on stay on this device.")
                         }
                 } footer: {
                     Text("Immich alone is no backup: edits lie in its database, originals in its folders, and both need to be backed up. Keep the library's own backup too.").foregroundStyle(Design.quiet)
@@ -90,7 +114,7 @@ struct SyncView: View {
                     }
                     Button("Sign In to Immich…", systemImage: "person.badge.key") { adding = true }.accessibilityIdentifier("sync-sign-in")
                 } footer: {
-                    Text("Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
+                    Text("Photos are always imported to this device first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
                 }
             }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").accessibilityIdentifier("sync-problem") }
@@ -107,6 +131,23 @@ struct SyncView: View {
         if let problem = sync.problem { Label(problem, systemImage: "wifi.exclamationmark").font(.footnote).accessibilityIdentifier("sync-trouble") }
         if sync.needsKey || !sync.missingRights.isEmpty { Button("Sign In Again…", systemImage: "person.badge.key") { again = server }.accessibilityIdentifier("sync-again") }
         LabeledContent("In Immich") { Text(sync.count(.there), format: .number).foregroundStyle(Design.quiet) }.accessibilityIdentifier("sync-there")
+        if sync.toCompare > 0 { LabeledContent("To Compare with Immich") { Text(sync.toCompare, format: .number).monospacedDigit().foregroundStyle(Design.quiet) } }
+        let atRisk = sync.atRisk
+        if !atRisk.isEmpty {
+            VStack(alignment: .leading) {
+                Label(counted("^[\(atRisk.count) original](inflect: true) not on this device, and in Immich's trash or deleted there"), systemImage: "exclamationmark.triangle.fill")
+                Text("Immich empties its trash after a while. Download them now, or put them back in Immich.").font(.footnote)
+                Button("Download the Originals") { Task { await library.report { try await sync.bringBack(atRisk) } } }.buttonStyle(.borderless).frame(minHeight: Design.row)
+            }
+            .accessibilityIdentifier("sync-at-risk")
+        }
+        if !sync.troubles.isEmpty {
+            VStack(alignment: .leading) {
+                Text(counted("The edits of ^[\(sync.troubles.count) photo](inflect: true) could not be synced"))
+                ForEach(Array(Set(sync.troubles.values)).sorted().prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote) }
+                Button("Try Again") { sync.retryAll() }.buttonStyle(.borderless).frame(minHeight: Design.row)
+            }
+        }
         let waiting = sync.count(.waiting) + sync.count(.sending)
         if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit().foregroundStyle(Design.quiet) } }
         let failed = sync.photos.values.filter { $0.state == .failed }
@@ -118,7 +159,7 @@ struct SyncView: View {
             }
         }
         if let version = sync.needsUpdate {
-            Label("Some photos were edited with LightCraft \(version) and have settings this version does not know. Changes to them stay on this iPad until you update the app.", systemImage: "arrow.down.app").font(.footnote)
+            Label("Some photos were edited with LightCraft \(version) and have settings this version does not know. Changes to them stay on this device until you update the app.", systemImage: "arrow.down.app").font(.footnote)
         }
         if !sync.missingRights.isEmpty { Label("The API key lacks: \(sync.missingRights.joined(separator: ", "))", systemImage: "key").font(.footnote) }
     }
@@ -229,7 +270,7 @@ nonisolated enum SyncText {
         case .failed: String(localized: "Could not be sent")
         case .trashed: String(localized: "In Immich's trash")
         case .gone: String(localized: "No longer in Immich")
-        case .left, nil: String(localized: "Only on this iPad")
+        case .left, nil: String(localized: "Only on this device")
         }
     }
 

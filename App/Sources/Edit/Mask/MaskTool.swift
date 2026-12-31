@@ -198,9 +198,9 @@ final class MaskTool {
             guard photo == editor.photo else { return }
             if kind == .subject || kind == .background {
                 library.run(.addMask(kind, op: op))
-                note = String(localized: "This iPad can't recognize subjects, so it was estimated. Check its edge, and correct it with the brush.")
+                note = String(localized: "This device can't recognize subjects, so it was estimated. Check its edge, and correct it with the brush.")
             } else {
-                note = String(localized: "This iPad can't recognize that: \(error.localizedDescription)")
+                note = String(localized: "This device can't recognize that: \(error.localizedDescription)")
             }
             return
         }
@@ -210,7 +210,7 @@ final class MaskTool {
     }
 
     private static var noModel: String {
-        String(localized: "iPadOS could not load its model for tapped objects, so only what stands out is found. Check the internet connection and try again.")
+        String(localized: "The system could not load its model for tapped objects, so only what stands out is found. Check the internet connection and try again.")
     }
     /// The last tap had to do without the model.
     @ObservationIgnored private var lacksModel = false

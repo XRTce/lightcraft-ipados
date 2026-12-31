@@ -365,6 +365,37 @@ struct AppLibraryTests {
         #expect(model.problem == nil)
     }
 
+    @Test func wholeLibrariesGoBothWaysWithoutTheOnesThatWereDeleted() async throws {
+        let bench = try await Bench()
+        defer { bench.end() }
+        let immich = try #require(Immich(address: bench.server.address, key: "test-key"))
+        let own = try await bench.add(bench.photo("mine", hue: 0.1)), model = bench.model()
+        func there(_ name: String, _ hue: Double) async throws -> String { try await immich.uploadNow(Data(contentsOf: bench.photo(name, hue: hue)), name: "\(name).jpg") }
+        let phone = try await there("phone", 0.4), trashed = try await there("trashed", 0.5), pad = try await there("pad", 0.6)
+        bench.server.change { $0.assets[trashed]?.isTrashed = true }
+        let (_, sync) = try await bench.pad([5: pad, 6: UUID().uuidString.lowercased()])
+        try await sync.list()
+
+        // (nothing but edits unless it is asked for)
+        try await model.round()
+        #expect(model.missing == [pad] && model.unsent == 1)
+        #expect(bench.server.read { $0.named("mine.jpg").isEmpty })
+        (model.settings.getsAll, model.settings.getsForeign, model.settings.sendsAll) = (true, true, true)
+        try await model.round()
+        try await model.round()
+        let names = try await bench.driver.tool("query_photos", ["filter": [:], "limit": 100, "offset": 0])["photos"].array.compactMap { $0["path"].string.map { URL(filePath: $0).lastPathComponent } }.sorted()
+        #expect(names == ["mine.jpg", "pad.jpg", "phone.jpg"], "neither the trash, nor what is gone, nor the sync's own pictures")
+        #expect(bench.server.read { $0.named("mine.jpg").count } == 1 && model.unsent == 0 && model.missing.isEmpty && model.stuck.isEmpty)
+
+        // deleted on this Mac: it stays there, and does not come back
+        let id = try #require(try await AppLibrary(app: bench.driver, store: try SyncStore(bench.home.appending(path: "look.db"))).all().first { $0.path.hasSuffix("phone.jpg") }?.entry.id)
+        try await bench.driver.run("photo.delete", ["ids": [JSON(Int(id))]])
+        try await model.round()
+        try await model.round()
+        #expect(model.missing.isEmpty && bench.server.read { $0.assets[phone]?.isTrashed } == false)
+        #expect(try await AppLibrary(app: bench.driver, store: try SyncStore(bench.home.appending(path: "look.db"))).all().contains { $0.entry.id == own })
+    }
+
     @Test func aClosedAppIsToldAndFoundAgain() async throws {
         let driver = AppDriver(app: try #require(Bench.app), port: 9)
         defer { driver.close() }

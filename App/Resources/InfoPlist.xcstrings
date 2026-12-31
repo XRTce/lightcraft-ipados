@@ -64,7 +64,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LightCraft importiert Fotos von einer Kamera, die du mit einem Kabel verbindest. Die Kameras des iPad verwendet es nicht."
+            "value" : "LightCraft importiert Fotos von einer Kamera, die du mit einem Kabel verbindest. Die eigenen Kameras des Geräts verwendet es nicht."
           }
         }
       }

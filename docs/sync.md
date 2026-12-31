@@ -13,9 +13,20 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
 3. Edits, stars, flags, labels, texts, versions and virtual copies travel by themselves. If two devices changed the same photo, the newer edit shows and
    the other one is kept as a version, "Edited on …".
    Presets, albums, folders, smart albums and changed HDR brackets are the same on all devices too.
+   *Settings › Sync › Get Photos* brings them by themselves: those of your other devices, or everything in Immich, such as the library you
+   have there already. Small copies to edit, or with their originals.
 4. *Export › Immich* puts finished pictures into a new or existing album. They wait in the *Outbox* until the server has them.
 5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
    devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
+
+6. An iPhone is also a **remote control**. Its *Remote* tab lists the devices on this Wi-Fi and shows the photo that is open there. Swipe or tap to step on, rate, flag, undo,
+   and move the most important sliders; the photo itself does not have to be on the iPhone. *Continue Here* takes it over. To forbid it on a device, turn off
+   *Settings › Sync › Remote Control*, or *Remote Control by the iPhone* in the menu of *LightCraft Link*. Both devices need sync turned on once, with the same account, and version 0.2 or newer.
+
+**Libraries that exist already** are put together, not doubled. Photos are the same when their bytes are the same, whatever their names. With *Only New Ones*,
+photos that were here before are not sent, but those Immich has already are found and their edits travel. A photo deleted on one device stays in Immich
+and on the others, and does not come back by itself; *In Immich* still lists it. If originals that are only in Immich lie in its trash, *Settings › Sync* says so and can
+download them.
 
 **Immich is no backup by itself.** Edits lie in its database, originals in its folders; both need backing up.
 
@@ -47,7 +58,9 @@ Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados
 *LightCraft Link* (`mac/`, `scripts/build-mac.sh`) is a small menu bar app of ours beside the official LightCraft, which stays as it is. It talks to it through its own
 `lightcraft-cli mcp`. For that, LightCraft must be opened from the menu of *LightCraft Link*: *Open LightCraft for Syncing* starts it with `--control` and a free
 port, open to programs on this Mac but not to the network, until it is quit. It syncs edits, presets and albums both ways, fetches new photos into a folder, and shows or takes over what is open on
-the iPad. It works while LightCraft is open.
+the iPad or iPhone. It works while LightCraft is open.
+
+Its menu has *Get All Photos from Immich*, with or without those of other apps, and *Send All Photos to Immich*, for the photos that are only on this Mac. Both are off at first.
 
 - The key lies in the Mac's keychain, under a name of its own for each build. An app without a paid signature would otherwise make macOS ask for the
   password after every update, and "Always Allow" would not last. So **after an update, sign in once more** in its settings.
@@ -99,7 +112,11 @@ their checksum. Each device writes only its own key.
 |---|---|---|
 | board | `device.<id>` | name, kind, which photos changed last with a running number, what is open, the public link key, how often its shelf changed |
 | index | `index.<id>` | the ids of all photos this device linked, 16 bytes each |
+| index | `exports.<id>` | the same for the finished pictures it put there, which are no photos to edit |
 | shelf | `shelf.presets.<id>` `shelf.albums.<id>` `shelf.brackets.<id>` | the presets, albums and brackets this device changed last |
+
+Besides, a device looks at the whole account now and then (`POST /search/metadata`, 1000 photos each): what other apps added, what lies in the trash, what is gone.
+What is still to be read is on disk before the board counts as read, so nothing is missed if the app is ended. A photo the server fails at is passed over, told, and tried again.
 
 One request every few seconds reads the board; only changed photos are fetched. A device that missed too much looks at every photo once. If somebody deletes the
 pictures, they are made again.
@@ -127,7 +144,8 @@ What is followed live is not an edit made here: it is not sent, and leaves no "E
 - Deleting in the app deletes nothing in Immich. Deleted in Immich, the photo stays here and says so.
 - Originals leave a device only after Immich confirmed their checksum at that moment.
 - An upload that breaks off starts that file again; every step can be repeated without a second copy.
-- After a library backup was restored, differences are kept as versions, not written over.
+- After a library backup was restored, differences are kept as versions, not written over. What the backup lacks does not count as deleted.
+- An original that is only in Immich stays known as such: also when its photo is deleted and restored, or the library comes from a backup.
 
 ## Tests
 

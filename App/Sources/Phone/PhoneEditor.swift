@@ -78,6 +78,18 @@ struct PhoneEditor: View {
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
         .overlay(alignment: .top) { OfflineNotice(photo: editor.photo ?? photo) }
         .overlay(alignment: .top) { NoticeView() }
+        .overlay(alignment: .bottom) {
+            // (nobody should change several photos without knowing it)
+            if library.isAutoSyncing, library.state.selection.ids.count > 1 {
+                Button { library.setAutoSync(false) } label: {
+                    Label("Editing \(library.state.selection.ids.count) Together", systemImage: "xmark.circle.fill").font(.subheadline)
+                }
+                .buttonStyle(.glass)
+                .padding(8)
+                .accessibilityHint("Edit only this photo")
+                .accessibilityIdentifier("auto-sync")
+            }
+        }
     }
 
     // MARK: Tools

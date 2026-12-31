@@ -389,6 +389,11 @@ final class Outbox {
 
     func exports(of photo: UInt64, on server: String) -> [Exported] { photo == 0 ? [] : store?.get("exported", "\(server) \(photo)") ?? [] }
 
+    /// Finished pictures of this device on `server`.
+    func exported(on server: String) -> Set<String> {
+        Set((store?.all("exported", as: [Exported].self) ?? [:]).filter { $0.key.hasPrefix(server + " ") }.values.flatMap { $0.map(\.asset) })
+    }
+
     private func remember(_ export: Exported, of photo: UInt64, on server: String, instead old: String?) throws {
         guard photo > 0 else { return }
         var all = exports(of: photo, on: server).filter { $0.asset != export.asset && $0.asset != old }

@@ -71,7 +71,7 @@ struct PlaceSection: View {
         .confirmationDialog("Download Place Names?", isPresented: $asksToDownload, titleVisibility: .visible) {
             Button("Download") { Task { await download() } }
         } message: {
-            Text("The list of towns (3 MB, from GeoNames, CC BY 4.0) is kept on this iPad. Your photos and where they were taken are not sent anywhere.")
+            Text("The list of towns (3 MB, from GeoNames, CC BY 4.0) is kept on this device. Your photos and where they were taken are not sent anywhere.")
         }
     }
 

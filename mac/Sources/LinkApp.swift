@@ -82,7 +82,17 @@ private struct LinkMenu: View {
         Toggle("Show Live What Other Devices Edit", isOn: $model.settings.follows)
         Toggle("Remote Control by the iPhone", isOn: Binding { model.settings.isControllable ?? true } set: { model.settings.isControllable = $0 })
         Toggle("Get All Photos from Immich", isOn: $model.settings.getsAll)
+        if model.settings.getsAll { Toggle("Also Photos from Other Apps", isOn: Binding { model.settings.getsForeign == true } set: { model.settings.getsForeign = $0 }) }
         if !model.missing.isEmpty { Text("\(model.missing.count) photos are only in Immich") }
+        Toggle("Send All Photos to Immich", isOn: Binding { model.settings.sendsAll == true } set: { model.settings.sendsAll = $0 })
+        if model.unsent > 0 { Text("\(model.unsent) photos are only on this Mac") }
+        let failed = model.stuck.count + model.troubles.count
+        if failed > 0 {
+            Menu("\(failed) photos could not be synced") {
+                ForEach(Array(Set(model.stuck.values).union(model.troubles.values)).sorted().prefix(5), id: \.self) { Text($0) }
+                Button("Try Again") { model.retry() }
+            }
+        }
         Divider()
         Button("Settings…") { showSettings() }.keyboardShortcut(",")
         Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
@@ -128,7 +138,7 @@ private struct LinkSettings: View {
             } footer: {
                 VStack(alignment: .leading) {
                     if address.lowercased().hasPrefix("http://") { Text("This address is not encrypted: what you sign in with and the photos can be read by others on the network.") }
-                    Text("The same server and account as on the iPad. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password.")
+                    Text("The same server and account as in LightCraft on your iPad or iPhone. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password.")
                 }
                 .foregroundStyle(.secondary)
             }

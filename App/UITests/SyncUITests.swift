@@ -68,7 +68,7 @@ final class SyncUITests: XCTestCase {
         enter.tap()
         XCTAssertTrue(app.buttons["sync-on"].firstMatch.waitForExistence(timeout: 60))
         XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [false])
-        XCTAssertEqual(server.read { $0.keys.values.first?.name.hasPrefix("LightCraft iPad") }, true)
+        XCTAssertEqual(server.read { $0.keys.values.first?.name.hasPrefix("LightCraft iP") }, true)
         XCTAssertEqual(server.read { $0.sessions.count }, 0, "signed out")
 
         // again, on a server without a sign-in service, and with the right to replace
@@ -202,14 +202,49 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(exposure.value as? String, edited, "the edit came with it")
     }
 
+    /// Pictures of other apps that are in Immich already: seen under “Everything”, and here by themselves once that is chosen.
+    @MainActor
+    func testALibraryThatIsInImmichAlreadyComesByItself() throws {
+        let home = try TestMedia.folder("Existing")
+        defer { try? FileManager.default.removeItem(at: home) }
+        for n in 0..<3 {
+            let data = try Data(contentsOf: TestMedia.photo(n, in: home))
+            server.change { $0.assets[UUID().uuidString.lowercased()] = .init(name: "Phone \(n).jpg", data: data) }
+        }
+        let app = launch(["-testLibrary", home.appending(path: "Library").path(percentEncoded: false), "-testSync", "YES"], cells: false)
+        app.openSidebarByKey()
+        let place = app.row("place-immich", "In Immich")
+        XCTAssertTrue(place.waitForExistence(timeout: 30))
+        place.tap()
+        XCTAssertTrue(app.staticTexts["Everything Is Here"].waitForExistence(timeout: 60), "none of them is of another device")
+        any(app, "remote-scope").buttons["Everything"].tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "remote-photo").matching(NSPredicate(format: "label BEGINSWITH 'Phone'")).element(boundBy: 2).waitForExistence(timeout: 30))
+        try audit(app, "immich-everything", onGlass: true)
+
+        openSettings(app, "settings-sync")
+        let gets = any(app, "sync-gets")
+        app.reveal(gets)
+        gets.tap()
+        app.buttons["Everything in Immich"].firstMatch.tap()
+        XCTAssertTrue(app.switches["sync-gets-originals"].firstMatch.waitForExistence(timeout: 20))
+        try audit(app, "sync-gets")
+        app.goBack()
+        app.buttons["settings-done"].tap()
+        app.openSidebarByKey()
+        let all = app.staticTexts["All Photos"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 20))
+        all.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "photo-cell").element(boundBy: 2).waitForExistence(timeout: 90), "all three came by themselves")
+        keep("immich-came")
+    }
+
     @MainActor
     func testTheNewScreensInGerman() {
         let app = launch(["-demo", "-testSync", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
         openSettings(app, "settings-sync")
         XCTAssertTrue(any(app, "sync-there").waitForExistence(timeout: 20))
         keep("de-sync-on")
-        for _ in 0..<2 { app.swipeUp() }
-        keep("de-sync-below")
+        for n in 1...3 { app.swipeUp(); keep("de-sync-below-\(n)") }
         app.goBack()
         app.buttons["settings-done"].tap()
         openPhoto(app)

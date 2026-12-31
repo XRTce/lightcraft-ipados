@@ -26,7 +26,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, de]
-        NSLocalNetworkUsageDescription: Finds your iPad, to show the photo you edit there.
+        NSLocalNetworkUsageDescription: Finds your iPad and iPhone, to show what you edit there and to be controlled by them.
         NSBonjourServices: [_lightcraft-link._tcp]
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
     settings:

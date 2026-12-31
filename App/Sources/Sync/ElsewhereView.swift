@@ -11,6 +11,8 @@ struct InImmichView: View {
     @State private var done = 0
     @State private var work: Task<Void, Never>?
     @State private var total = 0
+    /// Also what other apps put there.
+    @AppStorage("immichEverything") private var showsAll = false
 
     var body: some View {
         ScrollView {
@@ -37,7 +39,7 @@ struct InImmichView: View {
             } else if assets == nil {
                 ProgressView()
             } else if assets?.isEmpty == true {
-                ContentUnavailableView("Everything Is Here", systemImage: "checkmark.icloud", description: Text("Photos that your other devices put into Immich show up here."))
+                ContentUnavailableView("Everything Is Here", systemImage: "checkmark.icloud", description: Text(showsAll ? "This library has all photos that are in Immich." : "Photos that your other devices put into Immich show up here. “Everything” also shows those of other apps, like Immich's own on a phone."))
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -46,6 +48,10 @@ struct InImmichView: View {
         .navigationTitle("In Immich")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Show", selection: $showsAll) { Text("From My Devices").tag(false); Text("Everything").tag(true) }
+                    .pickerStyle(.segmented).fixedSize().accessibilityIdentifier("remote-scope")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(chosen.count == assets?.count ? "Select None" : "Select All") { chosen = chosen.count == assets?.count ? [] : Set(assets ?? []) }.disabled(assets?.isEmpty != false)
             }
@@ -59,7 +65,7 @@ struct InImmichView: View {
             }
         }
         .alert("Not Downloaded", isPresented: Binding { problem != nil && assets != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { Text(problem ?? "") }
-        .task { await load() }
+        .task(id: showsAll) { assets = nil; await load() }
         .refreshable { await load() }
     }
 
@@ -69,7 +75,9 @@ struct InImmichView: View {
             // (the first round after the start connects)
             for _ in 0..<50 where sync.edits == nil && sync.problem == nil { try await Task.sleep(for: .milliseconds(100)) }
             if sync.edits == nil, let why = sync.problem { return problem = why }
-            assets = try await sync.elsewhere()
+            // (what was deleted or added there in the last moment too)
+            try await sync.look()
+            assets = try await sync.elsewhere(showsAll)
             chosen.formIntersection(assets ?? [])
         } catch is CancellationError {} catch { problem = text(of: error) }
     }
@@ -79,14 +87,21 @@ struct InImmichView: View {
         (done, total) = (0, all.count)
         work = Task {
             defer { work = nil }
+            var failed: [String] = []
             for asset in all {
                 do {
                     try await sync.fetch(asset, small: small)
                     assets?.removeAll { $0 == asset }
                     chosen.remove(asset)
                     done += 1
-                } catch is CancellationError { return } catch { return problem = text(of: error) }
+                } catch is CancellationError { return } catch {
+                    // (one that can't be read must not hold up the others)
+                    if error is SyncModel.NoRoom || (error as? ImmichError)?.stopsAll == true { return problem = text(of: error) }
+                    failed.append(text(of: error))
+                    total -= 1
+                }
             }
+            if !failed.isEmpty { problem = (["\(failed.count) / \(all.count)"] + Array(Set(failed)).sorted().prefix(3)).joined(separator: "\n") }
         }
     }
 }
@@ -107,6 +122,8 @@ struct RemotePicture: View {
             .contentShape(.rect)
             .accessibilityLabel(name.isEmpty ? String(localized: "Photo") : name)
             .task(id: asset) {
+                // (never the picture of the photo before)
+                (image, name) = (nil, "")
                 guard let immich = try? await sync.immich() else { return }
                 if let data = try? await immich.preview(asset, large: large) { image = await UIImage(data: data)?.byPreparingForDisplay() }
                 if !Task.isCancelled { name = (try? await immich.details(asset).name) ?? "" }
@@ -226,8 +243,8 @@ struct LivePreviewView: View {
         } else {
             new = try? await engine.view(ViewRequest(photo: photo, maxWidth: UInt32(width), maxHeight: UInt32(height), draft: false, cropped: true, before: false, overlay: .none, part: nil)).image
         }
-        // (one that was overtaken still shows the way there)
-        if let new { picture = new }
+        // (one that was overtaken still shows the way there, but not that of another photo)
+        if let new, photo == self.photo { picture = new }
     }
 
     private func goOn() {

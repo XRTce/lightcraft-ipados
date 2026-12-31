@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Run tests of an app that is already built (build/products.tgz or build/DerivedData). For CI; on your Mac use test-some.sh.
 #   test-built.sh LightCraftPadTests LightCraftPadUITests/ToolsTests …
+# DEVICE is which simulator, as a pattern: the newest that fits. PhoneTests need DEVICE='iPhone [0-9]+ Pro'.
 # A failed test is tried once more, and each has 15 minutes, as simulators on shared Macs are slow. Results and screenshots: build/results.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 products=build/DerivedData/Build/Products
 [ -f build/products.tgz ] && mkdir -p build/DerivedData/Build && tar -C build/DerivedData/Build -xzf build/products.tgz
 run=$(ls "$products"/*.xctestrun | head -1)
-device=${SIMULATOR:-$(xcrun simctl list devices available | grep -oE 'iPad Air 13-inch \(M[0-9]+\)' | sort -V | tail -1)}
-[ -n "$device" ] || { echo "no iPad Air simulator" >&2; exit 1; }
+device=${SIMULATOR:-$(xcrun simctl list devices available | grep -oE "    ${DEVICE:-iPad Air 13-inch \(M[0-9]+\)} \(" | sed -E "s/^ +| \($//g" | sort -V | tail -1)}
+[ -n "$device" ] || { echo "no such simulator" >&2; exit 1; }
 # iPadOS 26 can crash in the deinit Swift writes for a class of the main actor. (ResourceBundleClass is Xcode's, and never made.)
 app=$(ls -d "$products"/*-iphonesimulator/LightCraftPad.app | head -1)
 bad=$(for code in "$app"/*.debug.dylib "$app"/PlugIns/*.appex/*.debug.dylib; do xcrun otool -tV "$code"; done | awk '/^_\$s.*:$/{f=$0} /deinitOnExecutor/{print f}' | sort -u | xcrun swift-demangle | sed 's/.* ---> //' | grep -v ResourceBundleClass)

@@ -108,7 +108,7 @@ struct MaskPanel: View {
                 }
             }
             if tool.isLoadingModel {
-                HStack { ProgressView(); Text("iPadOS is loading its model for tapped objects. This is only needed once.") }
+                HStack { ProgressView(); Text("The system is loading its model for tapped objects. This is only needed once.") }
             } else if tool.isSearching {
                 HStack { ProgressView(); Text("Finding it in the photo…") }
             }

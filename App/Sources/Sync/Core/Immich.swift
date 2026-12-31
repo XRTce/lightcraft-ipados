@@ -20,6 +20,16 @@ nonisolated enum ImmichError: LocalizedError, Equatable, Sendable {
         }
     }
 
+    /// It is not about one photo: with the next one it would be the same. (A tunnel whose server is away answers so to everything, a
+    /// server that stumbles over one photo says 500 to that one only.)
+    var stopsAll: Bool {
+        switch self {
+        case .keyRejected, .missingRight, .unreachable: true
+        case .refused(let status, _): [408, 429, 502, 503, 504].contains(status)
+        default: false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .keyRejected: String(localized: "The server did not accept the key. It may have expired or been deleted: sign in again.")
@@ -45,7 +55,10 @@ nonisolated struct Immich: Sendable {
     struct Asset: Sendable, Equatable { let id: String; let isTrashed: Bool }
     struct Album: Sendable, Equatable, Hashable, Codable { let id: String; let name: String }
     struct Stack: Sendable, Equatable { let id: String; let primary: String; let assets: [String] }
-    struct Details: Sendable, Equatable { let name: String; let sha1: Data?; let isTrashed: Bool; let stack: String?; let bytes: Int? }
+    /// `sha1`: none for files the server only reads from a folder of its own, as it counts their place there and not their bytes.
+    struct Details: Sendable, Equatable { let name: String; let sha1: Data?; let isTrashed: Bool; let stack: String?; let bytes: Int?; var rating: Int?; var caption: String? }
+    /// One photo or video of ``all()``.
+    struct Listed: Sendable, Equatable { let id: String; let name: String; let sha1: Data?; let isTrashed: Bool }
 
     /// `nil`: not an address.
     init?(address: String, key: String) {
@@ -166,8 +179,27 @@ nonisolated struct Immich: Sendable {
     func details(_ asset: String) async throws -> Details {
         let a = try await ask("GET", "/assets/\(asset)")
         return Details(
-            name: a["originalFileName"].string ?? "", sha1: a["checksum"].string.flatMap { Data(base64Encoded: $0) }, isTrashed: a["isTrashed"].bool ?? false,
-            stack: a["stack"]["id"].string, bytes: a["exifInfo"]["fileSizeInByte"].double.map { Int($0) })
+            name: a["originalFileName"].string ?? "", sha1: Self.sum(a), isTrashed: a["isTrashed"].bool ?? false,
+            stack: a["stack"]["id"].string, bytes: a["exifInfo"]["fileSizeInByte"].double.map { Int($0) },
+            rating: a["exifInfo"]["rating"].double.map { Int($0) }, caption: a["exifInfo"]["description"].string.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
+    private static func sum(_ a: JSON) -> Data? { a["libraryId"].string == nil ? a["checksum"].string.flatMap { Data(base64Encoded: $0) } : nil }
+
+    /// Everything in the account, the newest first, with what is in the trash and in the archive. A thousand per request.
+    func all() async throws -> [Listed] {
+        var found: [Listed] = [], known: Set<String> = [], page = 1
+        while true {
+            try Task.checkCancellation()
+            let answer = try await ask("POST", "/search/metadata", ["size": 1000, "page": JSON(page), "withDeleted": true])["assets"]
+            // (what is added meanwhile moves the others on: one may come twice)
+            for a in answer["items"].array {
+                guard let id = a["id"].string, known.insert(id).inserted else { continue }
+                found.append(Listed(id: id, name: a["originalFileName"].string ?? "", sha1: Self.sum(a), isTrashed: a["isTrashed"].bool ?? false))
+            }
+            guard let next = answer["nextPage"].string.flatMap(Int.init) ?? answer["nextPage"].double.map({ Int($0) }), next > page else { return found }
+            page = next
+        }
     }
 
     func set(_ asset: String, _ values: JSON) async throws { try await ask("PATCH", "/assets/\(asset)", values) }
@@ -190,13 +222,14 @@ nonisolated struct Immich: Sendable {
 
     /// The original, compared by its checksum before it gets to `file`.
     func download(_ asset: String, to file: URL) async throws {
-        let sha1 = try await details(asset).sha1
+        let details = try await details(asset)
         let (got, answer): (URL, URLResponse)
         do { (got, answer) = try await session.download(for: try request("GET", "/assets/\(asset)/original")) } catch { throw Self.reason(error) }
         defer { try? FileManager.default.removeItem(at: got) }
         let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
         guard 200..<300 ~= status else { _ = try Self.answer(try Data(contentsOf: got), status); return }
-        guard try got.sha1() == sha1 else { throw ImmichError.unreachable(String(localized: "The photo did not arrive whole.")) }
+        let isWhole = if let sha1 = details.sha1 { try got.sha1() == sha1 } else { try details.bytes == nil || got.resourceValues(forKeys: [.fileSizeKey]).fileSize == details.bytes }
+        guard isWhole else { throw ImmichError.refused(0, String(localized: "The photo did not arrive whole.")) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: got, to: file)
     }
@@ -256,6 +289,11 @@ nonisolated struct Immich: Sendable {
         let file = folder.appending(path: name)
         try data.write(to: file)
         let upload = try upload(file, name: name, sha1: data.sha1, taken: nil, body: folder.appending(path: "body"))
+        return try await sendNow(upload)
+    }
+
+    /// Send it while the app is open. The photo's id.
+    func sendNow(_ upload: Upload) async throws -> String {
         do {
             let (got, answer) = try await session.upload(for: upload.request, fromFile: upload.body)
             return try Self.uploaded(got, (answer as? HTTPURLResponse)?.statusCode ?? 0)

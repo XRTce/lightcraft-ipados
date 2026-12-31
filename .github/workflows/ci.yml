@@ -90,12 +90,14 @@ jobs:
         part:
           - { name: library, only: LibraryTests LibraryActionsTests SmokeTests ShellTests LookTests GermanTests WayBackTests }
           - { name: editor and output, only: EditTests ToolsTests ToolTourTests OutputTests DeliveryTests InfoTests DataScreensTests SyncUITests }
+          - { name: iPhone, only: PhoneTests, device: 'iPhone [0-9]+ Pro' }
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ inputs.ref }}', persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: products, path: build }
       - run: scripts/test-built.sh $(printf 'LightCraftPadUITests/%s ' ${{ matrix.part.only }})
+        env: { DEVICE: '${{ matrix.part.device }}' }
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: 'results ${{ matrix.part.name }}', path: build/results, if-no-files-found: ignore, retention-days: 7 }

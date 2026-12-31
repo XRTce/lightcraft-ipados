@@ -12,8 +12,8 @@ struct AIFeaturesView: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("All of it happens on this iPad: no photo leaves it, and it works without a network.").foregroundStyle(Design.quiet)
-                    let missing = features.missing
+                    Text("All of it happens on this device: no photo leaves it, and it works without a network.").foregroundStyle(Design.quiet)
+                    let missing = features.missing.filter(offered.contains)
                     if missing.count > 1 {
                         Button("Get Everything · \(AIFeatures.size(missing.reduce(0) { $0 + features.bytes($1) }))") { asks = Asked(features: missing) }
                             .buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).controlSize(.large)
@@ -23,21 +23,23 @@ struct AIFeaturesView: View {
                 .padding(.vertical, 4)
             }
             Section {
-                ForEach(AIFeatures.Feature.allCases) { feature in
+                ForEach(offered) { feature in
                     FeatureText(symbol: feature.symbol, title: feature.title, about: feature.about) { GetFeature(feature: feature, isRow: true) }
                 }
             } header: { Text("Better with a Download").foregroundStyle(Design.quiet) }
-            Section {
-                ready("person.and.background.dotted", "Masks That Find Things", "Select people, the subject, the background, or tap an object. Edit › Masks.")
-                ready("bandage", "Remove", "Paint over something, and the photo closes behind it. Edit › Remove.")
-                ready("camera.aperture", "AI Defringe", "Takes purple and green rims off branches, hair and bright edges. Edit › Optics.")
-                ready("sparkles", "AI Denoise, Built In", "Cleans raw photos without any download. The download above keeps more fine detail when there is much noise. Edit › Detail.")
-            } header: { Text("Ready to Use").foregroundStyle(Design.quiet) }
-            Section {
-                NavigationLink { DenoiseModelsView(isPushed: true) } label: { Label("Denoising: Storage and Models", systemImage: "internaldrive") }.accessibilityIdentifier("ai-denoising")
-                NavigationLink { OwnDefringeView() } label: { Label("AI Defringe: Another Model", systemImage: "camera.aperture") }
-            } header: { Text("More").foregroundStyle(Design.quiet) } footer: {
-                Text("Nothing here has to be set up. It is for people who bring models of their own.").foregroundStyle(Design.quiet)
+            if !Device.isPhone {
+                Section {
+                    ready("person.and.background.dotted", "Masks That Find Things", "Select people, the subject, the background, or tap an object. Edit › Masks.")
+                    ready("bandage", "Remove", "Paint over something, and the photo closes behind it. Edit › Remove.")
+                    ready("camera.aperture", "AI Defringe", "Takes purple and green rims off branches, hair and bright edges. Edit › Optics.")
+                    ready("sparkles", "AI Denoise, Built In", "Cleans raw photos without any download. The download above keeps more fine detail when there is much noise. Edit › Detail.")
+                } header: { Text("Ready to Use").foregroundStyle(Design.quiet) }
+                Section {
+                    NavigationLink { DenoiseModelsView(isPushed: true) } label: { Label("Denoising: Storage and Models", systemImage: "internaldrive") }.accessibilityIdentifier("ai-denoising")
+                    NavigationLink { OwnDefringeView() } label: { Label("AI Defringe: Another Model", systemImage: "camera.aperture") }
+                } header: { Text("More").foregroundStyle(Design.quiet) } footer: {
+                    Text("Nothing here has to be set up. It is for people who bring models of their own.").foregroundStyle(Design.quiet)
+                }
             }
         }
         .navigationTitle("AI Features")
@@ -45,6 +47,9 @@ struct AIFeaturesView: View {
         .task { await features.refresh() }
         .sheet(item: $asks) { GetTerms(asked: $0.features) }
     }
+
+    /// (denoising with a model is not among the iPhone's tools)
+    private var offered: [AIFeatures.Feature] { Device.isPhone ? [.people] : AIFeatures.Feature.allCases }
 
     private func ready(_ symbol: String, _ title: LocalizedStringKey, _ about: LocalizedStringKey) -> some View {
         FeatureText(symbol: symbol, title: title, about: about) { ReadyMark() }
@@ -137,7 +142,7 @@ struct GetTerms: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("These models were made by others and have their own terms. They are downloaded once, and everything then happens on this iPad.")
+                    Text("These models were made by others and have their own terms. They are downloaded once, and everything then happens on this device.")
                 }
                 ForEach(asked) { feature in
                     Section {

@@ -12,6 +12,7 @@ change a screen.
 - **Never lose a photo.** Copies are verified before a source is touched. Test the failure: card pulled, disk full, app killed.
 - **Native first.** The system's control, gesture, picker and menu before one of our own. Every feature works by touch, Pencil, keyboard and VoiceOver,
   in light and dark, in every window size.
+- **iPad and iPhone.** A shared view changes on both. `App/Sources/Phone/` is for the iPhone only; look at both simulators after a change, and run `PhoneTests` on an iPhone.
 - **Clean room.** Never copy another product's code, assets, wording or trademarked feature names. Do not read GPL, LGPL or AGPL source.
 - No new dependency without a line in ARCHITECTURE.md. Texts go through the String Catalog, English is the key.
 - `unsafe` is denied in `bridge/`. Fix what a lint reports instead of silencing it.

@@ -119,10 +119,20 @@ final class DirectLink {
         return NWParameters(tls: tls, tcp: tcp)
     }
 
+    /// Two simulators on one Mac, whose firewall keeps them from calling each other over the network: `-testLinkPort` is where one listens, and
+    /// the other's `-testPeerPort`.
+    private static func testPort(_ name: String) -> NWEndpoint.Port? {
+        #if DEBUG
+            UInt16(exactly: UserDefaults.standard.integer(forKey: name)).flatMap { $0 == 0 ? nil : NWEndpoint.Port(rawValue: $0) }
+        #else
+            nil
+        #endif
+    }
+
     private func listen() {
         let parameters = parameters(Array(keys.values))
         if isAlone { parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any) }
-        guard let listener = try? NWListener(using: parameters) else { return }
+        guard let listener = try? NWListener(using: parameters, on: Self.testPort("testLinkPort") ?? .any) else { return }
         if !isAlone { listener.service = NWListener.Service(name: me, type: Self.service) }
         listener.newConnectionHandler = { [weak self] connection in MainActor.assumeIsolated { self?.begin(connection, to: nil) } }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
@@ -170,7 +180,7 @@ final class DirectLink {
     private func connect() {
         for (id, endpoint) in found where me < id && connections[id] == nil {
             guard let key = keys[id] else { continue }
-            begin(NWConnection(to: endpoint, using: parameters([key])), to: id)
+            begin(NWConnection(to: Self.testPort("testPeerPort").map { .hostPort(host: "127.0.0.1", port: $0) } ?? endpoint, using: parameters([key])), to: id)
         }
     }
 

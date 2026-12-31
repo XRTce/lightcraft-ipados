@@ -15,7 +15,7 @@ struct BackupView: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("Your library is only on this iPad. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new.").foregroundStyle(Design.quiet)
+                Text("Your library is only on this device. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new.").foregroundStyle(Design.quiet)
             }
             Section {
                 Button("Restore from a Backup…") { pick(toRestore: true) }

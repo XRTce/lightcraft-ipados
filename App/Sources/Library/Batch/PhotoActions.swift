@@ -114,8 +114,8 @@ nonisolated enum PhotoActions {
             ]
             : [
                 PhotoAction(title: String(localized: "Edit"), symbol: "slider.horizontal.3", effect: .edit(t.active)),
-                PhotoAction(title: String(localized: "Open in New Window"), symbol: "macwindow.badge.plus", effect: .openWindow(t.active)),
-            ]
+                Device.isPhone ? nil : PhotoAction(title: String(localized: "Open in New Window"), symbol: "macwindow.badge.plus", effect: .openWindow(t.active)),
+            ].compactMap(\.self)
         return [PhotoActionSection(actions: actions, id: "open")]
     }
 
