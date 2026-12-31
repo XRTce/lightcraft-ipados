@@ -73,4 +73,6 @@ final class FileWork {
             total = 0
         }
     }
+
+    nonisolated deinit {}
 }

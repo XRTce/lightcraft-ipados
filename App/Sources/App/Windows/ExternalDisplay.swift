@@ -22,6 +22,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         if session.role == .windowExternalDisplayNonInteractive { configuration.delegateClass = ExternalDisplayDelegate.self }
         return configuration
     }
+
+    nonisolated deinit {}
 }
 
 final class ExternalDisplayDelegate: UIResponder, UIWindowSceneDelegate {
@@ -34,6 +36,8 @@ final class ExternalDisplayDelegate: UIResponder, UIWindowSceneDelegate {
         window.isHidden = false
         self.window = window
     }
+
+    nonisolated deinit {}
 }
 
 /// The photo in use, alone on black, as large as the display.

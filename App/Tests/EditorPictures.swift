@@ -143,4 +143,6 @@ final class EditorPictures {
         try keep("denoise-models")
         await onDisk.run(.denoiseSettings(["auto": JSON(before.auto), "cacheGb": JSON(before.cacheGb)])).value
     }
+
+    nonisolated deinit {}
 }

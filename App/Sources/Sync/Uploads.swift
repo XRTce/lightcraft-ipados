@@ -129,5 +129,9 @@ final class Uploads {
                 }
             }
         }
+
+        nonisolated deinit {}
     }
+
+    nonisolated deinit {}
 }

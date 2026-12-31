@@ -194,6 +194,8 @@ struct PanelDrag: UIGestureRecognizerRepresentable {
         func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             other is UIPanGestureRecognizer && other.view is UIScrollView
         }
+
+        nonisolated deinit {}
     }
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }

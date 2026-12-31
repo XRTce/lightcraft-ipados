@@ -73,6 +73,8 @@ struct CameraTests {
         }
 
         func close() { isOpen = false }
+
+        nonisolated deinit {}
     }
 
     private final class FakeFinder: CameraFinder {
@@ -84,6 +86,8 @@ struct CameraTests {
 
         func ask() async { (questions, access) = (questions + 1, answer) }
         func start(_ found: @escaping (any Camera) -> Void, _ lost: @escaping (any Camera) -> Void) { (self.found, self.lost) = (found, lost) }
+
+        nonisolated deinit {}
     }
 
     private let finder = FakeFinder()

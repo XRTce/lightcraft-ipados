@@ -23,4 +23,6 @@ final class PencilControl {
     @ObservationIgnored var snapped: (CGPoint) -> Void = { _ in }
 
     func showed(_ skill: Skill) { if !skills.contains(skill) { skills.insert(skill) } }
+
+    nonisolated deinit {}
 }

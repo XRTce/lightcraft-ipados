@@ -57,6 +57,8 @@ final class BrushPreview {
         let t = (share - core) / (1 - core)
         return 1 - t * t * (3 - 2 * t)
     }
+
+    nonisolated deinit {}
 }
 
 /// One dab of the brush on the photo, in its real size, softness and strength, and its ring.

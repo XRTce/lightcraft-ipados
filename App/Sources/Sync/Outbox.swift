@@ -400,6 +400,8 @@ final class Outbox {
         try? store?.removeAll("exported")
         try? store?.removeAll("later")
     }
+
+    nonisolated deinit {}
 }
 
 nonisolated extension URL {

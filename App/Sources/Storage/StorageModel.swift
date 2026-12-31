@@ -185,4 +185,6 @@ final class StorageModel {
     }
 
     private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(folders), forKey: Self.key) }
+
+    nonisolated deinit {}
 }

@@ -20,6 +20,8 @@ private final class FolderCameraFinder: CameraFinder {
     var access: CameraAccess { .allowed }
     func ask() async {}
     func start(_ found: @escaping (any Camera) -> Void, _ lost: @escaping (any Camera) -> Void) { found(camera) }
+
+    nonisolated deinit {}
 }
 
 private final class FolderCamera: Camera {
@@ -51,6 +53,8 @@ private final class FolderCamera: Camera {
     }
 
     func close() {}
+
+    nonisolated deinit {}
 }
 
 /// What UI tests cannot reach through the system: a folder as if it had been picked (`-importFrom <path>`), and a file to

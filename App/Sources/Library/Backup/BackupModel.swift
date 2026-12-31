@@ -111,6 +111,8 @@ final class BackupModel {
         self.destination = destination
         UserDefaults.standard.set(try? JSONEncoder().encode(destination), forKey: Self.key)
     }
+
+    nonisolated deinit {}
 }
 
 nonisolated extension BackupSummary {

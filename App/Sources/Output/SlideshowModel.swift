@@ -167,6 +167,8 @@ final class SlideStyle {
         warnings[area] = all.removeValue(forKey: "warnings")?.array.compactMap(\.string) ?? []
         values[area] = all
     }
+
+    nonisolated deinit {}
 }
 
 nonisolated struct SlideValues: EngineSettings, Equatable, Sendable {

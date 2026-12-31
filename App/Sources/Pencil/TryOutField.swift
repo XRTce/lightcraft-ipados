@@ -55,4 +55,6 @@ final class TryOutView: UIView {
         ink.draw(new, predicted: phase == .ended ? [] : recorder.ahead(samples(event?.predictedTouches(for: touch))))
         self.recorder = phase == .ended ? nil : recorder
     }
+
+    nonisolated deinit {}
 }

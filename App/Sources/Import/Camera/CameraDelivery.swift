@@ -125,4 +125,6 @@ private final class Courier {
         opened.forEach { $0.stopAccessingSecurityScopedResource() }
         opened = []
     }
+
+    nonisolated deinit {}
 }

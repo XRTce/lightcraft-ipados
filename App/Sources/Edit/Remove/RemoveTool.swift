@@ -248,4 +248,6 @@ final class RemoveTool {
         palette = palette == nil ? tip ?? CGPoint(x: editor.frame.midX, y: editor.frame.midY) : nil
         return true
     }
+
+    nonisolated deinit {}
 }

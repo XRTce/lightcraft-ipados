@@ -431,4 +431,6 @@ private final class PaperChoice: NSObject, UIPrintInteractionControllerDelegate 
     func printInteractionController(_ controller: UIPrintInteractionController, choosePaper papers: [UIPrintPaper]) -> UIPrintPaper {
         .bestPaper(forPageSize: page, withPapersFrom: papers)
     }
+
+    nonisolated deinit {}
 }

@@ -79,5 +79,7 @@ struct ArrowKeys: UIViewRepresentable {
         }
 
         @objc private func leave() { _ = resignFirstResponder() }
+
+        nonisolated deinit {}
     }
 }

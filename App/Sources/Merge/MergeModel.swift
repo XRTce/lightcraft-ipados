@@ -107,4 +107,6 @@ final class MergeModel {
             self.outcome = outcome
         }
     }
+
+    nonisolated deinit {}
 }

@@ -135,4 +135,6 @@ final class ServerModel {
     #endif
 
     private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(servers), forKey: Self.key) }
+
+    nonisolated deinit {}
 }

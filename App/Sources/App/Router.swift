@@ -129,6 +129,8 @@ final class Router {
         toast = Toast(text: text, canUndo: canUndo)
         AccessibilityNotification.Announcement(text).post()
     }
+
+    nonisolated deinit {}
 }
 
 extension FocusedValues {

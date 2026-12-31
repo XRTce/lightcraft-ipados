@@ -8,6 +8,8 @@ final class PanelFade {
     fileprivate(set) var held: CGRect?
     /// What stays as it is: the histogram.
     @ObservationIgnored fileprivate var kept: [String: CGRect] = [:]
+
+    nonisolated deinit {}
 }
 
 extension View {
@@ -46,7 +48,7 @@ private struct FadingPanel: ViewModifier {
 }
 
 /// Not observed: scrolling moves it all the time.
-private final class PlaceInPanel { var frame = CGRect.zero }
+private final class PlaceInPanel { var frame = CGRect.zero; nonisolated deinit {} }
 
 private struct HoldingControl: ViewModifier {
     let isHeld: Bool

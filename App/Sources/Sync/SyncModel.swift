@@ -592,4 +592,6 @@ final class SyncModel {
         if UserDefaults.standard.bool(forKey: "testSync") { use(address) }
     }
     #endif
+
+    nonisolated deinit {}
 }

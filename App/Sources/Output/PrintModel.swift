@@ -272,4 +272,6 @@ final class PrintModel {
             use(.init(files: [file], folder: folder))
         }
     }
+
+    nonisolated deinit {}
 }

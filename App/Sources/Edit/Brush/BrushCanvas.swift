@@ -35,6 +35,8 @@ final class StrokeCanvas: StrokeDrawing {
 
     /// The picture moved: what is drawn moves along.
     fileprivate func follow(_ frame: CGRect) { view.follow(frame) }
+
+    nonisolated deinit {}
 }
 
 struct StrokeCanvasView: UIViewRepresentable {
@@ -163,6 +165,8 @@ final class StrokeUIView: UIView {
         work()
         CATransaction.commit()
     }
+
+    nonisolated deinit {}
 }
 
 /// The brush in its real size where the Pencil hovers or paints: outside it paints nothing, inside the dashes fully.

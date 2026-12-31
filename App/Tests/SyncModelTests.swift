@@ -48,6 +48,8 @@ struct SyncModelTests {
         }
         func settled() async throws { try await TestMedia.wait { self.sync.lastSync != nil && !self.sync.photos.values.contains { [.waiting, .sending].contains($0.state) } } }
         func remove() { try? FileManager.default.removeItem(at: home) }
+
+        nonisolated deinit {}
     }
 
     private func photos(_ count: Int) throws -> (URL, [URL]) {

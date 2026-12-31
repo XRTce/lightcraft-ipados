@@ -173,4 +173,6 @@ final class StrokePainter {
         (recorder, tip) = (nil, nil)
         canvas?.clear()
     }
+
+    nonisolated deinit {}
 }

@@ -27,17 +27,17 @@ final class RenderedPictures {
     /// The one used last is at the end.
     private var order: [Key] = []
     private let limit: Int
-    private var warnings: (any NSObjectProtocol)?
 
     /// `limit` in bytes: by default an eighth of what the app may use, and never more than a dozen large pictures.
     init(limit: Int = Int(min(Memory.limit / 8, 320 << 20))) {
         self.limit = limit
-        warnings = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.empty() }
-        }
+        // (ends with this object by itself)
+        NotificationCenter.default.addObserver(self, selector: #selector(memoryIsLow), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
     }
 
-    isolated deinit { if let warnings { NotificationCenter.default.removeObserver(warnings) } }
+    nonisolated deinit {}
+
+    @objc private func memoryIsLow() { empty() }
 
     var count: Int { entries.count }
 

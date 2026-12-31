@@ -11,6 +11,8 @@ final class Thumbnails {
         let version: Int
         let edge: Int
         init(image: UIImage, version: Int, edge: Int) { (self.image, self.version, self.edge) = (image, version, edge) }
+
+        nonisolated deinit {}
     }
 
     private let cache = NSCache<NSNumber, Entry>()
@@ -80,4 +82,6 @@ final class Thumbnails {
         guard let index = waiting.firstIndex(where: { $0.ticket == ticket }) else { return }
         waiting.remove(at: index).go.resume(returning: false)
     }
+
+    nonisolated deinit {}
 }

@@ -386,4 +386,6 @@ final class EditorModel {
             if photo == self.photo { blank?.cancel(); picture = map == nil ? nil : picture; failure = text(of: error) }
         }
     }
+
+    nonisolated deinit {}
 }

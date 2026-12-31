@@ -215,6 +215,8 @@ final class PhotoCell: UICollectionViewCell {
         contentView.layer.borderWidth = state.isSelected ? 3 : 0
         accessibilityTraits = state.isSelected ? [.button, .image, .selected] : [.button, .image]
     }
+
+    nonisolated deinit {}
 }
 
 /// Flag, stars, colour label and so on in one line over the photo: one label is much cheaper than a view for each.
@@ -293,6 +295,8 @@ private final class MarksLabel: UILabel {
         let text = super.sizeThatFits(size)
         return CGSize(width: text.width + 2 * gap, height: text.height + 6)
     }
+
+    nonisolated deinit {}
 }
 
 extension UIColor {
@@ -356,4 +360,6 @@ final class PhotoHeader: UICollectionReusableView {
         let hit = super.hitTest(point, with: event)
         return hit === self ? nil : hit
     }
+
+    nonisolated deinit {}
 }

@@ -121,5 +121,7 @@ private struct Filmstrip: UIViewRepresentable {
         func collectionView(_ view: UICollectionView, didSelectItemAt path: IndexPath) {
             if let photo = strip?.photos[path.item] { strip?.onSelect(photo.id) }
         }
+
+        nonisolated deinit {}
     }
 }

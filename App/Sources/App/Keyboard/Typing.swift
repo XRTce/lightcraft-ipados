@@ -21,4 +21,6 @@ final class Typing {
     func take(_ action: Selector) -> Bool {
         isActive && UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
     }
+
+    nonisolated deinit {}
 }

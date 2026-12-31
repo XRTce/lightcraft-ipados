@@ -155,6 +155,8 @@ final class EnergyTests {
         // (zoomed in, the histogram has a small picture of its own, and the whole one follows at the end)
         #expect(try await cost("exposure, zoomed in") { try await drag("light.exposure", from: 0, by: 0.01) } <= 2 * most)
     }
+
+    nonisolated deinit {}
 }
 
 @Suite struct DraftTests {

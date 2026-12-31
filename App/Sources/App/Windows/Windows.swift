@@ -64,6 +64,8 @@ struct WindowReader: UIViewRepresentable {
             guard router.culling == nil, let photo = router.editor?.photo, library.state.selection.active != photo else { return }
             library.run(.select([photo]))
         }
+
+        nonisolated deinit {}
     }
 }
 
@@ -101,4 +103,6 @@ struct ElsewhereView: View {
 final class FrontWindow {
     static let shared = FrontWindow()
     fileprivate(set) weak var router: Router?
+
+    nonisolated deinit {}
 }

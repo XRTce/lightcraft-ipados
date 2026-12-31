@@ -392,4 +392,6 @@ final class LinkModel {
         link.send(LinkMessage(place: told, develop: toldSettings, goesOn: true), to: device)
     }
     var canHandOver: Bool { told != nil }
+
+    nonisolated deinit {}
 }

@@ -31,6 +31,8 @@ final class LoupeStage: UIView {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
+
+    nonisolated deinit {}
 }
 
 final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
@@ -340,6 +342,8 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
         let p = touch.preciseLocation(in: self)
         return LoupeTouch.Sample(touch, in: self, position: editor.onPicture(CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y)))
     }
+
+    nonisolated deinit {}
 }
 
 extension LoupeTouch.Sample {
@@ -365,6 +369,8 @@ private final class ToolRules: NSObject, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { takes(touch) }
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    nonisolated deinit {}
 }
 
 /// Says how large the photo is while it is zoomed, for a moment.
@@ -398,6 +404,8 @@ private final class ZoomBadge: UIVisualEffectView {
             if !Task.isCancelled { UIView.animate(withDuration: 0.25) { self?.alpha = 0 } }
         }
     }
+
+    nonisolated deinit {}
 }
 
 /// Follows the first touch; a second finger means zooming, so it cancels.
@@ -458,4 +466,6 @@ final class ToolTouchRecognizer: UIGestureRecognizer {
     }
 
     override func reset() { touch = nil }
+
+    nonisolated deinit {}
 }

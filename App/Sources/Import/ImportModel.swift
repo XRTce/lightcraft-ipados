@@ -519,6 +519,8 @@ final class ImportModel {
         sources = Array((folders + sources.filter { !names.contains($0.name) }).prefix(5))
         UserDefaults.standard.set(try? JSONEncoder().encode(sources), forKey: Self.sourcesKey)
     }
+
+    nonisolated deinit {}
 }
 
 nonisolated extension ImportSummary {

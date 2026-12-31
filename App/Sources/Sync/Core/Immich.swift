@@ -68,6 +68,8 @@ nonisolated struct Immich: Sendable {
             let (old, new) = (task.originalRequest?.url, request.url)
             return old?.scheme == new?.scheme && old?.host() == new?.host() && old?.port == new?.port ? request : nil
         }
+
+        nonisolated deinit {}
     }
 
     // MARK: Asking

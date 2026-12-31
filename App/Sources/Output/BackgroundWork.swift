@@ -104,4 +104,6 @@ final class BackgroundWork {
         UIApplication.shared.endBackgroundTask(grace)
         grace = .invalid
     }
+
+    nonisolated deinit {}
 }

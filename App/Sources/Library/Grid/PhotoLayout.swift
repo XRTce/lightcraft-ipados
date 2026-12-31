@@ -100,4 +100,6 @@ final class PhotoLayout: UICollectionViewLayout {
     func path(of index: Int) -> IndexPath? {
         geometry.sections.firstIndex { $0.items.contains(index) }.map { IndexPath(item: index - geometry.sections[$0].items.lowerBound, section: $0) }
     }
+
+    nonisolated deinit {}
 }

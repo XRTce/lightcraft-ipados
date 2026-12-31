@@ -539,6 +539,8 @@ final class MaskTool {
         }
         return true
     }
+
+    nonisolated deinit {}
 }
 
 /// The points of an object after one more tap. It takes the place of an earlier one the other way at the same spot, but the object

@@ -195,6 +195,8 @@ final class PeopleModel {
         if hidden.contains(person) { hide(person, false) }
         await refresh()
     }
+
+    nonisolated deinit {}
 }
 
 /// How hard background work may go on this iPad now.

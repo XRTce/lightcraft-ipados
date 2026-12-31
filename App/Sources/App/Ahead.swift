@@ -75,6 +75,8 @@ final class Ahead {
         else { return }
         library.rendered.keep(.init(picture: made.picture, histogram: made.histogram, map: map, key: made.key), as: key, version: version)
     }
+
+    nonisolated deinit {}
 }
 
 nonisolated extension ViewRequest {

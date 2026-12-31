@@ -154,4 +154,6 @@ final class PictureLayerView: UIView {
         buffer.waitUntilScheduled()
         drawable.present()
     }
+
+    nonisolated deinit {}
 }

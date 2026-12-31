@@ -255,4 +255,6 @@ final class CullModel {
         guard let photo = library.photos.first(where: { $0.id == id }), let picture = pictures[id] else { return 2 }
         return Double(max(photo.width, photo.height)) / Double(max(picture.image.width, picture.image.height, 1))
     }
+
+    nonisolated deinit {}
 }

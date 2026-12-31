@@ -110,4 +110,6 @@ private final class FrameClock: NSObject {
             (worst, longest, since) = (longest, 0, link.timestamp)
         }
     }
+
+    nonisolated deinit {}
 }

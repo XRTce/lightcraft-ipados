@@ -51,6 +51,8 @@ final class AdjustState {
     var browsesProfiles = false
     /// What lies over the photo when no slider is dragged.
     var restingOverlay: Overlay { showsClipping ? .clipping : .none }
+
+    nonisolated deinit {}
 }
 
 nonisolated extension Edits {

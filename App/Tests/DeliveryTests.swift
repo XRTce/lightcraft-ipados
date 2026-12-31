@@ -154,6 +154,8 @@ struct DeliveryTests {
             let access = CameraAccess.denied
             func ask() async {}
             func start(_ found: @escaping (any Camera) -> Void, _ lost: @escaping (any Camera) -> Void) {}
+
+            nonisolated deinit {}
         }
         let library = LibraryModel(folder: nil)
         let importer = ImportModel(library: library, cameras: ConnectedCameras(finder: Refused()))

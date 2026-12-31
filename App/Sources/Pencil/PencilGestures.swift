@@ -54,4 +54,6 @@ final class PencilGestures: NSObject, UIPencilInteractionDelegate {
     private func act(_ action: PencilAction, _ pose: UIPencilHoverPose?) {
         pencil.act(action, at: pose.map { CGPoint(x: $0.location.x - view.bounds.minX, y: $0.location.y - view.bounds.minY) })
     }
+
+    nonisolated deinit {}
 }

@@ -230,6 +230,8 @@ private struct CropTouches: UIViewRepresentable {
         }
 
         @objc func done() { touches.tool.finish() }
+
+        nonisolated deinit {}
     }
 }
 

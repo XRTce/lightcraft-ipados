@@ -173,4 +173,6 @@ final class CropTool {
         note = answer.suggestions.isEmpty ? answer.reason ?? String(localized: "No better crop was found.") : nil
         return answer.suggestions
     }
+
+    nonisolated deinit {}
 }

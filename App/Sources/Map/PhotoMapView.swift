@@ -188,6 +188,8 @@ private struct ClusterMap: UIViewRepresentable {
             photo = p.id
             coordinate = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)
         }
+
+        nonisolated deinit {}
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -299,6 +301,8 @@ private struct ClusterMap: UIViewRepresentable {
             if let cluster = annotation as? MKClusterAnnotation { return cluster.memberAnnotations.compactMap { ($0 as? Pin)?.photo } }
             return (annotation as? Pin).map { [$0.photo] } ?? []
         }
+
+        nonisolated deinit {}
     }
 }
 
@@ -354,4 +358,6 @@ private final class PhotoPinView: MKAnnotationView {
             self?.picture.image = UIImage(cgImage: image)
         }
     }
+
+    nonisolated deinit {}
 }

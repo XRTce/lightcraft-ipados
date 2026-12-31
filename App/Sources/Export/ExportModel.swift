@@ -237,4 +237,6 @@ final class ExportModel {
             if note == text { note = nil }
         }
     }
+
+    nonisolated deinit {}
 }

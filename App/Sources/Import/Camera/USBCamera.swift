@@ -42,6 +42,8 @@ final class USBCameraFinder: NSObject, CameraFinder {
         lost?(camera)
         camera.disconnected()
     }
+
+    nonisolated deinit {}
 }
 
 extension USBCameraFinder: ICDeviceBrowserDelegate {
@@ -169,6 +171,8 @@ final class USBCamera: NSObject, Camera {
         opened(CancellationError())
         device.requestCloseSession()
     }
+
+    nonisolated deinit {}
 }
 
 /// A download that can be cancelled from anywhere, also before it has begun.

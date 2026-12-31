@@ -72,4 +72,6 @@ final class LiveLink {
         message.goesOn = true
         link.send(message, to: id)
     }
+
+    nonisolated deinit {}
 }

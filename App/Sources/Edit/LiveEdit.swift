@@ -42,4 +42,6 @@ final class LiveEdit {
             if isStep { _ = try? await library.engine?.run(call) } else { await library.run(call).value }
         }
     }
+
+    nonisolated deinit {}
 }

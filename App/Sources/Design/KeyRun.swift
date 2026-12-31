@@ -30,4 +30,6 @@ import SwiftUI
         self.ended = nil
         ended?()
     }
+
+    nonisolated deinit {}
 }

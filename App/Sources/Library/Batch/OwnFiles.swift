@@ -99,4 +99,6 @@ final class EmptiedFiles {
         guard let batch = undone.popLast() else { return 0 }
         return await hold(batch.files.map { $0.from.path(percentEncoded: false) })
     }
+
+    nonisolated deinit {}
 }

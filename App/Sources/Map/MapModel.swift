@@ -102,4 +102,6 @@ final class MapModel {
         let size = CLLocation(latitude: south, longitude: west).distance(from: CLLocation(latitude: north, longitude: east))
         return Target(lat: (south + north) / 2, lon: (west + east) / 2, metres: max(500, size * 1.2))
     }
+
+    nonisolated deinit {}
 }

@@ -93,6 +93,8 @@ final class ConnectedCameras {
     }
 
     func answered() { news = nil }
+
+    nonisolated deinit {}
 }
 
 /// So many at once, the others in turn; one whose task is cancelled meanwhile gives up its turn.
@@ -107,4 +109,6 @@ final class Turns {
         defer { if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() } }
         return Task.isCancelled ? nil : await work()
     }
+
+    nonisolated deinit {}
 }

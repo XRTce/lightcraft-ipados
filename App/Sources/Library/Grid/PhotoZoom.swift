@@ -56,5 +56,7 @@ private struct ShrinksIntoGrid: UIViewControllerRepresentable {
         private static func grid(in controller: UIViewController) -> PhotoGridController? {
             controller as? PhotoGridController ?? controller.children.lazy.compactMap(grid(in:)).first
         }
+
+        nonisolated deinit {}
     }
 }

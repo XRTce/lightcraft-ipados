@@ -237,6 +237,8 @@ final class LibraryModel {
     private final class Values {
         var waiting: [String: Double] = [:]
         var sending: Task<Void, Never>?
+
+        nonisolated deinit {}
     }
     @ObservationIgnored private var values = Values()
 
@@ -397,6 +399,8 @@ final class LibraryModel {
             try? await Task.sleep(for: busy ? .milliseconds(250) : .seconds(1))
         }
     }
+
+    nonisolated deinit {}
 }
 
 extension EditHistory {

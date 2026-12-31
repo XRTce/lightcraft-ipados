@@ -246,4 +246,6 @@ final class DirectLink {
         }
         read(connection, id)
     }
+
+    nonisolated deinit {}
 }

@@ -50,6 +50,8 @@ final class GridPositions {
     /// The first photo in view, its place, and how far its top is from the top of the view.
     struct Position { let photo: UInt64, place: Int, y: Double }
     var last: [PhotoSource: Position] = [:]
+
+    nonisolated deinit {}
 }
 
 final class PhotoGridController: UICollectionViewController, UICollectionViewDataSourcePrefetching, UICollectionViewDragDelegate,
@@ -815,6 +817,8 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         guard !ids.isEmpty, before.map(ids.contains) != true else { return }
         library.run(.move(ids, before: before, inAlbum: album))
     }
+
+    nonisolated deinit {}
 }
 
 /// A finger or Pencil that stays where it came down and then moves, or moves sideways at once. It never "recognizes" anything: the menu of a cell asks for its
@@ -882,4 +886,6 @@ private final class HoldGesture: UIGestureRecognizer {
         isHeld = false
         onEnd()
     }
+
+    nonisolated deinit {}
 }
