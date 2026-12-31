@@ -29,6 +29,7 @@ private struct PrintSetup: View {
     @State private var newName = ""
     @State private var importing = false
     @State private var organizing = false
+    @State private var choosing = false
 
     var body: some View {
         NavigationStack {
@@ -283,14 +284,46 @@ private struct PrintSetup: View {
             }
             NumberSlider(title: "Brightness", value: $model.settings.brightness, range: -100...100)
             NumberSlider(title: "Contrast", value: $model.settings.contrast, range: -100...100)
-            Picker("Color Space", selection: $model.settings.space) {
-                Text("sRGB").tag("srgb")
-                Text("Adobe RGB").tag("adobeRgb")
-            }
+            if !model.settings.hasCaptions { colors }
         } header: {
             Text("Print Quality")
         } footer: {
             Text("Brightness and contrast change only the print, for a paper that comes out too dark.").foregroundStyle(Design.quiet)
+        }
+    }
+
+    @ViewBuilder private var colors: some View {
+        Picker("Color Space", selection: $model.settings.space) {
+            Text("sRGB").tag("srgb")
+            Text("Adobe RGB").tag("adobeRgb")
+        }
+        .disabled(model.settings.profile != nil)
+        Menu {
+            Picker("Printer and Paper", selection: $model.settings.profile) {
+                Text("From the Printer").tag(String?.none)
+                ForEach(model.profiles, id: \.self) { Text(verbatim: $0).tag(String?.some($0)) }
+            }
+            Divider()
+            Button("Choose Printer Profile…", systemImage: "folder") { choosing = true }
+            if model.settings.profile != nil {
+                Button("Remove This Profile", systemImage: "trash", role: .destructive) { model.removeProfile() }
+            }
+        } label: {
+            LabeledContent("Printer and Paper") {
+                (model.settings.profile.map { Text(verbatim: $0) } ?? Text("From the Printer")).foregroundStyle(Design.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityIdentifier("print-profile")
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [UTType("com.apple.colorsync-profile") ?? .data, .data]) {
+            if case .success(let file) = $0 { model.use(profile: file) }
+        }
+        if model.settings.profile != nil {
+            Picker("Colors It Cannot Print", selection: Binding { model.settings.clips == true } set: { model.settings.clips = $0 ? true : nil }) {
+                Text("Shift All Colors").tag(false)
+                Text("Clip Only Those").tag(true)
+            }
         }
     }
 

@@ -129,9 +129,42 @@ struct OwnFilesTests {
             try Data([1]).write(to: folder.appending(path: "a.jpg"))
         }
         let escape = own.path(percentEncoded: false) + "/../own-too/a.jpg"
-        let failed = OwnFiles.delete([own, other].map { $0.appending(path: "a.jpg").path(percentEncoded: false) } + [escape], in: own)
-        #expect(failed == 0)
+        let held = root.appending(path: "held")
+        let (files, failed) = OwnFiles.hold([own, other].map { $0.appending(path: "a.jpg").path(percentEncoded: false) } + [escape], in: own, at: held)
+        #expect(files.count == 1 && failed == 0)
         #expect(!FileManager.default.fileExists(atPath: own.appending(path: "a.jpg").path(percentEncoded: false)))
         #expect(FileManager.default.fileExists(atPath: other.appending(path: "a.jpg").path(percentEncoded: false)))
+        // (what lies there now is not written over)
+        try Data([2]).write(to: own.appending(path: "a.jpg"))
+        #expect(OwnFiles.putBack(files).count == 1)
+        #expect(try Data(contentsOf: own.appending(path: "a.jpg")) == Data([2]))
+        #expect(try Data(contentsOf: files[0].to) == Data([1]))
+    }
+
+    @Test func emptyingIsUndoneWithTheFiles() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let own = root.appending(path: "own"), held = root.appending(path: "held"), file = own.appending(path: "a.jpg")
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        try Data([1]).write(to: file)
+        func exists() -> Bool { FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) }
+        let emptied = EmptiedFiles(own: own, held: held, time: .seconds(600))
+        #expect(await emptied.take([file.path(percentEncoded: false)]) == 0)
+        // (emptied once more, with the files kept)
+        #expect(await emptied.take([]) == 0)
+        #expect(await emptied.putBack() == 0)
+        #expect(!exists())
+        #expect(await emptied.putBack() == 0)
+        #expect(exists())
+        #expect(await emptied.takeAgain() == 0)
+        #expect(!exists())
+        #expect(await emptied.putBack() == 0)
+        #expect(try Data(contentsOf: file) == Data([1]))
+
+        let quick = EmptiedFiles(own: own, held: held, time: .milliseconds(50))
+        #expect(await quick.take([file.path(percentEncoded: false)]) == 0)
+        try await TestMedia.wait { (try? FileManager.default.contentsOfDirectory(atPath: held.path(percentEncoded: false)))?.isEmpty == true }
+        #expect(await quick.putBack() == 0)
+        #expect(!exists())
     }
 }

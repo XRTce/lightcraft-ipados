@@ -37,6 +37,7 @@ struct LightCraftPadApp: App {
         _merger = State(initialValue: MergeModel(library: model))
         AppDelegate.library = model
         Staging.removeAll()
+        EmptiedFiles.clear()
         AppDependencyManager.shared.add(dependency: model)
         AppDependencyManager.shared.add(dependency: exporter)
     }

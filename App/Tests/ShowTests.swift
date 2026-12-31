@@ -73,6 +73,48 @@ struct ShowTests {
         #expect(PDFDocument(url: file)?.pageCount == 2)
     }
 
+    @Test func aPrinterProfileIsKeptAndUsed() async throws {
+        let library = LibraryModel(folder: nil)
+        let engine = try await library.opened()
+        try await TestMedia.wait { library.photos.count > 2 }
+        let folder = try TestMedia.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let profile = try #require(CGColorSpace(name: CGColorSpace.displayP3)?.copyICCData()) as Data
+        let source = folder.appending(path: "Paper.icc"), file = folder.appending(path: "page.pdf")
+        try profile.write(to: source)
+        try Data("nothing".utf8).write(to: folder.appending(path: "None.icc"))
+        let before = UserDefaults.standard.data(forKey: "pageSettings")
+        defer { UserDefaults.standard.set(before, forKey: "pageSettings") }
+        let model = PrintModel(photos: library.photos.prefix(1).map(\.id), library: library)
+        model.settings = PageSettings()
+        await model.begin()
+        defer { model.end() }
+        model.use(profile: folder.appending(path: "None.icc"))
+        try await TestMedia.wait { library.failure != nil }
+        #expect(model.settings.profile == nil, "a file that is no profile is not taken")
+        library.failure = nil
+        model.use(profile: source)
+        try await TestMedia.wait { model.settings.profile != nil }
+        let name = try #require(model.settings.profile)
+        #expect(model.profiles.contains(name))
+        try FileManager.default.removeItem(at: source)
+        try await engine.run(.setPrint(model.settings.printParameters))
+        try await engine.printPDF(model.photos, to: file, preview: true)
+        #expect(try Data(contentsOf: file).range(of: Data("/OutputIntents".utf8)) != nil, "the page is converted for the profile")
+        // (read back as from a template, and back to the printer's own)
+        let now: PrintPages = try await engine.ask(.printSettings)
+        var read = PageSettings()
+        read.read(now.settings)
+        #expect(read.profile == name)
+        model.removeProfile()
+        #expect(model.settings.profile == nil && !model.profiles.contains(name))
+        read.read(now.settings)
+        #expect(read.profile == nil, "a profile that is not here is not used")
+        try await engine.run(.setPrint(model.settings.printParameters))
+        try await engine.printPDF(model.photos, to: file, preview: true)
+        #expect(try Data(contentsOf: file).range(of: Data("/OutputIntents".utf8)) == nil)
+    }
+
     @Test func aPackageOfSizesIsLaidOutAndKeptAsATemplate() async throws {
         let library = LibraryModel(folder: nil)
         let engine = try await library.opened()

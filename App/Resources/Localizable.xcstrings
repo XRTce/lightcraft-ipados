@@ -5007,12 +5007,52 @@
         }
       }
     },
-    "Deleted files can't be brought back. Files on cards and drives are never deleted." : {
+    "You can undo this for ten minutes, then the files are gone for good. Files on cards and drives are never deleted." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gelöschte Dateien können nicht wiederhergestellt werden. Dateien auf Karten und Laufwerken werden nie gelöscht."
+            "value" : "Du kannst das zehn Minuten lang widerrufen, danach sind die Dateien endgültig weg. Dateien auf Karten und Laufwerken werden nie gelöscht."
+          }
+        }
+      }
+    },
+    "%lld files could not be brought back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Dateien konnten nicht zurückgeholt werden."
+          }
+        }
+      }
+    },
+    "From the Printer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Drucker"
+          }
+        }
+      }
+    },
+    "Remove This Profile" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil entfernen"
+          }
+        }
+      }
+    },
+    "^[%lld photo](inflect: true) removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "^[%lld Foto](inflect: true) entfernt"
           }
         }
       }

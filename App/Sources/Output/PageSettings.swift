@@ -39,6 +39,32 @@ nonisolated struct PageSettings: Codable, Equatable, Sendable {
     var contrast = 0.0
     /// srgb or adobeRgb.
     var space = "srgb"
+    /// A printer and paper's own profile, by the name of its file in ``profiles``; `nil`: the printer converts from ``space``.
+    var profile: String?
+    /// With a profile: colours out of its reach are clipped, instead of all being shifted.
+    var clips: Bool?
+
+    static let profiles = URL.applicationSupportDirectory.appending(path: "Print Profiles", directoryHint: .isDirectory)
+    static func file(of profile: String) -> URL { profiles.appending(path: profile + ".icc") }
+
+    /// Keep a copy of a profile, which can be gone the next time.
+    static func keep(_ profile: Data, named name: String) throws -> String {
+        let name = String(name.map { "/:\\".contains($0) ? "-" : $0 }.drop { $0 == "." })
+        try FileManager.default.createDirectory(at: profiles, withIntermediateDirectories: true)
+        try profile.write(to: file(of: name), options: .atomic)
+        return name
+    }
+
+    /// The names of the profiles kept.
+    static func kept() -> [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: profiles, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "icc" }.map { $0.deletingPathExtension().lastPathComponent }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    private var target: JSON {
+        guard let profile else { return ["kind": "managed", "space": JSON(space)] }
+        return ["kind": "icc", "path": JSON(Self.file(of: profile).path(percentEncoded: false))]
+    }
 
     /// Contact sheets with file names come in these only.
     static let sheetPapers = ["a4", "letter"]
@@ -60,7 +86,7 @@ nonisolated struct PageSettings: Codable, Equatable, Sendable {
             "page": ["cropMarks": JSON(cropMarks), "pageNumbers": JSON(pageNumbers)],
             "job": [
                 "color": [
-                    "profile": ["kind": "managed", "space": JSON(space)], "sharpen": JSON(sharpening), "media": JSON(media),
+                    "profile": target, "intent": clips == true ? "relative" : "perceptual", "sharpen": JSON(sharpening), "media": JSON(media),
                     "brightness": JSON(brightness.rounded()), "contrast": JSON(contrast.rounded()),
                 ]
             ],
@@ -97,7 +123,10 @@ nonisolated struct PageSettings: Codable, Equatable, Sendable {
         media = color["media"].string ?? media
         brightness = color["brightness"].double ?? brightness
         contrast = color["contrast"].double ?? contrast
-        space = color["profile"]["space"].string ?? space
+        // (a template of another device names a file that is not here)
+        profile = color["profile"]["path"].string.map { URL(filePath: $0).deletingPathExtension().lastPathComponent }.flatMap { Self.kept().contains($0) ? $0 : nil }
+        if profile == nil { space = color["profile"]["space"].string ?? space }
+        clips = color["intent"].string == "relative" ? true : nil
     }
 }
 

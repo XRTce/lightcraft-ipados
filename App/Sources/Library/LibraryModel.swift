@@ -17,6 +17,7 @@ final class LibraryModel {
     /// Date headers of the grid.
     private(set) var groups: [PhotoGroup] = []
     private(set) var history = EditHistory(undo: nil, redo: nil)
+    @ObservationIgnored let emptiedFiles = EmptiedFiles()
     private(set) var tasks: [BackgroundTask] = []
     /// The album that the key B and “Add to…” fill. `nil`: the Quick Collection, which the engine makes with its first photo.
     private(set) var targetAlbum: UInt64?
@@ -149,7 +150,10 @@ final class LibraryModel {
         let engine = engine, previous = last
         let task = Task {
             await previous?.value
-            await report { try await engine?.run(call) }
+            await report {
+                guard let engine else { return }
+                if ["edit.undo", "edit.redo"].contains(call.id) { try await step(call, engine) } else { try await engine.run(call) }
+            }
         }
         last = task
         return task
@@ -159,6 +163,17 @@ final class LibraryModel {
     @ObservationIgnored var sendChoice: (() -> Void)?
     /// (bookkeeping is not observed: a view that ran a command would be drawn again because of it)
     @ObservationIgnored private var last: Task<Void, Never>?
+
+    /// Undo or redo. The files of emptied photos go with the step.
+    private func step(_ call: Call, _ engine: Engine) async throws {
+        let steps = try await engine.history(), back = call.id == "edit.undo"
+        let isEmptying = (back ? steps.undo : steps.redo) == EmptiedFiles.step
+        // (back before the engine looks for them)
+        let left = back && isEmptying ? await emptiedFiles.putBack() : 0
+        try await engine.run(call)
+        let failed = !back && isEmptying ? await emptiedFiles.takeAgain() : left
+        if failed > 0 { failure = back ? String(localized: "\(failed) files could not be brought back.") : String(localized: "\(failed) files could not be deleted. They are still in Files.") }
+    }
 
     // MARK: Switches the engine keeps but does not report
 

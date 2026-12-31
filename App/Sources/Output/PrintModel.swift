@@ -11,6 +11,7 @@ final class PrintModel {
     private(set) var templates: [Template] = []
     /// The default one first.
     private(set) var folders: [Folder] = []
+    private(set) var profiles = PageSettings.kept()
     private(set) var picture: UIImage?
     private(set) var problem: String?
     private(set) var isPreparing = false
@@ -197,6 +198,31 @@ final class PrintModel {
             (settings, page, chosen) = (PageSettings(), 0, nil)
             refresh()
         }
+    }
+
+    // MARK: Profiles
+
+    func use(profile file: URL) {
+        guard let engine = library.engine else { return }
+        Task {
+            await library.report {
+                let opened = file.startAccessingSecurityScopedResource()
+                defer { if opened { file.stopAccessingSecurityScopedResource() } }
+                // (read first, so a file that is no profile is not kept)
+                let name = try await engine.loadProofProfile(file, relative: false, paper: false).name
+                let data = try await Task.detached { try Data(contentsOf: file) }.value
+                settings.profile = try PageSettings.keep(data, named: name.isEmpty ? file.deletingPathExtension().lastPathComponent : name)
+                profiles = PageSettings.kept()
+            }
+        }
+    }
+
+    /// The chosen one is not needed any more.
+    func removeProfile() {
+        guard let name = settings.profile else { return }
+        settings.profile = nil
+        do { try FileManager.default.removeItem(at: PageSettings.file(of: name)) } catch { library.failure = error.localizedDescription }
+        profiles = PageSettings.kept()
     }
 
     // MARK: Templates
