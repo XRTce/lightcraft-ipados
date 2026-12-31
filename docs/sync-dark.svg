@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle" fill="none">
+  <title>One library on several devices</title>
+  <g stroke="#efe9dc" stroke-width="2" fill="#1b1a18">
+    <rect x="270" y="16" width="180" height="72" rx="14"/>
+    <rect x="24" y="180" width="180" height="96" rx="14"/>
+    <rect x="516" y="180" width="180" height="96" rx="14"/>
+  </g>
+  <g stroke="#f2a516" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 168 V72 Q124 52 144 52 H256"/>
+    <path d="M247 45 l9 7 l-9 7"/>
+    <path d="M117 159 l7 9 l7 -9"/>
+    <path d="M596 168 V72 Q596 52 576 52 H464"/>
+    <path d="M473 45 l-9 7 l9 7"/>
+    <path d="M589 159 l7 9 l7 -9"/>
+    <path d="M218 228 H502" stroke-dasharray="1 9"/>
+    <path d="M225 221 l-9 7 l9 7"/>
+    <path d="M495 221 l9 7 l-9 7"/>
+  </g>
+  <g fill="#efe9dc" font-size="17" font-weight="600">
+    <text x="360" y="48">Your Immich</text>
+    <text x="114" y="224">iPad</text>
+    <text x="606" y="224">Mac or iPad</text>
+  </g>
+  <g fill="#b5ae9f" font-size="13">
+    <text x="360" y="69">your own server</text>
+    <text x="114" y="245">a library of its own</text>
+    <text x="606" y="245">a library of its own</text>
+    <text x="360" y="132">originals, edits, presets, albums</text>
+    <text x="360" y="210">live preview, on one Wi-Fi</text>
+  </g>
+</svg>

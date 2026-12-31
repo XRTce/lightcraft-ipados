@@ -14,7 +14,7 @@
         }
       }
     },
-    "A trained model for AI Denoise. It tells noise from fine detail in raw photos taken at high ISO, which the built-in method can't as well." : {
+    "A trained model for AI Denoise. In raw photos taken at high ISO it tells noise from fine detail better than the built-in method." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11089,17 +11089,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modell"
-          }
-        }
-      }
-    },
-    "Models are made by others and have their own terms. Some do not allow commercial use." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelle stammen von anderen und haben eigene Bedingungen. Manche erlauben keine kommerzielle Nutzung."
           }
         }
       }

@@ -29,7 +29,7 @@ struct AIFeaturesView: View {
             } header: { Text("Better with a Download").foregroundStyle(Design.quiet) }
             Section {
                 ready("person.and.background.dotted", "Masks That Find Things", "Select people, the subject, the background, or tap an object. Edit › Masks.")
-                ready("eraser", "Remove", "Paint over something, and the photo closes behind it. Edit › Remove.")
+                ready("bandage", "Remove", "Paint over something, and the photo closes behind it. Edit › Remove.")
                 ready("camera.aperture", "AI Defringe", "Takes purple and green rims off branches, hair and bright edges. Edit › Optics.")
                 ready("sparkles", "AI Denoise, Built In", "Cleans raw photos without any download. The download above keeps more fine detail when there is much noise. Edit › Detail.")
             } header: { Text("Ready to Use").foregroundStyle(Design.quiet) }
@@ -80,7 +80,7 @@ extension AIFeatures.Feature {
     var title: LocalizedStringKey { self == .denoise ? "Detail in Low Light" : "Find People" }
     var about: LocalizedStringKey {
         switch self {
-        case .denoise: "A trained model for AI Denoise. It tells noise from fine detail in raw photos taken at high ISO, which the built-in method can't as well."
+        case .denoise: "A trained model for AI Denoise. In raw photos taken at high ISO it tells noise from fine detail better than the built-in method."
         case .people: "Finds the faces in your photos and groups those that look alike. Name a person once, and LightCraft suggests the name from then on."
         }
     }

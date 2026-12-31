@@ -1,0 +1,14 @@
+LightCraft for iPad
+Copyright (c) 2026 the contributors of this project.
+Licensed under the MIT License or the Apache License, Version 2.0, at your option
+(LICENSE-MIT, LICENSE-APACHE).
+
+This is a community project. It is not made, endorsed or supported by the ArtCraft Team.
+
+It contains LightCraft (https://github.com/storytold/lightcraft), unchanged, in engine/.
+Copyright (c) 2026 ArtCraft Team and the LightCraft contributors, MIT OR Apache-2.0.
+The third-party material in LightCraft is listed in engine/NOTICE and engine/assets/ATTRIBUTION.md.
+
+The icon is LightCraft's lynx, under the same licences; this app's own assets are listed in
+App/Resources/ATTRIBUTION.md. The ArtCraft name, wordmark and logos are trademarks of the
+ArtCraft Team and are not used as marks of this project.
