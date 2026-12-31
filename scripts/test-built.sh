@@ -21,4 +21,17 @@ import json, sys
 d = json.load(sys.stdin)
 print(d["result"], "passed", d["passedTests"], "failed", d["failedTests"], "skipped", d["skippedTests"])
 for f in d["testFailures"]: print("  ", f["testIdentifierString"], f["failureText"][:600])' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+# What the app said when it ended by itself.
+[ $status = 0 ] || python3 - <<'PY'
+import glob, json, os
+for path in sorted(glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/LightCraftPad*.ips")), key=os.path.getmtime)[-2:]:
+    with open(path) as f:
+        f.readline()
+        d = json.load(f)
+    print("---", os.path.basename(path), d.get("exception"), d.get("termination"), d.get("asi"))
+    images = d.get("usedImages", [])
+    frames = d.get("lastExceptionBacktrace") or d["threads"][d.get("faultingThread", 0)]["frames"]
+    for f in frames[:40]:
+        print("  ", images[f["imageIndex"]].get("name", "?"), f.get("symbol", hex(f["imageOffset"])), f.get("sourceFile", ""), f.get("sourceLine", ""))
+PY
 exit $status
