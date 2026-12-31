@@ -69,6 +69,12 @@ private struct PrintSetup: View {
         }
         .sheet(isPresented: $organizing) { PrintTemplates(model: model) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { if case .success(let file) = $0 { model.importTemplate(file) } }
+        .background {
+            // (a view of its own: one view presents one chooser)
+            Color.clear.fileImporter(isPresented: $choosing, allowedContentTypes: [UTType("com.apple.colorsync-profile") ?? .data, .data]) {
+                if case .success(let file) = $0 { model.use(profile: file) }
+            }
+        }
     }
 
     private var templates: some View {
@@ -310,15 +316,17 @@ private struct PrintSetup: View {
             }
         } label: {
             LabeledContent("Printer and Paper") {
-                (model.settings.profile.map { Text(verbatim: $0) } ?? Text("From the Printer")).foregroundStyle(Design.quiet)
+                HStack(spacing: 6) {
+                    (model.settings.profile.map { Text(verbatim: $0) } ?? Text("From the Printer")).lineLimit(1)
+                    // (as the pickers above)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                }
+                .foregroundStyle(Design.quiet)
             }
             .contentShape(.rect)
         }
         .foregroundStyle(.primary)
         .accessibilityIdentifier("print-profile")
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [UTType("com.apple.colorsync-profile") ?? .data, .data]) {
-            if case .success(let file) = $0 { model.use(profile: file) }
-        }
         if model.settings.profile != nil {
             Picker("Colors It Cannot Print", selection: Binding { model.settings.clips == true } set: { model.settings.clips = $0 ? true : nil }) {
                 Text("Shift All Colors").tag(false)

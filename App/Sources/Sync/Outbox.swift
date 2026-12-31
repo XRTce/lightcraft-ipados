@@ -72,8 +72,10 @@ final class Outbox {
 
     private static let standard: URL = {
         #if DEBUG
-        // (a test's exports lie with its library)
-        if let library = UserDefaults.standard.string(forKey: "testLibrary") { return URL(filePath: library).appending(path: "Outbox", directoryHint: .isDirectory) }
+        // (a test's exports lie with its library, and go with the demo's)
+        if UserDefaults.standard.string(forKey: "testLibrary") != nil || Engine.libraryFolder == nil {
+            return (Engine.libraryFolder ?? .temporaryDirectory.appending(path: UUID().uuidString)).appending(path: "Outbox", directoryHint: .isDirectory)
+        }
         #endif
         return .applicationSupportDirectory.appending(path: "Outbox", directoryHint: .isDirectory)
     }()
