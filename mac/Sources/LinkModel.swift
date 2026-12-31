@@ -37,7 +37,6 @@ final class LinkModel {
     @ObservationIgnored private var links: [String: UInt64] = [:]
     @ObservationIgnored private var key: String?
     /// What the live preview wrote: nothing the person did here.
-    @ObservationIgnored private var written: [UInt64: UInt64] = [:]
     @ObservationIgnored private var active: (id: UInt64, stamps: [SyncPart: UInt64])?
     @ObservationIgnored private var lastSweep = Date.distantPast
     @ObservationIgnored private var due: Set<UInt64> = []
@@ -144,13 +143,14 @@ final class LinkModel {
             let store = try SyncStore(home.appending(path: "\(name).db"))
             self.store = store
             edits = EditSync(library: AppLibrary(app: app, store: store), store: store, me: .init(id: id, name: settings.name, kind: "Mac", publicKey: LinkKey.own.publicKey), server: server)
-            (open, links, active, written, lastSweep) = (name, [:], nil, [:], .distantPast)
+            (open, links, active, lastSweep) = (name, [:], nil, .distantPast)
         }
         guard let edits, let store else { return }
         await edits.use(server)
         try await match(edits, store, server)
         try await send(edits, store)
-        try await edits.poll()
+        // (what is followed directly comes by the server a moment later: first the one, then the other)
+        if !isFollowing, following == nil { try await edits.poll() }
         try await edits.list()
         devices = await edits.devices
         if !Self.isUnitTest { link.use(Dictionary(devices.compactMap { device in device.publicKey.map { (device.id, $0) } }) { $1 }) }
@@ -210,9 +210,6 @@ final class LinkModel {
         let isSweep = Date.now.timeIntervalSince(lastSweep) > 300
         var photos = isSweep ? Set(await edits.links().keys) : due
         if isFollowing { return }
-        for (id, stamp) in written where photos.contains(id) {
-            if try await library.stamps([id])[id]?[.develop] == stamp { photos.remove(id) } else { written[id] = nil }
-        }
         // (a copy is another photo with the same file)
         if isSweep { photos.formUnion(try await library.photos().filter { $0.copyOf != nil }.map(\.id)) }
         if !photos.isEmpty { try await edits.send(photos.sorted()) }
@@ -262,11 +259,17 @@ final class LinkModel {
     /// The photo a drag on the iPad is being shown on.
     @ObservationIgnored private var dragged: UInt64?
     @ObservationIgnored private var shown: SyncPlace?
+    @ObservationIgnored private var lastLook = Date.distantPast
     @ObservationIgnored private var lastWord = Date.distantPast
     private var isFollowing: Bool { Date.now.timeIntervalSince(lastWord) < 2 }
 
+    /// The photo that is followed, and whether nothing but what came from there was done to it. Asked again after a pause.
+    @ObservationIgnored private var theirs: (photo: UInt64, isClean: Bool)?
+    private func following(_ photo: UInt64) -> Bool? { theirs.flatMap { $0.photo == photo ? $0.isClean : nil } }
+
     func follow(_ message: LinkMessage) {
         guard settings.follows || message.goesOn, message.place != nil else { return }
+        if !isFollowing, dragged == nil { theirs = nil }
         lastWord = .now
         var message = message
         // (settings that were not shown yet still count)
@@ -296,10 +299,16 @@ final class LinkModel {
         if shown?.asset != place.asset || shown?.x != place.x || shown?.y != place.y || shown?.width != place.width { try await zoom(to: place, photo) }
         shown = place
         if let develop = message.develop {
+            // (an edit made here that nobody has yet stays one, and is kept as a version when the other arrives)
+            if following(photo) == nil { theirs = (photo, try await edits?.isUnsent(photo) == false) }
             let settings = try JSONDecoder().decode(JSON.self, from: Data(develop.utf8))["settings"]
             let label = JSON.string(String(localized: "Edited on iPad"))
-            // (the person may have chosen another photo here meanwhile)
-            var steps: [(String, JSON)] = try await app.run("library.state")["selection"]["active"].double == Double(photo) ? [] : [("library.select", ["ids": [id]])]
+            // (the person may have chosen another photo here meanwhile; the app answers once a frame, so not asked at every step)
+            var steps: [(String, JSON)] = []
+            if !message.isMoving || Date.now.timeIntervalSince(lastLook) > 1 {
+                if try await app.run("library.state")["selection"]["active"].double != Double(photo) { steps.append(("library.select", ["ids": [id]])) }
+                lastLook = .now
+            }
             if message.isMoving, dragged == nil { steps.append(("develop.beginInteraction", ["label": label])); dragged = photo }
             steps.append(("develop.merge", ["settings": settings, "label": label]))
             if !message.isMoving, dragged != nil { steps.append(("develop.endInteraction", [:])); dragged = nil }
@@ -308,7 +317,7 @@ final class LinkModel {
             try await app.run("develop.endInteraction")
             dragged = nil
         }
-        if !message.isMoving, message.develop != nil { written[photo] = try await AppLibrary(app: app, store: store).stamps([photo])[photo]?[.develop] }
+        if !message.isMoving, message.develop != nil, following(photo) == true { try await edits?.followed(photo) }
         if message.goesOn, !isTest { NSWorkspace.shared.open(app.app) }
     }
 

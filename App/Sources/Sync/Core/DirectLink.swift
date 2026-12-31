@@ -50,6 +50,7 @@ final class DirectLink {
     func use(_ peers: [String: Data]) {
         let new = peers.compactMapValues { LinkKey.shared(with: $0)?.withUnsafeBytes { Data($0) } }
         guard new != keys || (listener == nil && !new.isEmpty) else { return }
+        Self.log.info("keys: \(new.map { "\($0.key) \($0.value.sha1.prefix(3).map { String(format: "%02x", $0) }.joined())" }.sorted().joined(separator: ", "), privacy: .public)")
         stop()
         keys = new
         if new.isEmpty { return }

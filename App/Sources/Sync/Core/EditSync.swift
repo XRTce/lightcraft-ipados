@@ -272,6 +272,19 @@ actor EditSync {
         return true
     }
 
+    /// Whether the library has edits of this photo that Immich does not have yet.
+    func isUnsent(_ photo: UInt64, _ part: SyncPart = .develop) async throws -> Bool {
+        let now = try await library.stamps([photo])[photo]?[part] ?? 0
+        return now != mark(photo, part)?.stamp ?? 0
+    }
+
+    /// What the library shows now came from another device directly. That one sends it, so it is no edit of this one.
+    func followed(_ photo: UInt64, _ part: SyncPart = .develop) async throws {
+        var mark = mark(photo, part) ?? SyncMark(seen: "-:0")
+        mark.stamp = try await library.stamps([photo])[photo]?[part] ?? 0
+        try store.set("mark", "\(photo).\(part.rawValue)", mark)
+    }
+
     /// Take in what lies in Immich for these photos of it.
     func fetch(_ assets: Set<String>) async throws {
         let here = Dictionary(grouping: links(), by: \.value).mapValues { $0.map(\.key) }
@@ -330,10 +343,10 @@ actor EditSync {
     func poll(everything: Bool = false) async throws {
         let notes = try await onBoard(\.picture, Self.boardPicture) { try await server.metadata($0) }
         let prefix = SyncRecord.prefix + "device."
-        var found: [SyncDevice] = [], assets = again, reached = board.read, isGap = everything
+        var found: [SyncDevice] = [], assets = again, reached = board.read, isGap = everything, own: JSON?
         for (key, note) in notes where key.hasPrefix(prefix) {
             let id = String(key.dropFirst(prefix.count))
-            guard id != me.id else { continue }
+            if id == me.id { own = note; continue }
             let open = try? JSONDecoder().decode(SyncPlace.self, from: JSONEncoder().encode(note["open"]))
             found.append(SyncDevice(
                 id: id, name: note["name"].string ?? "", kind: note["kind"].string ?? "", publicKey: note["key"].string.flatMap { Data(base64Encoded: $0) },
@@ -352,6 +365,9 @@ actor EditSync {
             try await send(Array(merged))
             merged = []
         }
+        // (a new key for the direct link or a new name: the others need it; and they see by the time who is in use)
+        if let own, own["key"].string != me.publicKey?.base64EncodedString() || own["name"].string != me.name { board.isDirty = true }
+        if !found.isEmpty, own?["time"].string.flatMap({ try? Date($0, strategy: .iso8601) }) ?? .distantPast < .now - 10 * 60 { board.isDirty = true }
         if board.isDirty { try await writeBoard() }
     }
 

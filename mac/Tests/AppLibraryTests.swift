@@ -74,7 +74,9 @@ actor Pad: SyncLibrary {
         Dictionary(uniqueKeysWithValues: photos.map { id in (id, Dictionary(uniqueKeysWithValues: SyncPart.allCases.map { ($0, texts["\(id).\($0.rawValue)"] == nil ? 0 : AppLibrary.stamp(value(id, $0))) })) })
     }
     func payload(_ photo: UInt64, _ part: SyncPart) -> String? { texts["\(photo).\(part.rawValue)"] ?? (part == .develop ? #"{"settings":{},"versions":[]}"# : #"{"texts":{}}"#) }
-    func defaults(for photo: UInt64) -> String? { nil }
+    private var defaults: String?
+    func start(_ settings: JSON) throws { defaults = String(decoding: try JSONEncoder().encode(settings), as: UTF8.self) }
+    func defaults(for photo: UInt64) -> String? { defaults }
     func edited(_ photo: UInt64) -> Date? { nil }
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) -> Bool { texts["\(photo).\(part.rawValue)"] = payload; return true }
     func makeCopy(of photo: UInt64, name: String) -> UInt64 { 0 }
@@ -138,7 +140,7 @@ struct AppLibraryTests {
         let immich = try #require(Immich(address: bench.server.address, key: "test-key"))
         let asset = try await immich.uploadNow(try Data(contentsOf: try bench.photo("two", hue: 0.7)), name: "two.jpg")
         _ = try await bench.add(try bench.photo("other", hue: 0.5))
-        let model = bench.model(), (_, sync) = try await bench.pad([5: asset])
+        let model = bench.model(), (pad, sync) = try await bench.pad([5: asset])
         try await sync.list()
         try await model.round()
         #expect(model.missing == [asset])
@@ -169,9 +171,21 @@ struct AppLibraryTests {
         try await model.round()
         let metadata = try await immich.metadata(asset)
         #expect(!metadata.keys.contains { $0.hasSuffix(".develop") }, "the iPad sends its edit itself")
+        // (it comes, with a setting this LightCraft does not have: no version for what was one edit, and nothing goes back)
+        guard case .object(var settings) = now["develop"] else { return }
+        settings["new"] = 1
+        try await pad.start(JSON.object(settings))
+        await pad.set(5, .develop, ["settings": .object(settings), "versions": []])
+        try await sync.send()
+        try await sync.tell()
+        try await model.round()
+        let key = SyncRecord.key(.develop)
+        #expect(try await bench.driver.run("photo.inspect", ["id": JSON(Int(id))])["versions"].array.isEmpty)
+        #expect(SyncRecord(key, in: try await immich.metadata(asset))?.device == "iPad")
+
         try await bench.driver.run("develop.set", ["control": "light.contrast", "value": 10])
         try await model.round()
-        #expect(try await immich.metadata(asset).keys.contains { $0.hasSuffix(".develop") })
+        #expect(SyncRecord(key, in: try await immich.metadata(asset))?.device != "iPad")
     }
 
     @Test func aClosedAppIsToldAndFoundAgain() async throws {

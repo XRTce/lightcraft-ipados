@@ -93,6 +93,20 @@ nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
 
     // MARK: Edits
 
+    func testAnotherKeyOrNameReachesTheOthersWithoutAnEdit() async throws {
+        let (a, b, _) = try await two()
+        try await a.library.edit(1, ["ev": 1])
+        try await a.sync.send()
+        try await a.sync.tell()
+        let key = Data(repeating: 7, count: 32)
+        let again = EditSync(library: a.library, store: a.store, me: .init(id: "A", name: "Desk", kind: "Mac", publicKey: key), server: immich)
+        try await again.poll()
+        try await b.sync.poll()
+        let devices = await b.sync.devices
+        XCTAssertEqual(devices.map(\.name), ["Desk"])
+        XCTAssertEqual(devices.first?.publicKey, key)
+    }
+
     func testAnEditReachesTheOtherDeviceAndComesBackOnlyWhenChanged() async throws {
         let (a, b, _) = try await two()
         try await a.library.edit(1, ["light": ["exposure": 0.7]])

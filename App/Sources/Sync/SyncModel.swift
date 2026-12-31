@@ -1,6 +1,7 @@
 import Foundation
 import LightCraftBridge
 import Observation
+import OSLog
 import UIKit
 
 /// What the person chose for the sync. On this iPad only.
@@ -305,8 +306,10 @@ final class SyncModel {
         } catch {
             if (error as? ImmichError)?.passes == true { servers.forgetWay(to: server) }
             problem = text(of: error)
+            Self.log.error("\(String(describing: error), privacy: .public)")
         }
     }
+    private static let log = Logger(subsystem: "io.github.xrtce.lightcraft", category: "sync")
 
     private func syncEdits(_ edits: EditSync) async throws {
         let due = changedAll ? nil : Array(changed.keys), before = changed
