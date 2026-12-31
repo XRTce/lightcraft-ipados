@@ -312,6 +312,8 @@ final class LibraryModel {
     @ObservationIgnored var restoring: (() async -> Void)?
     /// A backup was put back into it, or could not be.
     @ObservationIgnored var restored: (() -> Void)?
+    /// Photos are about to be deleted (none: the selection). `nil`: they are not. Else it is done after it.
+    @ObservationIgnored var asksWhere: (([UInt64]) async -> (() async -> Void)?)?
 
     private func apply(_ changes: Changes, _ engine: Engine) async throws {
         follower?(changes)

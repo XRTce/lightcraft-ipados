@@ -8,22 +8,20 @@ extension SyncModel {
         // (a virtual copy that is still here has the file of its original)
         let copied = Set(present.values.compactMap(\.copyOf)), out = store.all("toTrash", as: UInt64.self).filter { !copied.contains($0.value) }, back = store.all("toRestore", as: UInt64.self)
         if out.isEmpty && back.isEmpty || isMissing(Immich.rightToReplace) { return }
-        if settings.deletes == true {
-            for some in Array(out.keys).split(every: 200) {
-                try await each(some) { try await immich.trash($0) }
-                try store.together {
-                    for asset in some {
-                        guard let id = out[asset] else { continue }
-                        try store.set("trashed", asset, true)
-                        if var was: SyncedPhoto = store.get("was", "\(id)"), was.asset == asset {
-                            was.state = .trashed
-                            try store.set("was", "\(id)", was)
-                        }
-                        try store.remove("toTrash", asset)
+        for some in Array(out.keys).split(every: 200) {
+            try await each(some) { try await immich.trash($0) }
+            try store.together {
+                for asset in some {
+                    guard let id = out[asset] else { continue }
+                    try store.set("trashed", asset, true)
+                    if var was: SyncedPhoto = store.get("was", "\(id)"), was.asset == asset {
+                        was.state = .trashed
+                        try store.set("was", "\(id)", was)
                     }
+                    try store.remove("toTrash", asset)
                 }
             }
-        } else { try store.removeAll("toTrash") }
+        }
         for (asset, id) in back {
             do {
                 try await immich.restore([asset])

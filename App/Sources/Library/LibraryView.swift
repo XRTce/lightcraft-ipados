@@ -162,6 +162,8 @@ struct LibraryView: View {
             library.setAutoSync(true)
             router.edit(photo)
         case .sendToImmich(let ids): sync.sendNow(named(ids))
+        case .freeUp(let ids): Task { await sync.askToFree(named(ids)) }
+        case .downloadOriginals(let ids): sync.download(named(ids))
         case .deletePermanently(let ids): deleting = Deleting(ids: ids, count: ids?.count ?? library.state.selection.ids.count)
         }
     }

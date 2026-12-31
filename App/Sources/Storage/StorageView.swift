@@ -131,19 +131,14 @@ struct OfflineNotice: View {
     let photo: UInt64
     @Environment(StorageModel.self) private var storage
     @Environment(SyncModel.self) private var sync
-    @State private var isFetching = false
-
     var body: some View {
         if sync.isFreed(photo) {
+            let isFetching = sync.loading.contains(photo)
             HStack {
-                Label("The original is in Immich. You are editing the smart preview; exports fetch the original.", systemImage: "icloud")
+                Label(isFetching ? "The original is on its way from Immich. You can edit meanwhile." : "The original is in Immich. You are editing the smart preview; exports fetch the original.", systemImage: "icloud")
                 if isFetching { ProgressView() } else {
                     Button("Download") {
-                        isFetching = true
-                        Task {
-                            await sync.library.report { try await sync.bringBack([photo]) }
-                            isFetching = false
-                        }
+                        sync.download([photo])
                     }
                     .frame(minHeight: Design.row)
                     .accessibilityIdentifier("original-download")
@@ -155,6 +150,7 @@ struct OfflineNotice: View {
             .padding(8)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("offline-notice")
+            .task(id: photo) { await sync.openedPhoto(photo) }
         } else if let state = storage.photos[photo], state.offline {
             let place = storage.drive(of: state).map { String(localized: "“\($0)” isn't connected.") } ?? String(localized: "The original is missing.")
             Label {

@@ -58,7 +58,6 @@ struct ServersView: View {
 struct ServerForm: View {
     let server: SavedServer?
     @Environment(ServerModel.self) private var model
-    @Environment(SyncModel.self) private var sync
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var browser
     @State private var address: String
@@ -145,7 +144,6 @@ struct ServerForm: View {
             }
         }
         .interactiveDismissDisabled(work != nil)
-        .onAppear { if server != nil, sync.settings.deletes == true { mayReplace = true } }
     }
 
     private func signIn() {

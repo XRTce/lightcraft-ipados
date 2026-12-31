@@ -221,7 +221,12 @@ final class SyncUITests: XCTestCase {
         app.buttons["Only New Ones"].firstMatch.tap()
         let rest = app.buttons["sync-send-left"].firstMatch
         XCTAssertTrue(rest.waitForExistence(timeout: 30))
-        try audit(app, "sync-left")
+        // (longer than the screen: what its edges hide is looked at in the other place)
+        try audit(app, "sync-left", cutAtEdges: true)
+        app.reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Immich alone is no backup'")).firstMatch)
+        app.collectionViews.allElementsBoundByIndex.last?.swipeUp()
+        try audit(app, "sync-left-end", cutAtEdges: true)
+        app.reveal(rest, down: true)
         app.goBack()
         app.buttons["settings-done"].tap()
         if app.buttons["settings"].firstMatch.exists { app.typeKey("l", modifierFlags: [.command, .shift]) }
@@ -247,6 +252,63 @@ final class SyncUITests: XCTestCase {
         XCTAssertTrue(rest.waitForNonExistence(timeout: 30))
         for _ in 0..<90 where sent() < 5 { sleep(1) }
         XCTAssertEqual(sent(), 5)
+    }
+
+    /// Asked where to delete: only the original, the photo here, or in Immich too.
+    @MainActor
+    func testDeletingAsksWhere() throws {
+        let home = try TestMedia.folder("Where")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let card = home.appending(path: "Card")
+        try FileManager.default.createDirectory(at: card, withIntermediateDirectories: true)
+        for n in 0..<4 { try TestMedia.photo(n, in: card) }
+        let app = launch(["-testLibrary", home.appending(path: "Library").path(percentEncoded: false), "-importFrom", card.path(percentEncoded: false), "-testSync", "YES"], cells: false)
+        XCTAssertTrue(app.buttons["Import 4"].waitForExistence(timeout: 90))
+        app.buttons["import-start"].tap()
+        XCTAssertTrue(app.alerts["Import"].waitForExistence(timeout: 90))
+        app.alerts.buttons["OK"].tap()
+        let cells = app.descendants(matching: .any).matching(identifier: "photo-cell")
+        func marked(_ text: String) -> Int { cells.matching(NSPredicate(format: "value CONTAINS %@", text)).count }
+        for _ in 0..<60 where marked("Here and in Immich") < 4 { sleep(1) }
+        XCTAssertEqual(marked("Here and in Immich"), 4)
+        func trashed() -> Int { server.read { $0.assets.values.count { $0.isTrashed } } }
+        func delete(_ choice: String) {
+            app.buttons["select"].firstMatch.tap()
+            cells.element(boundBy: 0).tap()
+            app.buttons["delete-selected"].firstMatch.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 20))
+            keep("delete-where")
+            alert.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", choice)).firstMatch.tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+            if app.buttons["select"].firstMatch.label == "Done" { app.buttons["select"].firstMatch.tap() }
+        }
+        delete("Cancel")
+        XCTAssertEqual(cells.count, 4)
+        delete("Free Up Space")
+        for _ in 0..<60 where marked("Only in Immich") < 1 { sleep(1) }
+        XCTAssertEqual(marked("Only in Immich"), 1)
+        XCTAssertEqual(cells.count, 4, "the photo stays")
+        keep("three-places")
+        // opened: the small copy at once, then the original
+        cells.matching(NSPredicate(format: "value CONTAINS 'Only in Immich'")).firstMatch.tap()
+        XCTAssertTrue(any(app, "offline-notice").waitForExistence(timeout: 30))
+        XCTAssertTrue(any(app, "offline-notice").waitForNonExistence(timeout: 60))
+        app.goBack()
+        for _ in 0..<30 where marked("Here and in Immich") < 4 { sleep(1) }
+        XCTAssertEqual(marked("Here and in Immich"), 4)
+
+        delete(UIDevice.current.userInterfaceIdiom == .phone ? "Delete on iPhone and in Immich" : "Delete on iPad and in Immich")
+        for _ in 0..<60 where trashed() < 1 { sleep(1) }
+        XCTAssertEqual(trashed(), 1)
+        XCTAssertEqual(cells.count, 3)
+        app.buttons["select"].firstMatch.tap()
+        cells.element(boundBy: 0).tap()
+        app.buttons["delete-selected"].firstMatch.tap()
+        app.alerts.buttons[UIDevice.current.userInterfaceIdiom == .phone ? "Delete on iPhone" : "Delete on iPad"].tap()
+        for _ in 0..<30 where cells.count > 2 { sleep(1) }
+        sleep(5)
+        XCTAssertEqual(trashed(), 1, "the other one stays in Immich")
     }
 
     /// Pictures of other apps that are in Immich already: seen under “Everything”, and here by themselves once that is chosen.
@@ -370,16 +432,19 @@ final class SyncUITests: XCTestCase {
     }
 
     /// All findings of a screen at once. How large text fares is left to AccessibilityTests: iPadOS 27 reports the system's own buttons, rows and fields.
+    /// `cutAtEdges`: leaves out what lies under the upper or lower edge of the list, where nobody can read it. The caller scrolls and looks again.
     /// `onGlass`: the audit takes the black titles of the system's glass buttons and sidebar for too pale. These screens were looked at instead.
     @MainActor
-    private func audit(_ app: XCUIApplication, _ screen: String, onGlass: Bool = false) throws {
+    private func audit(_ app: XCUIApplication, _ screen: String, onGlass: Bool = false, cutAtEdges: Bool = false) throws {
         // (contrast is measured on the screen: not while something still slides or fades)
         sleep(2)
         keep(screen)
         var found: [String] = []
+        let height = app.frame.height
         try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(onGlass ? [.dynamicType, .textClipped, .contrast, .elementDetection] : [.dynamicType, .textClipped])) { issue in
             // (the export sheet's other rows are AccessibilityTests' matter)
             if screen == "immich-export", issue.element?.identifier.hasPrefix("export-immich") != true { return true }
+            if cutAtEdges, let element = issue.element, element.frame.minY < 120 || element.frame.maxY > height - 60, !element.isHittable { return true }
             if issue.auditType == .sufficientElementDescription, ["JPG", "JPEG"].contains(issue.element?.label.uppercased().split(separator: ".").last) { return true }
             found.append("\(issue.compactDescription): \(issue.element.map { "'\($0.label)' '\($0.identifier)' \($0.frame)" } ?? "?") \(issue.detailedDescription)")
             return true

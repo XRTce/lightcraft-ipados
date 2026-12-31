@@ -38,13 +38,13 @@ struct SyncView: View {
                 }
                 Section {
                     Toggle("Keep My Albums There the Same", isOn: Binding { sync.settings.keepsAlbums != false } set: { sync.settings.keepsAlbums = $0 }).accessibilityIdentifier("sync-albums")
-                    Toggle("Delete There Too", isOn: Binding { sync.settings.deletes == true } set: { sync.settings.deletes = $0 }).accessibilityIdentifier("sync-deletes")
                 } header: {
                     Text("What Immich Follows").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("Photos you delete here then go to Immich's trash, and come back from it when you restore them here. What is deleted in Immich always stays here.").foregroundStyle(Design.quiet)
+                    Text("When you delete photos, LightCraft asks whether to delete them in Immich too. What is deleted in Immich always stays here.").foregroundStyle(Design.quiet)
                 }
                 Section {
+                    Toggle("Load Originals of Opened Photos", isOn: Binding { sync.settings.loadsOpened != false } set: { sync.settings.loadsOpened = $0 }).accessibilityIdentifier("sync-loads-opened")
                     Picker("Get Photos", selection: $sync.settings.gets) {
                         Text("Only Those I Choose").tag(SyncSettings.Gets?.none)
                         Text("From My Other Devices").tag(SyncSettings.Gets?.some(.devices))
@@ -288,6 +288,17 @@ nonisolated enum SyncText {
         case .trashed: String(localized: "In Immich's trash")
         case .gone: String(localized: "No longer in Immich")
         case .left, nil: String(localized: "Only on this device")
+        }
+    }
+
+    /// What a mark in the grid means.
+    static func place(_ symbol: String) -> String {
+        switch symbol {
+        case "icloud.fill": String(localized: "Only in Immich")
+        case "checkmark.icloud": String(localized: "Here and in Immich")
+        case "exclamationmark.icloud": String(localized: "Could not be sent")
+        case "arrow.up.circle": String(localized: "Waiting to be sent")
+        default: String(localized: "Only on this device")
         }
     }
 

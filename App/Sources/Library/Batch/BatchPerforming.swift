@@ -5,11 +5,19 @@ extension LibraryModel {
     func perform(_ calls: [Call]) {
         Task {
             for call in calls {
+                guard let after = await beforeDeleting(call) else { return }
                 guard let answer = await ask(call, as: JSON.self) else { return }
                 if call.id == "photo.delete", let count = answer["changed"].double { notice = Self.deleted(Int(count)) }
                 if let text = leftOut(by: call, answer) { failure = text }
+                await after()
             }
         }
+    }
+
+    /// Asks where photos are to be deleted, if they can be in more than one place. `nil`: not here. Else what is to be done after it.
+    func beforeDeleting(_ call: Call) async -> (() async -> Void)? {
+        guard call.id == "photo.delete", let asksWhere else { return {} }
+        return await asksWhere(call.parameters["ids"]?.array.compactMap(\.double).map { UInt64($0) } ?? [])
     }
 
     static func deleted(_ count: Int) -> String {
@@ -33,6 +41,8 @@ extension LibraryModel {
         target.targetName = targetAlbum.flatMap { albums.find($0)?.name }
         target.canPaste = state.clipboard
         target.canSend = sync?.canSend(ids ?? state.selection.ids) == true
+        target.canFree = sync?.canFree(ids ?? state.selection.ids) == true
+        target.canDownload = sync?.canDownload(ids ?? state.selection.ids) == true
         target.isDeleted = PhotoSource(state) == .recentlyDeleted
         target.album = ordinaryAlbum
         target.albums = albums.flattened.filter(\.isOrdinary).map { ($0.id, $0.name) }

@@ -171,6 +171,13 @@ impl Core {
         self.lock().catalog.photos().filter(|p| p.deleted && !p.local).map(|p| p.id.0).collect()
     }
 
+    /// These photos, none for the selection, with what closed stacks among them hide: what is deleted together.
+    pub fn sync_targets(&self, photos: Vec<u64>) -> Vec<u64> {
+        let s = self.lock();
+        let ids = if photos.is_empty() { s.selection.ids.clone() } else { photos.into_iter().map(PhotoId).collect() };
+        s.catalog.with_collapsed_stacks(&ids).into_iter().map(|id| id.0).collect()
+    }
+
     /// The albums [`SyncPhoto::albums`] names, also empty ones.
     pub fn sync_albums(&self) -> Vec<SyncAlbum> {
         let s = self.lock();

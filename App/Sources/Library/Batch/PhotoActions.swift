@@ -22,6 +22,9 @@ nonisolated struct PhotoAction: Identifiable, Equatable, Sendable {
         /// Open the active photo; what is done to it is done to all chosen ones.
         case editTogether(UInt64)
         case sendToImmich([UInt64]?)
+        /// Delete originals here that Immich has.
+        case freeUp([UInt64]?)
+        case downloadOriginals([UInt64]?)
     }
 
     let title: String
@@ -67,6 +70,9 @@ nonisolated struct PhotoTarget: Sendable {
     var isDeleted = false
     /// Not all of them are in Immich, and the sync is on.
     var canSend = false
+    /// Some have an original both here and in Immich, or in Immich only.
+    var canFree = false
+    var canDownload = false
     /// The ordinary album on screen.
     var album: UInt64?
     /// Every ordinary album: id and name.
@@ -123,8 +129,12 @@ nonisolated enum PhotoActions {
     }
 
     private static func immich(_ t: PhotoTarget) -> [PhotoActionSection] {
-        if !t.canSend { return [] }
-        return [PhotoActionSection(actions: [PhotoAction(title: String(localized: "Send to Immich"), symbol: "icloud.and.arrow.up", effect: .sendToImmich(t.ids))], id: "immich")]
+        let actions = [
+            t.canSend ? PhotoAction(title: String(localized: "Send to Immich"), symbol: "icloud.and.arrow.up", effect: .sendToImmich(t.ids)) : nil,
+            t.canDownload ? PhotoAction(title: String(localized: "Download Originals"), symbol: "icloud.and.arrow.down", effect: .downloadOriginals(t.ids)) : nil,
+            t.canFree ? PhotoAction(title: String(localized: "Free Up Space…"), symbol: "externaldrive.badge.icloud", effect: .freeUp(t.ids)) : nil,
+        ].compactMap(\.self)
+        return actions.isEmpty ? [] : [PhotoActionSection(actions: actions, id: "immich")]
     }
 
     private static func culling(_ t: PhotoTarget) -> [PhotoActionSection] {

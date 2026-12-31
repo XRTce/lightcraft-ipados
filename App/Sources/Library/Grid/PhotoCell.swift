@@ -195,6 +195,7 @@ final class PhotoCell: UICollectionViewCell {
             parts.append(stack.tone == nil ? String(localized: "Closed stack of \(stack.count)") : String(localized: "Number \(stack.position) of \(stack.count) in a stack"))
         }
         if contents.isMissing { parts.append(contents.hasStandIn ? String(localized: "Original not connected, can be edited") : String(localized: "Original not found")) }
+        if let sync = contents.sync { parts.append(SyncText.place(sync)) }
         accessibilityValue = parts.joined(separator: ", ")
         accessibilityCustomActions = contents.stack != nil
             ? [UIAccessibilityCustomAction(name: String(localized: "Expand or collapse the stack")) { [weak self] _ in self?.toggleStack(); return true }] : nil

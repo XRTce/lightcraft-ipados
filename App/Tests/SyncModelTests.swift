@@ -243,7 +243,6 @@ struct SyncModelTests {
         #expect(pad.sync.photos.count == 2)
 
         // deleted here only: it stays there, and does not come back by itself
-        pad.sync.settings.deletes = false
         try await pad.engine.run(.delete([new]))
         try await TestMedia.wait { pad.sync.photos[new] == nil }
         pad.sync.getRefused()
@@ -254,7 +253,7 @@ struct SyncModelTests {
         #expect(pad.sync.photos[again]?.state == .there)
     }
 
-    @Test func whatIsDeletedHereGoesToTheTrashThereAndNeverTheOtherWay() async throws {
+    @Test func whatIsDeletedInBothGoesToTheTrashThereAndNeverTheOtherWay() async throws {
         let server = try StandInImmich(), pad = try await Device("del", server), (card, files) = try photos(3)
         defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
         var ids: [UInt64] = []
@@ -262,11 +261,11 @@ struct SyncModelTests {
         try await pad.engine.run(Call("photo.virtualCopy", ["ids": JSON([ids[2]])]))
         let copy = try #require(try await pad.engine.syncPhotos().first { $0.copyOf == ids[2] }?.id)
         try await pad.turnOn()
-        #expect(pad.sync.settings.deletes == true)
         let assets = try ids.map { try #require(pad.sync.photos[$0]?.asset) }
         func inTrash(_ index: Int) -> Bool? { server.read { $0.assets[assets[index]]?.isTrashed } }
 
         try await pad.engine.run(.delete([ids[0]]))
+        pad.sync.deleteThere([ids[0]])
         try await TestMedia.wait { inTrash(0) == true }
         #expect(inTrash(1) == false && inTrash(2) == false)
         try await pad.engine.run(Call("photo.restore", ["ids": JSON([ids[0]])]))
@@ -274,11 +273,21 @@ struct SyncModelTests {
 
         // the file of a photo is needed as long as a copy of it is here
         try await pad.engine.run(.delete([ids[2]]))
+        pad.sync.deleteThere([ids[2]])
         try await TestMedia.wait { pad.sync.photos[ids[2]] == nil }
         try await pad.sync.look()
         #expect(inTrash(2) == false)
         try await pad.engine.run(.delete([copy]))
         try await TestMedia.wait { inTrash(2) == true }
+
+        // of a photo that stays, a copy is only here
+        try await pad.engine.run(Call("photo.virtualCopy", ["ids": JSON([ids[0]])]))
+        try await TestMedia.wait { pad.sync.present.values.contains { $0.copyOf == ids[0] } }
+        let second = try #require(pad.sync.present.values.first { $0.copyOf == ids[0] }?.id)
+        try await pad.engine.run(.delete([second]))
+        pad.sync.deleteThere([second])
+        try await pad.sync.look()
+        #expect(inTrash(0) == false)
 
         // deleted there, into the trash and for good: it stays here
         server.change { $0.assets[assets[1]]?.isTrashed = true }
@@ -297,13 +306,38 @@ struct SyncModelTests {
         defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
         let id = try await pad.add(files[0])
         try await pad.turnOn()
-        #expect(pad.sync.settings.deletes == false && pad.sync.missingRights.isEmpty)
-        pad.sync.settings.deletes = true
-        try await TestMedia.wait { pad.sync.missingRights == [Immich.rightToReplace] }
+        #expect(pad.sync.missingRights.isEmpty)
         try await pad.engine.run(.delete([id]))
+        pad.sync.deleteThere([id])
+        try await TestMedia.wait { pad.sync.missingRights == [Immich.rightToReplace] }
         let other = try await pad.add(files[1])
         try await TestMedia.wait { pad.sync.photos[other]?.state == .there }
         #expect(server.read { !$0.assets.values.contains(where: \.isTrashed) } && pad.sync.problem == nil)
+    }
+
+    @Test func anOriginalComesBackWhenItsPhotoIsOpened() async throws {
+        let server = try StandInImmich(), pad = try await Device("open", server), (card, files) = try photos(2)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        let ids = [try await pad.add(files[0]), try await pad.add(files[1])]
+        try await pad.turnOn()
+        #expect(ids.allSatisfy { pad.sync.marks[$0] == "checkmark.icloud" } && pad.sync.canFree(ids) && !pad.sync.canDownload(ids))
+        #expect(try await pad.sync.free(ids).isEmpty)
+        #expect(ids.allSatisfy { pad.sync.marks[$0] == "icloud.fill" } && !pad.sync.canFree(ids) && pad.sync.canDownload(ids))
+
+        // only passed over
+        let passing = Task { await pad.sync.openedPhoto(ids[1]) }
+        try await Task.sleep(for: .milliseconds(200))
+        passing.cancel()
+        await passing.value
+        await pad.sync.openedPhoto(ids[0])
+        try await TestMedia.wait { !pad.sync.isFreed(ids[0]) && pad.sync.loading.isEmpty }
+        #expect(pad.sync.isFreed(ids[1]))
+
+        pad.sync.settings.loadsOpened = false
+        await pad.sync.openedPhoto(ids[1])
+        #expect(pad.sync.isFreed(ids[1]) && pad.sync.loading.isEmpty)
+        pad.sync.download(ids)
+        try await TestMedia.wait { !pad.sync.isFreed(ids[1]) }
     }
 
     @Test func albumsInImmichFollowTheOnesHere() async throws {

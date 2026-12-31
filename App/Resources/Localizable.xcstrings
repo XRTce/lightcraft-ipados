@@ -4,6 +4,16 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ free again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wieder frei"
+          }
+        }
+      }
+    },
     "%@ left" : {
       "localizations" : {
         "de" : {
@@ -20,6 +30,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@ von %3$@"
+          }
+        }
+      }
+    },
+    "^[%lld original](inflect: true) only in Immich." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Original ist nur in Immich."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Originale sind nur in Immich."
+                }
+              }
+            }
           }
         }
       }
@@ -71,6 +103,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Originale sind nicht auf diesem Gerät und in Immich im Papierkorb oder gelöscht"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "^[%lld photo](inflect: true) not in Immich: deleted here means deleted." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto ist nicht in Immich: hier gelöscht heißt gelöscht."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos sind nicht in Immich: hier gelöscht heißt gelöscht."
                 }
               }
             }
@@ -228,12 +282,64 @@
         }
       }
     },
-    "Delete There Too" : {
+    "Delete ^[%lld Photo](inflect: true)?" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Foto löschen?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Fotos löschen?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete on iPad" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auch dort löschen"
+            "value" : "Auf dem iPad löschen"
+          }
+        }
+      }
+    },
+    "Delete on iPad and in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem iPad und in Immich löschen"
+          }
+        }
+      }
+    },
+    "Delete on iPhone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem iPhone löschen"
+          }
+        }
+      }
+    },
+    "Delete on iPhone and in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem iPhone und in Immich löschen"
           }
         }
       }
@@ -254,6 +360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Details bei wenig Licht"
+          }
+        }
+      }
+    },
+    "Download Originals" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale laden"
           }
         }
       }
@@ -358,6 +474,26 @@
         }
       }
     },
+    "Free Up Space (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz schaffen (%@)"
+          }
+        }
+      }
+    },
+    "Freeing up space…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz wird geschaffen …"
+          }
+        }
+      }
+    },
     "From Another Device" : {
       "localizations" : {
         "de" : {
@@ -434,6 +570,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fortsetzen"
+          }
+        }
+      }
+    },
+    "Here and in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier und in Immich"
           }
         }
       }
@@ -554,6 +700,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "„Live-Vorschau in der Nähe“ ist in den Einstellungen unter „Synchronisieren“ ausgeschaltet."
+          }
+        }
+      }
+    },
+    "Load Originals of Opened Photos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale geöffneter Fotos laden"
           }
         }
       }
@@ -696,6 +852,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In diesem WLAN"
+          }
+        }
+      }
+    },
+    "Only in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur in Immich"
           }
         }
       }
@@ -856,16 +1022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier erscheinen Fotos, die deine anderen Geräte in Immich abgelegt haben. „Alles“ zeigt auch die anderer Apps, etwa der von Immich auf einem Telefon."
-          }
-        }
-      }
-    },
-    "Photos you delete here then go to Immich's trash, and come back from it when you restore them here. What is deleted in Immich always stays here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotos, die du hier löschst, kommen dann in den Papierkorb von Immich und von dort zurück, wenn du sie hier wiederherstellst. Was in Immich gelöscht wird, bleibt hier immer erhalten."
           }
         }
       }
@@ -1132,6 +1288,16 @@
         }
       }
     },
+    "The original is on its way from Immich. You can edit meanwhile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original wird aus Immich geladen. Du kannst schon bearbeiten."
+          }
+        }
+      }
+    },
     "The originals stay where they are and take no space on this device. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away." : {
       "localizations" : {
         "de" : {
@@ -1312,6 +1478,16 @@
         }
       }
     },
+    "To delete in Immich too, sign in again in Settings, Sync, and let photos go to the trash there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um auch in Immich zu löschen, melde dich unter Einstellungen, Sync neu an und erlaube dort den Papierkorb."
+          }
+        }
+      }
+    },
     "Use the Built-In Model Again" : {
       "localizations" : {
         "de" : {
@@ -1328,6 +1504,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Was Immich übernimmt"
+          }
+        }
+      }
+    },
+    "When you delete photos, LightCraft asks whether to delete them in Immich too. What is deleted in Immich always stays here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Fotos löschst, fragt LightCraft, ob sie auch in Immich gelöscht werden sollen. Was in Immich gelöscht wird, bleibt hier immer erhalten."
+          }
+        }
+      }
+    },
+    "“Free Up Space” deletes only the originals here. The photos stay in the library, with a small copy to edit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Platz schaffen“ löscht hier nur die Originale. Die Fotos bleiben in der Bibliothek, mit einer kleinen Kopie zum Bearbeiten."
           }
         }
       }

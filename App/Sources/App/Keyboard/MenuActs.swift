@@ -82,7 +82,8 @@ extension Router {
         let count = cull == nil ? library.state.selection.ids.count : 1
         let undo = library.history.undo
         Task {
-            guard let answer = await library.ask(call, as: JSON.self) else { return }
+            guard let after = await library.beforeDeleting(call), let answer = await library.ask(call, as: JSON.self) else { return }
+            await after()
             if let text = leftOut(by: call, answer) { library.failure = text; return }
             if steps { editor?.step(1) }
             if call.parameters["stacks"]?.bool == true, count > 1 { library.run(.selectNone) }
