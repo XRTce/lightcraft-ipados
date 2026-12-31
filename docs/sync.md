@@ -23,12 +23,17 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
    Icons in the grid say where an original is: on this device only, on both (a cloud with a check mark), or only in Immich (a filled cloud). *Actions* has *Free Up Space*
    and *Download Originals* for the chosen photos, *Settings › Photos on Drives* has it for all. If you open a photo that is only in Immich, you work with the small
    copy at once, and the original is loaded meanwhile (a switch in *Settings › Sync*; on Wi-Fi only if sending is).
-4. *Export › Immich* puts finished pictures into a new or existing album. *Settings › Outbox* shows originals and exports until the server has them.
-5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
-   devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
 
+   <img src="guide/delete.jpg" width="560" alt="Three photos are chosen, and the app asks: Free Up Space, Delete on iPad, or Delete on iPad and in Immich">
+4. *Export › Immich* puts finished pictures into a new or existing album. *Settings › Outbox* shows originals and exports until the server has them.
+   In the sidebar, a ring fills as they go; the number in it is how many photos are left.
+
+   <img src="guide/outbox.jpg" width="560" alt="The Outbox: 16 of 24 originals sent, those on their way, and a button to pause">
+5. With both devices on one network, one shows live what the other edits, and goes along from photo to photo, in the editor and in *Go Through Photos*. A photo that is not in
+   Immich yet is sent before all others, and shows on the other device as soon as it is there. *Continue on …* carries on there. Which
+   devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
 6. An iPhone is also a **remote control**. Its *Remote* tab lists the devices on this Wi-Fi and shows the photo that is open there. Swipe or tap to step on, rate, flag, undo,
-   and move the most important sliders; the photo itself does not have to be on the iPhone. *Continue Here* takes it over. To forbid it on a device, turn off
+   and move the most important sliders; the photo itself does not have to be on the iPhone. *Continue Here* takes it over. It shows what is open in the editor, not yet what is open in *Go Through Photos*. To forbid it on a device, turn off
    *Settings › Sync › Remote Control*, or *Remote Control by the iPhone* in the menu of *LightCraft Link*. Both devices need sync turned on once, with the same account, and version 0.2 or newer.
 
 **Libraries that exist already** are put together, not doubled. Photos are the same when their bytes are the same, whatever their names. With *Only New Ones*,
@@ -63,7 +68,15 @@ A server can have a second address for away from home. From outside, use a VPN o
 
 ### LightCraft on the Mac
 
-Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados/releases/latest); the notes of 0.1.4 show how to set it up, with pictures.
+1. Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados/releases/latest), unpack it and move *LightCraft Link* to Applications. It is not signed by a
+   registered developer, so macOS stops it the first time. If you trust it, open *System Settings › Privacy & Security* and choose *Open Anyway*.
+2. Click the lynx in the menu bar, then *Settings…*. Enter the address of your Immich and sign in, with the same account as on the iPad or iPhone.
+3. Quit LightCraft if it is open, and choose *Open LightCraft for Syncing* in the lynx's menu. Do it this way each time you want to sync.
+
+<img src="guide/mac-menu.png" width="380" alt="The menu of LightCraft Link: connected devices, Continue on iPad Air, live preview, remote control, and getting or sending all photos">
+<img src="guide/mac-settings.png" width="420" alt="The settings of LightCraft Link: Immich address, signing in, other devices, the name of the Mac and the folder for photos">
+
+<sub>The pictures show example data.</sub>
 
 *LightCraft Link* (`mac/`, `scripts/build-mac.sh`) is a small menu bar app of ours beside the official LightCraft, which stays as it is. It talks to it through its own
 `lightcraft-cli mcp`. For that, LightCraft must be opened from the menu of *LightCraft Link*: *Open LightCraft for Syncing* starts it with `--control` and a free

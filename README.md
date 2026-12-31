@@ -57,7 +57,7 @@ Originals are never changed.
 <td width="50%" valign="top">
 <img src="docs/ai.jpg" alt="The page of AI features, each with one button">
 
-**AI that stays on the iPad.** Denoise, defringe, remove, people. What needs a model gets it with one tap, and no photo leaves the device.
+**AI that stays on the device.** Denoise, defringe, remove, people. What needs a model gets it with one tap, and no photo leaves the device.
 </td>
 <td width="50%" valign="top">
 <img src="docs/export.jpg" alt="The export sheet with a preview">
@@ -73,7 +73,7 @@ German.
 ## On the iPhone
 
 <p align="center">
-  <img src="docs/iphone.png" alt="Three iPhone screens: the photo grid, the editor with the Color sliders, and the crop tool" width="720">
+  <img src="docs/iphone.png" alt="Four iPhone screens: the photo grid, the editor with the Color sliders, the crop tool, and the remote control with the photo that is open on the iPad" width="820">
 </p>
 
 The same app, with an interface for one hand: browse, rate and cull; Auto, presets, crop, light, color, effects, sharpening and versions; import, export and Immich. Masks,
@@ -84,13 +84,22 @@ retouching and the finer color tools stay on the larger screens, and what you di
 ## One library, several devices
 
 With your own [Immich](https://immich.app) server, originals, edits, presets and albums are the same on all your devices. On one Wi-Fi, a second screen shows live
-what you edit, and carries on with it. *LightCraft Link*, a small menu bar app, connects the official LightCraft on a Mac.
+what you edit, goes along from photo to photo, and carries on where you stopped. *LightCraft Link*, a small menu bar app, connects the official LightCraft on a Mac.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/sync-dark.svg">
-    <img src="docs/sync.svg" alt="iPad and Mac each keep a library of their own. Originals and edits go through your Immich server; live preview goes straight from one to the other over Wi-Fi." width="720">
+    <img src="docs/sync.svg" alt="iPad, iPhone and Mac each keep a library of their own. Originals and edits go through your Immich server; live preview goes straight from one to the other over Wi-Fi." width="720">
   </picture>
+</p>
+
+**Room on the iPad.** Free up space, and the originals stay on your server while a small copy to edit stays with you. Open such a photo, and its original comes back.
+Icons on the photos say what is where, and deleting asks: here only, or in Immich too.
+
+**Uploads that go on.** iPadOS sends whole libraries in the background, also when the app is closed. A ring in the sidebar fills as they go and counts what is left.
+
+<p align="center">
+  <img src="docs/sync.jpg" alt="The library during an upload: icons on the photos say where each original is, and a ring at the bottom of the sidebar counts 8 photos left" width="720">
 </p>
 
 No account with us, no server of ours. How it works, and what is stored where: [docs/sync.md](docs/sync.md).
@@ -110,7 +119,7 @@ the signature, which lasts 7 days, on the iPad.
 
 Or take the `.ipa` from the [latest release](../../releases/latest). *LightCraft Link* for the Mac is there too.
 
-**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new: it comes with version 0.2 and was not used on a real iPhone yet. Keep your originals somewhere else too.
+**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new in version 0.2 and was tested in the simulator only, not on a real iPhone yet. Keep your originals somewhere else too.
 
 ## How it is built
 
