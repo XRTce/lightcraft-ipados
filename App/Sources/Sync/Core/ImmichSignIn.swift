@@ -76,12 +76,15 @@ nonisolated struct ImmichSignIn: Sendable {
 
     /// `answer`: where the page went in the end.
     func finish(_ visit: Visit, _ answer: URL) async throws -> Session {
-        let items = URLComponents(url: answer, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let parts = URLComponents(url: answer, resolvingAgainstBaseURL: false), items = parts?.queryItems ?? []
         func item(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard item("state") == visit.state else { throw Problem.strangeAnswer }
         if let why = item("error") { throw Problem.refused(item("error_description") ?? why) }
         guard item("code") != nil else { throw Problem.strangeAnswer }
-        return try session(await server.ask("POST", "/oauth/callback", ["url": .string(answer.absoluteString), "state": .string(visit.state), "codeVerifier": .string(visit.verifier)]))
+        // The service compares this address with the one it was asked with, letter by letter, but may itself write it as
+        // `app.immich:/oauth-callback` (Authentik does). So: ours, with its answer.
+        let url = "\(Self.back)?\(parts?.percentEncodedQuery ?? "")"
+        return try session(await server.ask("POST", "/oauth/callback", ["url": .string(url), "state": .string(visit.state), "codeVerifier": .string(visit.verifier)]))
     }
 
     func logIn(email: String, password: String) async throws -> Session {

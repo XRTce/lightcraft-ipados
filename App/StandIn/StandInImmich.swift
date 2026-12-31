@@ -169,15 +169,15 @@ nonisolated final class StandInImmich: @unchecked Sendable {
             let code = UUID().uuidString
             state.visits[code] = (asked, challenge)
             return (201, ["url": "\(address)/sign-in?code=\(code)&state=\(asked)"])
-        // (the page of a sign-in service)
+        // (the page of a sign-in service: some write the address back with one slash)
         case "GET /sign-in":
             let query = line.components(separatedBy: "?").last ?? ""
-            return (200, Data("<html><body style='font: 40px sans-serif; padding: 60px'><p>Test Sign-In</p><a href='app.immich:///oauth-callback?\(query)'>Sign In as Anna</a></body></html>".utf8))
+            return (200, Data("<html><body style='font: 40px sans-serif; padding: 60px'><p>Test Sign-In</p><a href='app.immich:/oauth-callback?\(query)'>Sign In as Anna</a></body></html>".utf8))
         case "POST /oauth/callback":
-            guard let items = (json["url"] as? String).flatMap(URLComponents.init(string:))?.queryItems, let code = items.first(where: { $0.name == "code" })?.value,
+            guard let url = json["url"] as? String, url.hasPrefix("app.immich:///oauth-callback?"), let items = URLComponents(string: url)?.queryItems, let code = items.first(where: { $0.name == "code" })?.value,
                 let visit = state.visits.removeValue(forKey: code), visit.state == json["state"] as? String,
                 Data(SHA256.hash(data: Data((json["codeVerifier"] as? String ?? "").utf8))).base64EncodedString().prefix(43) == visit.challenge.replacing("-", with: "+").replacing("_", with: "/")
-            else { return (400, ["message": "Invalid code"]) }
+            else { return (500, ["message": "Failed to finish oauth"]) }
             return enter()
         case "POST /auth/login":
             return json["email"] as? String == "anna@example.com" && json["password"] as? String == "right" ? enter() : (401, ["message": "Incorrect email or password"])
