@@ -84,6 +84,21 @@ struct ShareTests {
         #expect(!FileManager.default.fileExists(atPath: part.path(percentEncoded: false)))
     }
 
+    /// Each of the signing tools gives the common storage another name, and the app and the share window must find the same.
+    @Test func theStorageIsFoundHoweverThisCopyWasSigned() throws {
+        let own = "group.io.github.xrtce.LightCraftPad", app = "io.github.xrtce.LightCraftPad", team = "ABCDE12345"
+        func first(_ info: [String: Any], _ id: String, _ profile: Data? = nil) -> String? {
+            ShareInbox.groups(info: info.merging(["AppGroup": own]) { $1 }, bundleID: id, profile: profile).first
+        }
+        #expect(first([:], app) == own)
+        #expect(first([:], "\(app).Share") == own)
+        #expect(first(["ALTAppGroups": ["\(own).side"]], "\(app).\(team)") == "\(own).side", "SideStore and AltStore")
+        for id in ["\(app).\(team)", "\(app).\(team).Share", "\(app).Share.\(team)"] { #expect(first([:], id) == "\(own).\(team)", "iloader") }
+        let rights = ["Entitlements": ["com.apple.security.application-groups": ["group.other", "\(own).new"]]]
+        let list = try PropertyListSerialization.data(fromPropertyList: rights, format: .xml, options: 0)
+        #expect(first([:], "com.example.renamed", Data([0x30, 0x82, 0xFF]) + list + Data([0xA0, 0x00])) == "\(own).new", "what the profile allows")
+    }
+
     @Test func whatWasSharedIsOfferedForImport() async throws {
         let (library, folder) = try await TestMedia.library()
         defer { for place in [home, folder] { try? FileManager.default.removeItem(at: place) } }

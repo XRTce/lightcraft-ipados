@@ -88,7 +88,20 @@ fn a_second_backup_copies_only_what_is_new_and_drops_what_is_gone() {
     assert_eq!(kept.iter().filter(|p| p.ends_with("catalog.log") || p.ends_with("catalog.snap")).count(), 2, "one catalog: {kept:?}");
 }
 
-/// Cancels the backup or restore as soon as it is listed.
+/// Cancels a restore before its first file, on its own thread: a small one may be over before another thread gets to it.
+struct CancelFirst(lightcraft_engine::activity::Activity, AtomicBool);
+
+impl ChangeListener for CancelFirst {
+    fn changed(&self, _: Changes) {}
+    fn activity_changed(&self) {
+        let task = self.0.list().into_iter().find(|t| t.kind == "restore");
+        if let Some(task) = task.filter(|_| !self.1.swap(true, Ordering::Relaxed)) {
+            self.0.cancel(task.id).unwrap();
+        }
+    }
+}
+
+/// Cancels the backup as soon as it is listed.
 struct CancelAtOnce(Arc<Core>, &'static str, AtomicBool);
 
 impl ChangeListener for CancelAtOnce {
@@ -175,7 +188,8 @@ fn a_restore_that_cannot_work_leaves_the_library_as_it_was() {
     }
     std::fs::write(folder.join("backup.json"), &manifest).unwrap();
 
-    core.listen(Arc::new(CancelAtOnce(core.clone(), "restore", AtomicBool::new(false))));
+    let activity = core.lock().activity.clone();
+    core.listen(Arc::new(CancelFirst(activity, AtomicBool::new(false))));
     assert!(core.restore_backup(text(&drive)).unwrap().cancelled);
     unchanged("cancelled");
 
