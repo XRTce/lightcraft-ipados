@@ -29,6 +29,8 @@ final class GermanTests: XCTestCase {
 
     @MainActor
     func testSettings() {
+        // (a picture and all texts of every page: on GitHub's Macs this takes many times as long as on a desk)
+        executionTimeAllowance = 900
         let app = launch()
         app.openSidebarByKey()
         app.buttons["settings"].firstMatch.tap()

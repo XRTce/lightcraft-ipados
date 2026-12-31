@@ -25,6 +25,11 @@ import json, sys
 d = json.load(sys.stdin)
 print(d["result"], "passed", d["passedTests"], "failed", d["failedTests"], "skipped", d["skippedTests"])
 for f in d["testFailures"]: print("  ", f["testIdentifierString"], f["failureText"][:600])' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+echo "The slowest tests:"
+grep -oE "Test Case .*(passed|failed) \([0-9.]+ seconds\)" build/results/log | sed -E "s/Test Case '-\[(.*)\]' (.*) \((.*) seconds\)/\3 \1 \2/" | sort -rn | head -8
+# Where a failed test stopped.
+[ $status = 0 ] || awk '/^Test Case .* started/ { n = 0 } /^ +t = +[0-9.]+s [A-Z]/ && !/Ignoring failure/ { step[n++ % 12] = $0 }
+  /^Test Case .* failed|exceeded execution time/ { print "--- " $0; for (i = (n > 12 ? n - 12 : 0); i < n; i++) print step[i % 12]; n = 0 }' build/results/log | cut -c1-200 | head -80
 # What the app said when it ended by itself.
 [ $status = 0 ] || python3 - <<'PY'
 import glob, json, os
