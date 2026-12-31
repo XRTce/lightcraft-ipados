@@ -15,13 +15,13 @@ with zipfile.ZipFile(ipa) as z:
 # (AltStore compares what the source says the app may ask for with what the app holds)
 privacy = {key: text for key, text in info.items() if re.fullmatch(r"NS\w+UsageDescription", key)}
 print(json.dumps({
-    "name": "LightCraft for iPad",
+    "name": "LightCraft for iPad and iPhone",
     "identifier": "io.github.xrtce.LightCraftPad.source",
     "apps": [{
         "name": "LightCraft",
         "bundleIdentifier": "io.github.xrtce.LightCraftPad",
         "developerName": repo.split("/")[0],
-        "localizedDescription": "Photo library and raw developer. Community iPad app on the open-source LightCraft engine.",
+        "localizedDescription": "Photo library and raw developer. Community app for iPad and iPhone on the open-source LightCraft engine.",
         "iconURL": f"https://raw.githubusercontent.com/{repo}/{tag}/App/Resources/Assets.xcassets/AppIcon.appiconset/icon.png",
         "versions": [{
             "version": version,
