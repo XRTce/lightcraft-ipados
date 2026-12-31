@@ -20,6 +20,8 @@ rm -rf "$out/Generated" "$out/headers" "$out/LightCraftBridgeFFI.xcframework"
 mkdir -p "$out/Generated" "$out/headers"
 libraries=()
 cd bridge
+# An app for others does not tell which folders it was built in.
+export CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS="--remap-path-prefix=$(dirname "$PWD")=lightcraft-ipados --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=rustup"
 for t in "${targets[@]}"; do
   # Always release: a debug engine is too slow to judge anything by. Only the static library: no iOS dylib link.
   cargo rustc --locked --release --lib --crate-type staticlib --target "$t"

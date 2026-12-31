@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 scripts/generate.sh device
 xcodebuild build -project App/LightCraftPad.xcodeproj -scheme LightCraftPad -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
-  MARKETING_VERSION="${1:-0.1.0}" CURRENT_PROJECT_VERSION="${2:-1}" CODE_SIGNING_ALLOWED=NO -quiet
+  MARKETING_VERSION="${1:-0.1.0}" CURRENT_PROJECT_VERSION="${2:-1}" DEPLOYMENT_POSTPROCESSING=YES STRIP_STYLE=debugging \
+  CODE_SIGNING_ALLOWED=NO -quiet
 rm -rf build/ipa build/LightCraftPad-unsigned.ipa
 mkdir -p build/ipa/Payload
 cp -R build/DerivedData/Build/Products/Release-iphoneos/LightCraftPad.app build/ipa/Payload/
