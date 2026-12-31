@@ -73,7 +73,7 @@ German.
 ## On the iPhone
 
 <p align="center">
-  <img src="docs/iphone.jpg" alt="Three iPhone screens: the photo grid, the editor with the Light sliders, and the crop tool" width="720">
+  <img src="docs/iphone.png" alt="Three iPhone screens: the photo grid, the editor with the Color sliders, and the crop tool" width="720">
 </p>
 
 The same app, with an interface for one hand: browse, rate and cull; Auto, presets, crop, light, color, effects, sharpening and versions; import, export and Immich. Masks,
