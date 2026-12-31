@@ -21,6 +21,7 @@ nonisolated struct PhotoAction: Identifiable, Equatable, Sendable {
         case toggleTarget([UInt64]?)
         /// Open the active photo; what is done to it is done to all chosen ones.
         case editTogether(UInt64)
+        case sendToImmich([UInt64]?)
     }
 
     let title: String
@@ -64,6 +65,8 @@ nonisolated struct PhotoTarget: Sendable {
     var targetName: String?
     var canPaste = false
     var isDeleted = false
+    /// Not all of them are in Immich, and the sync is on.
+    var canSend = false
     /// The ordinary album on screen.
     var album: UInt64?
     /// Every ordinary album: id and name.
@@ -98,7 +101,7 @@ nonisolated enum PhotoActions {
                     ], id: "deleted")
             ]
         }
-        return [open(t), culling(t), settings(t), picture(t), stack(t), burst(t), album(t), files(t), delete(t)].flatMap { $0 }
+        return [open(t), immich(t), culling(t), settings(t), picture(t), stack(t), burst(t), album(t), files(t), delete(t)].flatMap { $0 }
     }
 
     /// Commands that work on the selection or the active photo need `t` to be that first.
@@ -117,6 +120,11 @@ nonisolated enum PhotoActions {
                 Device.isPhone ? nil : PhotoAction(title: String(localized: "Open in New Window"), symbol: "macwindow.badge.plus", effect: .openWindow(t.active)),
             ].compactMap(\.self)
         return [PhotoActionSection(actions: actions, id: "open")]
+    }
+
+    private static func immich(_ t: PhotoTarget) -> [PhotoActionSection] {
+        if !t.canSend { return [] }
+        return [PhotoActionSection(actions: [PhotoAction(title: String(localized: "Send to Immich"), symbol: "icloud.and.arrow.up", effect: .sendToImmich(t.ids))], id: "immich")]
     }
 
     private static func culling(_ t: PhotoTarget) -> [PhotoActionSection] {

@@ -19,7 +19,7 @@ extension LibraryModel {
     }
 
     /// `ids` `nil`: the engine's selection.
-    func target(_ ids: [UInt64]?, active: UInt64, isMissing: Bool = false) -> PhotoTarget {
+    func target(_ ids: [UInt64]?, active: UInt64, isMissing: Bool = false, _ sync: SyncModel? = nil) -> PhotoTarget {
         var target = PhotoTarget(ids: ids, count: ids?.count ?? state.selection.ids.count, active: active)
         if let photo = photos.first(where: { $0.id == active }) {
             target.rating = Int(photo.rating)
@@ -32,6 +32,7 @@ extension LibraryModel {
         target.isMissing = isMissing
         target.targetName = targetAlbum.flatMap { albums.find($0)?.name }
         target.canPaste = state.clipboard
+        target.canSend = sync?.canSend(ids ?? state.selection.ids) == true
         target.isDeleted = PhotoSource(state) == .recentlyDeleted
         target.album = ordinaryAlbum
         target.albums = albums.flattened.filter(\.isOrdinary).map { ($0.id, $0.name) }

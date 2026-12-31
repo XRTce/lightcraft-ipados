@@ -11,6 +11,7 @@ struct SyncView: View {
     @State private var isWorking = false
     @State private var problem: String?
     @State private var turningOff = false
+    @State private var sendingLeft = false
     @State private var name = SyncModel.deviceName
 
     private struct Question: Identifiable { let server: SavedServer; let photos: Int; let bytes: UInt64; var id: String { server.id } }
@@ -147,6 +148,16 @@ struct SyncView: View {
                 ForEach(Array(Set(sync.troubles.values)).sorted().prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote) }
                 Button("Try Again") { sync.retryAll() }.buttonStyle(.borderless).frame(minHeight: Design.row)
             }
+        }
+        let left = sync.left
+        if !left.isEmpty {
+            LabeledContent("Not in Immich") { Text("\(left.count), \(size(left.reduce(0) { $0 + (sync.photos[$1]?.bytes ?? 0) }))").monospacedDigit().foregroundStyle(Design.quiet) }
+            Button("Send All to Immich…", systemImage: "icloud.and.arrow.up") { sendingLeft = true }.accessibilityIdentifier("sync-send-left")
+                .confirmationDialog("Send the Photos That Are Here Too?", isPresented: $sendingLeft, titleVisibility: .visible) {
+                    Button("Send All") { sync.sendNow(sync.left) }
+                } message: {
+                    Text("\(left.count) photos, \(size(left.reduce(0) { $0 + (sync.photos[$1]?.bytes ?? 0) })). Those the server has already are not sent again.")
+                }
         }
         let waiting = sync.count(.waiting) + sync.count(.sending)
         if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit().foregroundStyle(Design.quiet) } }
