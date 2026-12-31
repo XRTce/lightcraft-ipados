@@ -70,7 +70,15 @@ final class Outbox {
 
     static let prefix = "x:"
 
-    init(uploads: Uploads, servers: ServerModel, folder: URL = .applicationSupportDirectory.appending(path: "Outbox", directoryHint: .isDirectory)) {
+    private static let standard: URL = {
+        #if DEBUG
+        // (a test's exports lie with its library)
+        if let library = UserDefaults.standard.string(forKey: "testLibrary") { return URL(filePath: library).appending(path: "Outbox", directoryHint: .isDirectory) }
+        #endif
+        return .applicationSupportDirectory.appending(path: "Outbox", directoryHint: .isDirectory)
+    }()
+
+    init(uploads: Uploads, servers: ServerModel, folder: URL = Outbox.standard) {
         (self.uploads, self.servers, self.folder) = (uploads, servers, folder)
         var folder = folder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -204,7 +204,8 @@ final class LinkModel {
         let now = try await app.run("library.state")["selection"]["active"].double.map(UInt64.init)
         if let before = active?.id, before != now { due.insert(before) }
         if let now, let stamps = try await library.stamps([now])[now] {
-            if let active, active.id == now, active.stamps != stamps { due.insert(now) }
+            // (one that was just chosen may have been edited already)
+            if active?.id != now || active?.stamps != stamps { due.insert(now) }
             active = (now, stamps)
         }
         let isSweep = Date.now.timeIntervalSince(lastSweep) > 300

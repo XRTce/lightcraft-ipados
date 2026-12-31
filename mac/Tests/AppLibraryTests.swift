@@ -122,8 +122,8 @@ struct AppLibraryTests {
         #expect(try await immich.metadata(asset) == before)
 
         // and back: this Mac shows all of it, so it may write although its LightCraft is older
+        // (chosen and edited at once, between two looks)
         try await bench.driver.run("library.select", ["ids": [JSON(Int(id))]])
-        try await model.round()
         try await bench.driver.run("develop.set", ["control": "light.contrast", "value": 30])
         try await bench.driver.run("photo.rate", ["ids": [JSON(Int(id))], "rating": 2])
         try await model.round()
