@@ -120,6 +120,58 @@ actor Pad: SyncLibrary {
 /// is touched. Without the app (`LIGHTCRAFT_APP`) there is nothing to test against.
 @Suite(.serialized, .enabled(if: Bench.app != nil))
 struct AppLibraryTests {
+    @Test func theRemoteControlsTheAppOnTheMac() async throws {
+        let bench = try await Bench()
+        defer { bench.end() }
+        let driver = bench.driver
+        for i in 0..<3 { _ = try await bench.add(try bench.photo("p\(i)", hue: Double(i) / 5)) }
+        try await driver.run("library.select", ["ids": []])
+        let remote = MacRemote(app: driver)
+        var state: LinkRemote?, pictures: [Data] = []
+        remote.send = { new, picture, _ in state = new; if let picture { pictures.append(picture) } }
+        func ask(_ asks: LinkAsk...) async { remote.take(asks, from: "phone"); await remote.settle() }
+        func size(_ picture: Data?) -> Int { picture.flatMap(NSBitmapImageRep.init(data:)).map { max($0.pixelsWide, $0.pixelsHigh) } ?? 0 }
+
+        await ask(LinkAsk(LinkAsk.rate, nil, 3))
+        #expect(state == nil, "someone who does not watch")
+        await ask(LinkAsk(LinkAsk.watch, nil, 300))
+        #expect(state != nil && state?.name == nil && pictures.isEmpty)
+        await ask(LinkAsk(LinkAsk.open))
+        let first = try #require(state?.name)
+        #expect((1...300).contains(size(pictures.last)))
+        #expect(state?.sliders.contains { $0.id == "light.exposure" && $0.value == 0 } == true)
+        #expect(state?.sliders.contains { $0.id == "wb.tempRel" && $0.value == 0 } == true, "not a raw")
+
+        await ask(LinkAsk(LinkAsk.rate, nil, 3), LinkAsk(LinkAsk.flag, "pick"), LinkAsk(LinkAsk.label, "blue"))
+        #expect(state?.rating == 3 && state?.flag == "pick" && state?.label == "blue")
+
+        // a slider that is held is one step to undo, and what it does is seen
+        let before = pictures.last
+        await ask(LinkAsk(LinkAsk.hold), LinkAsk(LinkAsk.set, "light.exposure", 0.5))
+        await ask(LinkAsk(LinkAsk.set, "light.exposure", 1), LinkAsk(LinkAsk.set, "light.exposure", 1.5))
+        await ask(LinkAsk(LinkAsk.letGo))
+        func value(_ id: String) -> Double? { state?.sliders.first { $0.id == id }?.value }
+        #expect(value("light.exposure") == 1.5 && state?.canUndo == true)
+        #expect(pictures.last != before)
+        await ask(LinkAsk(LinkAsk.undo))
+        #expect(value("light.exposure") == 0 && state?.canRedo == true)
+        await ask(LinkAsk(LinkAsk.set, "wb.tempRel", 40))
+        #expect(value("wb.tempRel") == 40)
+        await ask(LinkAsk(LinkAsk.reset, "wb.tempRel"))
+        #expect(value("wb.tempRel") == 0)
+
+        await ask(LinkAsk(LinkAsk.step, nil, 1))
+        #expect(state?.name != first)
+        await ask(LinkAsk(LinkAsk.step, nil, -1))
+        #expect(state?.name == first && state?.rating == 3)
+
+        remote.isAllowed = false
+        await ask(LinkAsk(LinkAsk.rate, nil, 5))
+        #expect(state?.rating == 3 && state?.isAllowed == false)
+        remote.keep([])
+        #expect(remote.watchers.isEmpty)
+    }
+
     @Test func presetsAndAlbumsGoBothWays() async throws {
         let bench = try await Bench()
         defer { bench.end() }

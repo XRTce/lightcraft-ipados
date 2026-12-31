@@ -38,16 +38,16 @@ struct SettingsView: View {
                     Text("Swiping left and right always goes to the next and the previous photo.").foregroundStyle(Design.quiet)
                 }
                 Section {
-                    button("Apple Pencil", "applepencil", .pencil)
+                    if !Device.isPhone { button("Apple Pencil", "applepencil", .pencil) }
                     link("AI Features", "sparkles", "ai") { AIFeaturesView() }
-                    Toggle("Show Filmstrip", isOn: $filmstrip)
+                    if !Device.isPhone { Toggle("Show Filmstrip", isOn: $filmstrip) }
                     Toggle("Help View While Dragging", isOn: $showsHelp)
                 } header: {
                     Text("Editing").foregroundStyle(Design.quiet)
                 }
                 Section {
                     link("LightCraft Help", "questionmark.circle", "help") { HelpView(isPushed: true) }
-                    link("Keyboard Shortcuts", "keyboard", "shortcuts") { ShortcutsView(isPushed: true) }
+                    if !Device.isPhone { link("Keyboard Shortcuts", "keyboard", "shortcuts") { ShortcutsView(isPushed: true) } }
                 } header: {
                     Text("Help").foregroundStyle(Design.quiet)
                 }
@@ -66,7 +66,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Developers").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("Frame time, memory and where pictures are calculated, for reports about slow or failing iPads.").foregroundStyle(Design.quiet)
+                    Text("Frame time, memory and where pictures are calculated, for reports about slow or failing devices.").foregroundStyle(Design.quiet)
                 }
             }
             .navigationTitle("Settings")

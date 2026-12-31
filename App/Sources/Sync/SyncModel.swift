@@ -30,6 +30,8 @@ nonisolated struct SyncSettings: Codable, Equatable, Sendable {
     var keepsAlbums: Bool?
     /// What is deleted here goes to Immich's trash. Never the other way.
     var deletes: Bool?
+    /// One of the person's own devices on the same network may be the remote control of this one. `nil`, from an earlier version: yes.
+    var isControllable: Bool?
 }
 
 /// Where the original of a photo is besides here.
@@ -213,7 +215,7 @@ final class SyncModel {
     struct Test { let name: String; let folder: URL; var start = 0 }
     private let test: Test?
 
-    var me: EditSync.Me { .init(id: test?.name ?? Self.device, name: test?.name ?? Self.deviceName, kind: "iPad", publicKey: LinkKey.own.publicKey) }
+    var me: EditSync.Me { .init(id: test?.name ?? Self.device, name: test?.name ?? Self.deviceName, kind: Device.kind, publicKey: LinkKey.own.publicKey) }
 
     /// The list of what is there and what is to be sent lies in the library, as photo ids belong to it. One for each server.
     private func open() {

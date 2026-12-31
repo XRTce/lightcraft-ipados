@@ -76,7 +76,7 @@ struct StorageView: View {
         } header: {
             Text("Folders on Drives")
         } footer: {
-            Text("The originals stay where they are and take no space on this iPad. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away.").foregroundStyle(Design.quiet)
+            Text("The originals stay where they are and take no space on this device. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -85,7 +85,7 @@ struct StorageView: View {
         if previews != nil || !storage.photos.isEmpty {
             Section("Smart Previews") {
                 if let previews {
-                    LabeledContent("On This iPad", value: "\(previews.count) (\(previews.bytes.formatted(.byteCount(style: .file))))")
+                    LabeledContent("On This Device", value: "\(previews.count) (\(previews.bytes.formatted(.byteCount(style: .file))))")
                 }
                 if !withoutPreview.isEmpty {
                     Button("Make for ^[\(withoutPreview.count) Connected Photo](inflect: true)") { library.run(.makeSmartPreviews(of: withoutPreview)) }

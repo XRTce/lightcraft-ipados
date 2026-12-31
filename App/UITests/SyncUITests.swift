@@ -68,7 +68,7 @@ final class SyncUITests: XCTestCase {
         enter.tap()
         XCTAssertTrue(app.buttons["sync-on"].firstMatch.waitForExistence(timeout: 60))
         XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [true])
-        XCTAssertEqual(server.read { $0.keys.values.first?.name.hasPrefix("LightCraft iPad") }, true)
+        XCTAssertEqual(server.read { $0.keys.values.first?.name.hasPrefix("LightCraft iP") }, true)
         XCTAssertEqual(server.read { $0.sessions.count }, 0, "signed out")
 
         // again, on a server without a sign-in service, and without the right to delete

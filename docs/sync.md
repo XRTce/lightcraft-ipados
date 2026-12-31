@@ -21,6 +21,10 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
 5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
    devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
 
+6. An iPhone is also a **remote control**. Its *Remote* tab lists the devices on this Wi-Fi and shows the photo that is open there. Swipe or tap to step on, rate, flag, undo,
+   and move the most important sliders; the photo itself does not have to be on the iPhone. *Continue Here* takes it over. To forbid it on a device, turn off
+   *Settings › Sync › Remote Control*, or *Remote Control by the iPhone* in the menu of *LightCraft Link*. Both devices need sync turned on once, with the same account, and version 0.2 or newer.
+
 **Libraries that exist already** are put together, not doubled. Photos are the same when their bytes are the same, whatever their names. With *Only New Ones*,
 photos that were here before are not sent until you say so: select them and choose *Actions › Send to Immich*, or send all the rest with
 *Settings › Sync › Send All to Immich*. Those Immich has already are found and their edits travel. A photo deleted on one device goes to Immich's trash,
@@ -58,7 +62,7 @@ Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados
 *LightCraft Link* (`mac/`, `scripts/build-mac.sh`) is a small menu bar app of ours beside the official LightCraft, which stays as it is. It talks to it through its own
 `lightcraft-cli mcp`. For that, LightCraft must be opened from the menu of *LightCraft Link*: *Open LightCraft for Syncing* starts it with `--control` and a free
 port, open to programs on this Mac but not to the network, until it is quit. It syncs edits, presets and albums both ways, fetches new photos into a folder, and shows or takes over what is open on
-the iPad. It works while LightCraft is open.
+the iPad or iPhone. It works while LightCraft is open.
 
 Its menu has *Get All Photos from Immich*, with or without those of other apps, and *Send All Photos to Immich*, for the photos that are only on this Mac. Both are off at first.
 

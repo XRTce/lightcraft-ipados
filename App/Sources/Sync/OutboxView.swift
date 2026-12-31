@@ -12,7 +12,7 @@ struct OutboxView: View {
         List {
             if let pause = outbox.pause {
                 Section { Label(pause, systemImage: "wifi.exclamationmark").font(.footnote).accessibilityIdentifier("outbox-pause") } footer: {
-                    Text("It is tried again by itself. The exports are kept on this iPad until then.").foregroundStyle(Design.quiet)
+                    Text("It is tried again by itself. The exports are kept on this device until then.").foregroundStyle(Design.quiet)
                 }
             }
             if hasOriginals { originals }

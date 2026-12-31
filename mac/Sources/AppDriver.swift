@@ -52,6 +52,15 @@ nonisolated final class AppDriver: @unchecked Sendable {
         }
     }
 
+    /// The photo in use as it looks now, a JPEG.
+    func picture(pixels: Int) async throws -> Data? {
+        try await withCheckedThrowingContinuation { done in
+            queue.async {
+                done.resume(with: Result { try self.content("render_preview", ["max_side": JSON(pixels), "format": "jpeg"]).lazy.compactMap { $0["data"].string }.first.flatMap { Data(base64Encoded: $0) } })
+            }
+        }
+    }
+
     func close() { queue.sync { end() } }
 
     private var running: [NSRunningApplication] { Bundle(url: app)?.bundleIdentifier.map(NSRunningApplication.runningApplications(withBundleIdentifier:)) ?? [] }
@@ -101,17 +110,24 @@ nonisolated final class AppDriver: @unchecked Sendable {
     }
 
     private func call(_ name: String, _ arguments: JSON) throws -> JSON {
+        let text = Self.text(try content(name, arguments))
+        return (try? JSONDecoder().decode(JSON.self, from: Data(text.utf8))) ?? .string(text)
+    }
+    private static func text(_ content: [JSON]) -> String { content.compactMap { $0["text"].string }.first ?? "" }
+
+    /// What a tool answers: texts and pictures.
+    private func content(_ name: String, _ arguments: JSON) throws -> [JSON] {
         if process?.isRunning != true { try start() }
         let answer = try ask("tools/call", ["name": .string(name), "arguments": arguments])
         if let message = answer["error"]["message"].string { throw Failure.refused(message) }
-        let text = answer["result"]["content"].array.compactMap { $0["text"].string }.first ?? ""
+        let content = answer["result"]["content"].array, text = Self.text(content)
         if answer["result"]["isError"].bool == true {
             // (the app is asked again with the next call, by a new process: this one may have settled on having none)
             let isAway = ["not open", "isn't open", "is closed", "connect", "not running", "accept agents"].contains(where: text.localizedCaseInsensitiveContains)
             if isAway { end() }
             throw isAway ? Failure.closed : Failure.refused(text)
         }
-        return (try? JSONDecoder().decode(JSON.self, from: Data(text.utf8))) ?? .string(text)
+        return content
     }
 
     private func start() throws {

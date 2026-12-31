@@ -64,7 +64,7 @@ private struct LinkMenu: View {
             Divider()
             // (a button, as the menu shows plain text pale; the settings list the devices)
             ForEach(model.connected) { device in
-                Button("Connected to \(device.name)", systemImage: device.kind == "Mac" ? "macbook" : "ipad") { showSettings() }.labelStyle(.titleAndIcon)
+                Button("Connected to \(device.name)", systemImage: device.symbol) { showSettings() }.labelStyle(.titleAndIcon)
             }
             if model.connected.isEmpty { Label("No device connected", systemImage: "wifi.slash").labelStyle(.titleAndIcon) }
         }
@@ -79,7 +79,8 @@ private struct LinkMenu: View {
             Button("Continue on \(device.name)") { model.handOver(to: device.id) }.disabled(!model.canHandOver)
         }
         Divider()
-        Toggle("Show Live What the iPad Edits", isOn: $model.settings.follows)
+        Toggle("Show Live What Other Devices Edit", isOn: $model.settings.follows)
+        Toggle("Remote Control by the iPhone", isOn: Binding { model.settings.isControllable ?? true } set: { model.settings.isControllable = $0 })
         Toggle("Get All Photos from Immich", isOn: $model.settings.getsAll)
         if model.settings.getsAll { Toggle("Also Photos from Other Apps", isOn: Binding { model.settings.getsForeign == true } set: { model.settings.getsForeign = $0 }) }
         if !model.missing.isEmpty { Text("\(model.missing.count) photos are only in Immich") }
@@ -137,7 +138,7 @@ private struct LinkSettings: View {
             } footer: {
                 VStack(alignment: .leading) {
                     if address.lowercased().hasPrefix("http://") { Text("This address is not encrypted: what you sign in with and the photos can be read by others on the network.") }
-                    Text("The same server and account as on the iPad. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password.")
+                    Text("The same server and account as in LightCraft on your iPad or iPhone. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password.")
                 }
                 .foregroundStyle(.secondary)
             }
@@ -153,7 +154,7 @@ private struct LinkSettings: View {
                     ForEach(model.devices) { device in
                         LabeledContent {
                             if model.near.contains(device.id) { Label("Connected", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon) } else { Text("Last seen \(device.time.formatted(.relative(presentation: .named)))") }
-                        } label: { Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad") }
+                        } label: { Label(device.name, systemImage: device.symbol) }
                     }
                     if model.connected.isEmpty {
                         Text("No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account.").font(.footnote).foregroundStyle(.secondary)

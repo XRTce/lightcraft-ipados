@@ -101,16 +101,6 @@
         }
       }
     },
-    "Also Photos from Other Apps" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auch Fotos aus anderen Apps"
-          }
-        }
-      }
-    },
     "API Key" : {
       "localizations" : {
         "de" : {
@@ -127,6 +117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adresse unterwegs"
+          }
+        }
+      }
+    },
+    "Also Photos from Other Apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch Fotos aus anderen Apps"
           }
         }
       }
@@ -187,6 +187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbunden, aber der Server antwortete nicht, als LightCraft Link sich abmelden wollte. Du kannst diese Anmeldung in Immich in den Kontoeinstellungen unter den autorisierten Geräten beenden."
+          }
+        }
+      }
+    },
+    "Continue on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ fortfahren"
           }
         }
       }
@@ -253,22 +263,22 @@
         }
       }
     },
-    "Edited on iPad" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf dem iPad bearbeitet"
-          }
-        }
-      }
-    },
     "Edited on two devices. The older edit is the version “%@”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auf zwei Geräten bearbeitet. Die ältere Bearbeitung ist die Version „%@“."
+          }
+        }
+      }
+    },
+    "Edited with the remote" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der Fernbedienung bearbeitet"
           }
         }
       }
@@ -363,22 +373,22 @@
         }
       }
     },
-    "LightCraft is still open. Quit it, then try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LightCraft ist noch geöffnet. Beende es und versuche es noch einmal."
-          }
-        }
-      }
-    },
     "LightCraft Link" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "LightCraft Link"
+          }
+        }
+      }
+    },
+    "LightCraft Link, connected to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft Link, verbunden mit %@"
           }
         }
       }
@@ -413,12 +423,12 @@
         }
       }
     },
-    "LightCraft Link, connected to %@" : {
+    "LightCraft is still open. Quit it, then try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LightCraft Link, verbunden mit %@"
+            "value" : "LightCraft ist noch geöffnet. Beende es und versuche es noch einmal."
           }
         }
       }
@@ -443,6 +453,16 @@
         }
       }
     },
+    "No Immich answers at this address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dieser Adresse antwortet kein Immich."
+          }
+        }
+      }
+    },
     "No device connected" : {
       "localizations" : {
         "de" : {
@@ -463,32 +483,12 @@
         }
       }
     },
-    "No Immich answers at this address." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unter dieser Adresse antwortet kein Immich."
-          }
-        }
-      }
-    },
     "Not connected to Immich" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht mit Immich verbunden"
-          }
-        }
-      }
-    },
-    "Open at Login" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei der Anmeldung öffnen"
           }
         }
       }
@@ -509,6 +509,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffne LightCraft aus dem Menü von LightCraft Link: Nur dann können die beiden miteinander sprechen. Bis du es beendest, könnten auch andere Programme auf diesem Mac mit LightCraft sprechen, aber nichts aus dem Netzwerk. Alles bleibt auf diesem Mac und deinem Server, eine KI ist nicht beteiligt."
+          }
+        }
+      }
+    },
+    "Open at Login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der Anmeldung öffnen"
           }
         }
       }
@@ -573,6 +583,16 @@
         }
       }
     },
+    "Remote Control by the iPhone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fernbedienung durch das iPhone"
+          }
+        }
+      }
+    },
     "Restart LightCraft for Syncing" : {
       "localizations" : {
         "de" : {
@@ -603,22 +623,12 @@
         }
       }
     },
-    "Show Live What the iPad Edits" : {
+    "Show Live What Other Devices Edit" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Live zeigen, was das iPad bearbeitet"
-          }
-        }
-      }
-    },
-    "Continue on %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf %@ fortfahren"
+            "value" : "Live zeigen, was andere Geräte bearbeiten"
           }
         }
       }
@@ -643,22 +653,22 @@
         }
       }
     },
-    "The answer does not belong to this sign-in. Try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Antwort gehört nicht zu dieser Anmeldung. Versuch es noch einmal."
-          }
-        }
-      }
-    },
     "The API key may not do this. On the server, give it the right “%@”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der API-Schlüssel darf das nicht. Gib ihm auf dem Server das Recht „%@“."
+          }
+        }
+      }
+    },
+    "The answer does not belong to this sign-in. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort gehört nicht zu dieser Anmeldung. Versuch es noch einmal."
           }
         }
       }
@@ -683,12 +693,12 @@
         }
       }
     },
-    "The same server and account as on the iPad. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password." : {
+    "The same server and account as in LightCraft on your iPad or iPhone. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Derselbe Server und dasselbe Konto wie auf dem iPad. LightCraft Link erstellt dort einen eigenen Schlüssel, der nur kann, was nötig ist, bewahrt ihn im Schlüsselbund dieses Macs auf und meldet sich wieder ab. Dein Passwort wird nie gespeichert."
+            "value" : "Derselbe Server und dasselbe Konto wie in LightCraft auf deinem iPad oder iPhone. LightCraft Link erstellt dort einen eigenen Schlüssel, der nur kann, was nötig ist, bewahrt ihn im Schlüsselbund dieses Macs auf und meldet sich wieder ab. Dein Passwort wird nie gespeichert."
           }
         }
       }

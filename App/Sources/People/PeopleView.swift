@@ -24,7 +24,7 @@ struct PeopleView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if let models = model.models, !models.isReady { FaceSetup(models: models) }
                 if let progress = model.progress, progress.pendingPhotos > 0 {
-                    ProgressView { Text("Looking for faces. ^[\(progress.pendingPhotos) photo](inflect: true) to go. This pauses when the iPad is hot or its battery is low.") }
+                    ProgressView { Text("Looking for faces. ^[\(progress.pendingPhotos) photo](inflect: true) to go. This pauses when the device is hot or its battery is low.") }
                         .frame(maxWidth: .infinity)
                 }
                 if !model.shown.isEmpty || showsHidden { peopleGrid }

@@ -24,6 +24,13 @@ Each window has one `Router`: where it is, what is open over it, what the menu b
 keep no navigation state of their own. What is chosen in the sidebar is a `SidebarChoice`: an album, folder or built-in source,
 or a place (People, the map). In a narrow window the sidebar is a page before the photos, and the same key goes both ways. Grid and lists follow light and dark; anything that judges colour is always dark.
 
+## An iPhone
+
+- Three tabs: *Photos*, *Albums*, *Remote*. The tab bar goes away while a photo is open.
+- The photo fills the screen. Below it, flags and stars; at the bottom edge, one row of tools. A tool opens one panel between the photo and the row, and the photo stays the larger part.
+- On its side: the photo at the left, the panel and the tools at the right.
+- Few tools, whole ones: a tool that needs a precise finger on the photo stays on the iPad. What it did there shows and is kept.
+
 ## Colours and sizes
 
 | Name | Value | For |

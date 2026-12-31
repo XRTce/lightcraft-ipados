@@ -454,6 +454,41 @@ struct SyncModelTests {
         try await TestMedia.wait { got.last?.place?.asset == "again" }
     }
 
+    /// Nothing that is tapped on a remote is lost or out of order; only a slider's steps are left out. An earlier version is not disturbed.
+    @Test func whatARemoteAsksForArrivesInOrder() async throws {
+        let id = UUID().uuidString.prefix(6), own = LinkKey.own.publicKey
+        let phone = DirectLink(me: "p\(id)", isAlone: true), pad = DirectLink(me: "q\(id)", isAlone: true)
+        defer { phone.stop(); pad.stop() }
+        var asked: [LinkAsk] = [], told: [LinkMessage] = []
+        pad.received = { _, message in asked += message.asks ?? [] }
+        phone.received = { _, message in told.append(message) }
+        phone.use(["q\(id)": own])
+        pad.use(["p\(id)": own])
+        try await TestMedia.wait { pad.port ?? 0 > 0 }
+        phone.meet("q\(id)", at: pad.port!)
+        try await TestMedia.wait { phone.connected.count == 1 && pad.connected.count == 1 }
+        func ask(_ what: String, _ name: String? = nil, _ value: Double? = nil) { phone.ask(LinkAsk(what, name, value), of: "q\(id)") }
+        ask(LinkAsk.watch, nil, 800)
+        for _ in 0..<5 { ask(LinkAsk.step, nil, 1) }
+        ask(LinkAsk.hold)
+        for value in 0..<200 { ask(LinkAsk.set, "light.exposure", Double(value)) }
+        ask(LinkAsk.letGo)
+        try await TestMedia.wait { asked.last?.what == LinkAsk.letGo }
+        #expect(asked.count { $0.what == LinkAsk.step } == 5)
+        #expect(asked.dropLast().last == LinkAsk(LinkAsk.set, "light.exposure", 199) && asked.count < 200)
+
+        // the picture is kept until it is sent, also when newer words come after it
+        let picture = Data(repeating: 7, count: 2_000_000)
+        pad.send(LinkMessage(remote: LinkRemote(name: "a")))
+        pad.send(LinkMessage(remote: LinkRemote(name: "a"), picture: picture))
+        pad.send(LinkMessage(remote: LinkRemote(name: "a", rating: 3)))
+        try await TestMedia.wait { told.last?.remote?.rating == 3 }
+        #expect(told.contains { $0.picture == picture })
+        // (what a device without remote control sends, and what one that knows more may send)
+        let old = try JSONDecoder().decode(LinkMessage.self, from: Data(#"{"isMoving":false,"goesOn":true,"later":[1]}"#.utf8))
+        #expect(old.goesOn && old.asks == nil && old.remote == nil)
+    }
+
     @Test func aNewSignInGoesOnWithWhatTheOldKeyLeft() async throws {
         let server = try StandInImmich(), pad = try await Device("k", server), (card, files) = try photos(2)
         defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }

@@ -11,6 +11,13 @@ nonisolated struct LinkMessage: Codable, Sendable, Equatable {
     var isMoving = false
     /// The other device is to open it: the person goes on there.
     var goesOn = false
+    // Optional, as everything that comes later has to be: a device with an earlier version neither sends nor misses it.
+    /// What the person taps on a device used as a remote control. Such a message has nothing else in it.
+    var asks: [LinkAsk]?
+    /// For a remote control: what it can change here, and how it is now.
+    var remote: LinkRemote?
+    /// For a remote control: the photo as it looks here, a JPEG. `nil`: as before.
+    var picture: Data?
 }
 
 /// The way between two of the person's devices on one network, without the server: found by Bonjour, encrypted with a key that
@@ -30,6 +37,8 @@ final class DirectLink {
     private var found: [String: NWEndpoint] = [:]
     /// Not sent yet: only the newest counts.
     private var waiting: [String: LinkMessage] = [:]
+    /// Not sent yet, and all of these count.
+    private var asking: [String: [LinkAsk]] = [:]
     private var isSending: Set<String> = []
 
     var received: (_ from: String, LinkMessage) -> Void = { _, _ in }
@@ -63,7 +72,7 @@ final class DirectLink {
         browser?.cancel()
         for connection in connections.values { connection.cancel() }
         for connection in pending.values { connection.cancel() }
-        (listener, browser, connections, pending, found, waiting, isSending, connected, keys) = (nil, nil, [:], [:], [:], [:], [], [], [:])
+        (listener, browser, connections, pending, found, waiting, asking, isSending, connected, keys) = (nil, nil, [:], [:], [:], [:], [:], [], [], [:])
     }
 
     func send(_ message: LinkMessage, to only: String? = nil) {
@@ -71,9 +80,18 @@ final class DirectLink {
             var next = message
             // (settings that were not sent yet still are)
             if next.develop == nil, let before = waiting[id] { next.develop = before.develop; next.goesOn = next.goesOn || before.goesOn }
+            if let before = waiting[id] { (next.remote, next.picture) = (next.remote ?? before.remote, next.picture ?? before.picture) }
             waiting[id] = next
             push(id)
         }
+    }
+
+    /// Ask a device to do something. In order, and nothing is left out but the steps of a slider that were overtaken.
+    func ask(_ ask: LinkAsk, of id: String) {
+        guard connections[id] != nil else { return }
+        if ask.what == LinkAsk.set, let last = asking[id]?.last, last.what == LinkAsk.set, last.name == ask.name { asking[id]?.removeLast() }
+        asking[id, default: []].append(ask)
+        push(id)
     }
 
     // MARK: Connections
@@ -101,10 +119,20 @@ final class DirectLink {
         return NWParameters(tls: tls, tcp: tcp)
     }
 
+    /// Two simulators on one Mac, whose firewall keeps them from calling each other over the network: `-testLinkPort` is where one listens, and
+    /// the other's `-testPeerPort`.
+    private static func testPort(_ name: String) -> NWEndpoint.Port? {
+        #if DEBUG
+            UInt16(exactly: UserDefaults.standard.integer(forKey: name)).flatMap { $0 == 0 ? nil : NWEndpoint.Port(rawValue: $0) }
+        #else
+            nil
+        #endif
+    }
+
     private func listen() {
         let parameters = parameters(Array(keys.values))
         if isAlone { parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any) }
-        guard let listener = try? NWListener(using: parameters) else { return }
+        guard let listener = try? NWListener(using: parameters, on: Self.testPort("testLinkPort") ?? .any) else { return }
         if !isAlone { listener.service = NWListener.Service(name: me, type: Self.service) }
         listener.newConnectionHandler = { [weak self] connection in MainActor.assumeIsolated { self?.begin(connection, to: nil) } }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
@@ -152,7 +180,7 @@ final class DirectLink {
     private func connect() {
         for (id, endpoint) in found where me < id && connections[id] == nil {
             guard let key = keys[id] else { continue }
-            begin(NWConnection(to: endpoint, using: parameters([key])), to: id)
+            begin(NWConnection(to: Self.testPort("testPeerPort").map { .hostPort(host: "127.0.0.1", port: $0) } ?? endpoint, using: parameters([key])), to: id)
         }
     }
 
@@ -188,7 +216,7 @@ final class DirectLink {
         connections[id] = nil
         connected.remove(id)
         isSending.remove(id)
-        waiting[id] = nil
+        (waiting[id], asking[id]) = (nil, nil)
         Task {
             try? await Task.sleep(for: .seconds(2))
             if listener != nil { connect() }
@@ -205,8 +233,8 @@ final class DirectLink {
     }
 
     private func push(_ id: String) {
-        guard !isSending.contains(id), connected.contains(id), let connection = connections[id], let message = waiting.removeValue(forKey: id),
-            let data = try? JSONEncoder().encode(message)
+        guard !isSending.contains(id), connected.contains(id), let connection = connections[id],
+            let message = asking.removeValue(forKey: id).map({ LinkMessage(asks: $0) }) ?? waiting.removeValue(forKey: id), let data = try? JSONEncoder().encode(message)
         else { return }
         isSending.insert(id)
         write(data, connection) { [weak self] in

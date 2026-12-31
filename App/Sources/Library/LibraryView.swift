@@ -10,7 +10,7 @@ struct LibraryView: View {
     @State private var opened: GridPlace?
     @State private var covered = PhotoGrid.Contents.Bars()
     @AppStorage("grid.style") private var style = GridStyle.justified
-    @AppStorage("grid.size") private var size = 200.0
+    @AppStorage("grid.size") private var size = GridGeometry.usualSize
     @State private var isSelecting = false
     /// Beside the sidebar; the toolbar has as much room.
     @State private var room = Double.infinity
@@ -47,6 +47,8 @@ struct LibraryView: View {
             // (beside the buttons a narrow window leaves it one letter)
             .toolbar(removing: router.isCompact && !isSelecting ? .title : nil)
             .toolbar { toolbar }
+            // (the bar for the chosen photos lies there)
+            .toolbarVisibility(Device.isPhone && isSelecting ? .hidden : .automatic, for: .tabBar)
             .importsPhotos()
             .modifier(LibrarySearch(text: $search, isPresented: $isSearching))
             .sheet(item: $purpose) { SettingsChooser(purpose: $0) }
@@ -196,6 +198,13 @@ struct LibraryView: View {
                 Button("Show Sidebar", systemImage: "sidebar.leading") { router.act(.sidebar, library) }
             }
         }
+        // (a title in the middle has no room beside the buttons)
+        if Device.isPhone, !isSelecting {
+            ToolbarItem(placement: .topBarLeading) {
+                Text(library.state.title).font(.headline).lineLimit(1).frame(maxWidth: 130, alignment: .leading).fixedSize().accessibilityAddTraits(.isHeader).accessibilityIdentifier("library-title")
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             if showsCull { cull }
             Button("Filter", systemImage: FilterText.chips(library.state.filter).isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
@@ -308,7 +317,8 @@ private struct SelectionBar: View {
                 }
                 // (else it opens at its end, as it is at the bottom of the screen)
                 .menuOrder(.fixed)
-                .frame(minHeight: Design.row)
+                .labelStyle(ActionsLabelStyle())
+                .frame(minWidth: Design.row, minHeight: Design.row)
                 .accessibilityIdentifier("actions")
                 if PhotoSource(library.state) != .recentlyDeleted {
                     Button("Delete", systemImage: "trash", role: .destructive) { library.perform(Call.deleteChosen) }
@@ -388,5 +398,12 @@ private struct LibrarySearch: ViewModifier {
     private var suggestions: [FilterPanel.Keyword] {
         guard !text.isEmpty, !text.contains(":") else { return [] }
         return Array(keywords.filter { $0.path.localizedStandardContains(text) }.prefix(8))
+    }
+}
+
+/// With its word where there is room for it.
+private struct ActionsLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        if Device.isPhone { Label(configuration).labelStyle(.iconOnly) } else { Label(configuration).labelStyle(.titleAndIcon) }
     }
 }

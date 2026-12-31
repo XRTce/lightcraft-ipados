@@ -113,7 +113,7 @@ struct MetadataSettingsView: View {
             } header: {
                 Text("People")
             } footer: {
-                Text(models.models.contains { !$0.isDetector && $0.installed } ? "All of it happens on this iPad." : "Set this up in Settings › AI Features or in People.").foregroundStyle(Design.quiet)
+                Text(models.models.contains { !$0.isDetector && $0.installed } ? "All of it happens on this device." : "Set this up in Settings › AI Features or in People.").foregroundStyle(Design.quiet)
             }
         }
     }

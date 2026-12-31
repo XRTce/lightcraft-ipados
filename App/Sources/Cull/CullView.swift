@@ -41,6 +41,8 @@ struct CullView: View {
             .overlay(alignment: .top) { NoticeView() }
             .background { keys }
             .navigationTitle(title)
+            // (beside the buttons three letters of it are left)
+            .toolbar(removing: Device.isPhone ? .title : nil)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }
@@ -357,7 +359,7 @@ private struct CullHint: View {
             Image(systemName: symbol).frame(width: 32)
             Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(.primary)
+            if !Device.isPhone { Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(.primary) }
         }
     }
 }

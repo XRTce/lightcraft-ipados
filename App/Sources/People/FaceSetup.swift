@@ -10,7 +10,7 @@ struct FaceSetup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Find People", systemImage: "person.2.crop.square.stack").font(.title3.bold())
-            Text("LightCraft can find the faces in your photos and group those that look alike. All of this happens on this iPad: no photo and no face leaves it.")
+            Text("LightCraft can find the faces in your photos and group those that look alike. All of this happens on this device: no photo and no face leaves it.")
             if let download = people.downloads.first(where: { $0.state == "running" }) {
                 ProgressView(value: download.total.map { min(1, Double(download.bytes ?? 0) / Double(max($0, 1))) }) { Text("Downloading…") }
                 Button("Stop") { people.cancelDownload() }
@@ -61,7 +61,7 @@ struct FaceModelFile: View {
                         Section("Not Known for Certain") { ForEach(inspected.assumptions, id: \.self) { Text($0).font(.footnote) } }
                     }
                     if inspected.alreadyInstalled {
-                        Text("This model is on this iPad already.")
+                        Text("This model is on this device already.")
                     } else {
                         Section { Toggle("I accept these terms", isOn: $accepted) }
                     }

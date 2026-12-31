@@ -18,6 +18,8 @@ final class LinkModel {
         var sendsAll: Bool?
         var folder = URL.picturesDirectory.appending(path: "LightCraft Link").path(percentEncoded: false)
         var name = Host.current().localizedName ?? "Mac"
+        /// The iPhone may be the remote control of LightCraft here. `nil`, from an earlier version: yes.
+        var isControllable: Bool?
     }
 
     var settings: Settings { didSet { if settings != oldValue { save(); if settings.address != oldValue.address { edits = nil }; (lookedAt, stuck) = (.distantPast, [:]); wake() } } }
@@ -64,8 +66,26 @@ final class LinkModel {
             return new
         }()
         link = DirectLink(me: self.id)
-        link.changed = { [weak self] in self?.near = self?.link.connected ?? [] }
-        link.received = { [weak self] _, message in self?.follow(message) }
+        remote = MacRemote(app: app)
+        link.changed = { [weak self] in
+            guard let self else { return }
+            near = link.connected
+            remote.keep(near)
+        }
+        link.received = { [weak self] id, message in
+            guard let self else { return }
+            if let asks = message.asks { control(asks, from: id) } else { follow(message, from: id) }
+        }
+        remote.send = { [weak self] state, picture, ids in
+            guard let self else { return }
+            for id in ids { link.send(LinkMessage(place: told, isMoving: false, remote: state, picture: picture), to: id) }
+        }
+    }
+    /// LightCraft here in the hand of someone with an iPhone.
+    @ObservationIgnored let remote: MacRemote
+    func control(_ asks: [LinkAsk], from id: String) {
+        remote.isAllowed = settings.isControllable ?? true
+        remote.take(asks, from: id)
     }
     private let isTest: Bool
     private static let isUnitTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -162,6 +182,8 @@ final class LinkModel {
                 guard let self else { return }
                 let isWatched = !near.isEmpty && !isFollowing
                 if isWatched { await tell() }
+                remote.isAllowed = settings.isControllable ?? true
+                remote.go()
                 try? await Task.sleep(for: .milliseconds(isWatched ? 200 : 1000))
             }
         }
@@ -396,6 +418,8 @@ final class LinkModel {
     @ObservationIgnored private var following: Task<Void, Never>?
     /// The photo a drag on the iPad is being shown on.
     @ObservationIgnored private var dragged: UInt64?
+    /// What kind of device is followed.
+    @ObservationIgnored private var teacher = "iPad"
     @ObservationIgnored private var shown: SyncPlace?
     @ObservationIgnored private var lastLook = Date.distantPast
     @ObservationIgnored private var lastWord = Date.distantPast
@@ -405,10 +429,11 @@ final class LinkModel {
     @ObservationIgnored private var theirs: (photo: UInt64, isClean: Bool)?
     private func following(_ photo: UInt64) -> Bool? { theirs.flatMap { $0.photo == photo ? $0.isClean : nil } }
 
-    func follow(_ message: LinkMessage) {
+    func follow(_ message: LinkMessage, from id: String? = nil) {
         guard settings.follows || message.goesOn, message.place != nil else { return }
         if !isFollowing, dragged == nil { theirs = nil }
         lastWord = .now
+        teacher = devices.first { $0.id == id }?.kind ?? "iPad"
         var message = message
         // (settings that were not shown yet still count)
         if message.develop == nil, let next, next.place?.asset == message.place?.asset { message.develop = next.develop }
@@ -440,7 +465,7 @@ final class LinkModel {
             // (an edit made here that nobody has yet stays one, and is kept as a version when the other arrives)
             if following(photo) == nil { theirs = (photo, try await edits?.isUnsent(photo) == false) }
             let settings = try JSONDecoder().decode(JSON.self, from: Data(develop.utf8))["settings"]
-            let label = JSON.string(String(localized: "Edited on iPad"))
+            let label = JSON.string(String(localized: "Edited on \(teacher)"))
             // (the person may have chosen another photo here meanwhile; the app answers once a frame, so not asked at every step)
             var steps: [(String, JSON)] = []
             if !message.isMoving || Date.now.timeIntervalSince(lastLook) > 1 {

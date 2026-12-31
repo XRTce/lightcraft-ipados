@@ -48,28 +48,12 @@ struct EditorView: View {
             }
         }
         .background(Design.surround)
-        .environment(\.colorScheme, .dark)
-        .environment(editor)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditorToolbar(editor: editor, router: router, exporter: exporter, isVideo: video != nil) }
-        // (the bar lies on the dark editor, whatever the rest of the app is)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .task(id: photo) { editor.show(photo) }
-        .background { PictureFollower(editor: editor) }
-        .background { LiveFollower(editor: editor) }
+        .runs(editor, photo: photo)
         // (not in the menu, which would take these keys from a slider or curve that has them)
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
-        .onAppear {
-            library.editorAppeared()
-            router.editor = editor
-            if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
-            (editor.wantedPart, router.wantedPart) = (router.wantedPart, nil)
-        }
-        .onDisappear {
-            library.editorDisappeared()
-            if router.editor === editor { router.editor = nil }
-        }
     }
 
     private func step(_ by: Int) -> KeyPress.Result {
@@ -116,6 +100,39 @@ struct EditorView: View {
     }
 }
 
+extension View {
+    /// What makes a view an editor, on iPad and iPhone: it shows `photo`, is dark, and the window, the picture and other devices follow it.
+    func runs(_ editor: EditorModel, photo: UInt64) -> some View { modifier(RunningEditor(editor: editor, photo: photo)) }
+}
+
+private struct RunningEditor: ViewModifier {
+    let editor: EditorModel
+    let photo: UInt64
+    @Environment(LibraryModel.self) private var library
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.colorScheme, .dark)
+            .environment(editor)
+            // (the bar lies on the dark editor, whatever the rest of the app is)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .task(id: photo) { editor.show(photo) }
+            .background { PictureFollower(editor: editor) }
+            .background { LiveFollower(editor: editor) }
+            .onAppear {
+                library.editorAppeared()
+                router.editor = editor
+                if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
+                (editor.wantedPart, router.wantedPart) = (router.wantedPart, nil)
+            }
+            .onDisappear {
+                library.editorDisappeared()
+                if router.editor === editor { router.editor = nil }
+            }
+    }
+}
+
 /// Draws the photo again when its edits change. Apart from the editor, which would otherwise be laid out anew, with its
 /// toolbar and menus, at every step of a slider.
 private struct PictureFollower: View {
@@ -143,7 +160,7 @@ private struct PictureFollower: View {
 }
 
 /// Instead of a photo that is not there yet, or cannot be shown.
-private struct PictureState: View {
+struct PictureState: View {
     let editor: EditorModel
 
     var body: some View {

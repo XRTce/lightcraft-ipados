@@ -24,28 +24,6 @@
         }
       }
     },
-    "^[%lld original](inflect: true) not on this iPad, and in Immich's trash or deleted there" : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Original ist nicht auf diesem iPad und in Immich im Papierkorb oder gelöscht"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Originale sind nicht auf diesem iPad und in Immich im Papierkorb oder gelöscht"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "^[%lld photo](inflect: true) could not be got" : {
       "localizations" : {
         "de" : {
@@ -61,6 +39,38 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Fotos konnten nicht geholt werden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ is no longer on this Wi-Fi, or LightCraft is closed there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht mehr in diesem WLAN, oder LightCraft ist dort geschlossen."
+          }
+        }
+      }
+    },
+    "^[%lld original](inflect: true) not on this device, and in Immich's trash or deleted there" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Original ist nicht auf diesem Gerät und in Immich im Papierkorb oder gelöscht"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Originale sind nicht auf diesem Gerät und in Immich im Papierkorb oder gelöscht"
                 }
               }
             }
@@ -118,12 +128,32 @@
         }
       }
     },
-    "All of it happens on this iPad: no photo leaves it, and it works without a network." : {
+    "All of it happens on this device." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles passiert auf diesem iPad: Kein Foto verlässt es, und es geht ohne Netz."
+            "value" : "All das geschieht auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "All of it happens on this device: no photo leaves it, and it works without a network." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles passiert auf diesem Gerät: Kein Foto verlässt es, und es geht ohne Netz."
+          }
+        }
+      }
+    },
+    "All photos and edits stay here and on the server. Changes from now on stay on this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Fotos und Bearbeitungen bleiben hier und auf dem Server. Änderungen ab jetzt bleiben auf diesem Gerät."
           }
         }
       }
@@ -148,6 +178,16 @@
         }
       }
     },
+    "Can't Be Controlled" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lässt sich nicht steuern"
+          }
+        }
+      }
+    },
     "Choose Another Model…" : {
       "localizations" : {
         "de" : {
@@ -164,6 +204,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reinigt Raw-Fotos ohne Download. Der Download oben erhält bei starkem Rauschen mehr feine Details. Bearbeiten › Detail."
+          }
+        }
+      }
+    },
+    "Control Your iPad or Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad oder Mac steuern"
           }
         }
       }
@@ -298,6 +348,16 @@
         }
       }
     },
+    "Frame time, memory and where pictures are calculated, for reports about slow or failing devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildzeit, Speicher und wo Bilder berechnet werden, für Berichte über langsame oder fehlerhafte Geräte."
+          }
+        }
+      }
+    },
     "From Another Device" : {
       "localizations" : {
         "de" : {
@@ -388,12 +448,32 @@
         }
       }
     },
+    "Import photos from an Immich server of your own. Keys are kept in this device's Keychain, not in the library." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere Fotos von deinem eigenen Immich-Server. Schlüssel werden im Schlüsselbund dieses Geräts aufbewahrt, nicht in der Bibliothek."
+          }
+        }
+      }
+    },
     "iPadOS goes on sending when you leave the app. Don't swipe it away in the app switcher: that stops it until you open the app again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPadOS sendet weiter, wenn du die App verlässt. Wische sie nicht im App-Umschalter weg: Das hält das Senden an, bis du die App wieder öffnest."
+          }
+        }
+      }
+    },
+    "It is tried again by itself. The exports are kept on this device until then." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird von selbst noch einmal versucht. Bis dahin bleiben die Exporte auf diesem Gerät."
           }
         }
       }
@@ -418,12 +498,32 @@
         }
       }
     },
+    "Last Open Elsewhere" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt anderswo geöffnet"
+          }
+        }
+      }
+    },
     "Last seen %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zuletzt gesehen: %@"
+          }
+        }
+      }
+    },
+    "LightCraft can find the faces in your photos and group those that look alike. All of this happens on this device: no photo and no face leaves it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft kann die Gesichter in deinen Fotos finden und ähnliche gruppieren. All das geschieht auf diesem Gerät: Kein Foto und kein Gesicht verlässt es."
           }
         }
       }
@@ -438,12 +538,64 @@
         }
       }
     },
+    "LightCraft on %@ is an earlier version. Update it to control it from here. You can still watch what is edited there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft auf %@ ist eine ältere Version. Aktualisiere es, um es von hier zu steuern. Zusehen, was dort bearbeitet wird, geht trotzdem."
+          }
+        }
+      }
+    },
+    "Live Preview Nearby is turned off in the sync settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Live-Vorschau in der Nähe“ ist in den Einstellungen unter „Synchronisieren“ ausgeschaltet."
+          }
+        }
+      }
+    },
+    "Looking for faces. ^[%lld photo](inflect: true) to go. This pauses when the device is hot or its battery is low." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Gesichter werden gesucht. Noch %lld Foto. Die Suche pausiert, wenn das iPad heiß oder die Batterie schwach ist."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Gesichter werden gesucht. Noch %lld Fotos. Die Suche pausiert, wenn das iPad heiß oder die Batterie schwach ist."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Masks That Find Things" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masken, die von selbst finden"
+          }
+        }
+      }
+    },
+    "Models need a library on this device. The demo library has none." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle brauchen eine Bibliothek auf diesem Gerät. Die Demobibliothek hat keine."
           }
         }
       }
@@ -468,12 +620,32 @@
         }
       }
     },
+    "No Device Nearby" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Gerät in der Nähe"
+          }
+        }
+      }
+    },
     "No Immich answers at this address." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unter dieser Adresse antwortet kein Immich."
+          }
+        }
+      }
+    },
+    "No Photo Is Open" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Foto geöffnet"
           }
         }
       }
@@ -508,12 +680,92 @@
         }
       }
     },
+    "On This Device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Gerät"
+          }
+        }
+      }
+    },
+    "On This Wi-Fi" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem WLAN"
+          }
+        }
+      }
+    },
+    "Only on this device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem Gerät"
+          }
+        }
+      }
+    },
     "Only Those I Choose" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur von mir ausgewählte"
+          }
+        }
+      }
+    },
+    "Only to Watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur zum Zusehen"
+          }
+        }
+      }
+    },
+    "Open a Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto öffnen"
+          }
+        }
+      }
+    },
+    "Open LightCraft on your iPad, or LightCraft with LightCraft Link on your Mac, on the same Wi-Fi and with the same Immich account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne LightCraft auf deinem iPad oder LightCraft mit LightCraft Link auf deinem Mac, im selben WLAN und mit demselben Immich-Konto."
+          }
+        }
+      }
+    },
+    "Open one on %@, or from here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne eines auf %@ oder von hier aus."
+          }
+        }
+      }
+    },
+    "Open Sync Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu den Einstellungen"
           }
         }
       }
@@ -558,6 +810,16 @@
         }
       }
     },
+    "Photos are always imported to this device first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos werden immer zuerst auf dieses Gerät importiert. Danach gehen ihre Originale im Hintergrund auf deinen Immich-Server und jede Bearbeitung hinterher, damit andere Geräte mit dieser App dasselbe zeigen."
+          }
+        }
+      }
+    },
     "Photos from Immich" : {
       "localizations" : {
         "de" : {
@@ -574,6 +836,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos dürfen dort in den Papierkorb"
+          }
+        }
+      }
+    },
+    "Photos that your other devices put into Immich show up here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos, die deine anderen Geräte in Immich ablegen, erscheinen hier."
           }
         }
       }
@@ -598,12 +870,62 @@
         }
       }
     },
+    "Photos you put into this folder, in the Files app under On My %@ › LightCraft, join the library while LightCraft is open. They stay in the folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos, die du in diesen Ordner legst (App „Dateien“ ▸ „Auf meinem %@“ ▸ „LightCraft“), kommen in die Bibliothek, während LightCraft geöffnet ist. Sie bleiben im Ordner."
+          }
+        }
+      }
+    },
     "Ready to Use" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sofort bereit"
+          }
+        }
+      }
+    },
+    "Remote" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fernbedienung"
+          }
+        }
+      }
+    },
+    "Remote Control" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fernbedienung erlauben"
+          }
+        }
+      }
+    },
+    "Remote Control is turned off on %@, in its sync settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ ist die Fernbedienung in den Einstellungen unter „Synchronisieren“ ausgeschaltet."
+          }
+        }
+      }
+    },
+    "See here what you edit there, rate it, step on, and move sliders. The devices find each other through your Immich server and then talk to each other directly." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh hier, was du dort bearbeitest, bewerte es, blättere weiter und bewege Regler. Die Geräte finden sich über deinen Immich-Server und sprechen dann direkt miteinander."
           }
         }
       }
@@ -634,6 +956,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Richte das unter Einstellungen › KI-Funktionen oder in Personen ein."
+          }
+        }
+      }
+    },
+    "Set Up Sync" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisieren einrichten"
+          }
+        }
+      }
+    },
+    "Shows the photo that is open there and lets you rate, step on and edit it from here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt das Foto, das dort geöffnet ist. Du kannst es von hier aus bewerten, bearbeiten und weiterblättern."
           }
         }
       }
@@ -684,6 +1026,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Angemeldet"
+          }
+        }
+      }
+    },
+    "Some photos were edited with LightCraft %@ and have settings this version does not know. Changes to them stay on this device until you update the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Fotos wurden mit LightCraft %@ bearbeitet und haben Einstellungen, die diese Version nicht kennt. Änderungen daran bleiben auf diesem Gerät, bis du die App aktualisierst."
           }
         }
       }
@@ -760,6 +1112,36 @@
         }
       }
     },
+    "The list of towns (3 MB, from GeoNames, CC BY 4.0) is kept on this device. Your photos and where they were taken are not sent anywhere." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Orte (3 MB, von GeoNames, CC BY 4.0) bleibt auf diesem Gerät. Deine Fotos und ihre Aufnahmeorte werden nirgendwohin gesendet."
+          }
+        }
+      }
+    },
+    "The original is on a drive, not on this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Original ist auf einem Laufwerk, nicht auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "The originals stay where they are and take no space on this device. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Originale bleiben, wo sie sind, und brauchen keinen Platz auf diesem Gerät. LightCraft ändert sie nicht. Fotos mit Smart-Vorschau können bearbeitet werden, während das Laufwerk getrennt ist."
+          }
+        }
+      }
+    },
     "The server did not accept the key. It may have expired or been deleted: sign in again." : {
       "localizations" : {
         "de" : {
@@ -790,12 +1172,32 @@
         }
       }
     },
-    "These models were made by others and have their own terms. They are downloaded once, and everything then happens on this iPad." : {
+    "The system could not load its model for tapped objects, so only what stands out is found. Check the internet connection and try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Modelle sind von anderen und haben eigene Bedingungen. Sie werden einmal geladen, danach passiert alles auf diesem iPad."
+            "value" : "Das System konnte sein Modell zum Antippen von Objekten nicht laden. Deshalb wird nur gefunden, was sich deutlich abhebt. Prüfe die Internetverbindung und versuche es noch einmal."
+          }
+        }
+      }
+    },
+    "The system is loading its model for tapped objects. This is only needed once." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das System lädt sein Modell zum Antippen von Objekten. Das ist nur einmal nötig."
+          }
+        }
+      }
+    },
+    "These models were made by others and have their own terms. They are downloaded once, and everything then happens on this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Modelle sind von anderen und haben eigene Bedingungen. Sie werden einmal geladen, danach passiert alles auf diesem Gerät."
           }
         }
       }
@@ -820,12 +1222,72 @@
         }
       }
     },
+    "This copy of LightCraft was signed without the storage that sharing needs. Drag the photos into LightCraft, or import them there from Photos or Files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Kopie von LightCraft wurde ohne den Speicher signiert, den das Teilen braucht. Ziehe die Fotos in LightCraft oder importiere sie dort aus „Fotos“ oder „Dateien“."
+          }
+        }
+      }
+    },
+    "This Device and Other Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät und andere Geräte"
+          }
+        }
+      }
+    },
+    "This device can't recognize subjects, so it was estimated. Check its edge, and correct it with the brush." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kann keine Motive erkennen, daher wurde es geschätzt. Prüfe den Rand und korrigiere ihn mit dem Pinsel."
+          }
+        }
+      }
+    },
+    "This device can't recognize that: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät kann das nicht erkennen: %@"
+          }
+        }
+      }
+    },
+    "This kind of video can't be played here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Art von Video kann hier nicht abgespielt werden."
+          }
+        }
+      }
+    },
     "This library has all photos that are in Immich." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Mediathek hat alle Fotos, die in Immich sind."
+          }
+        }
+      }
+    },
+    "This model is on this device already." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Modell ist schon auf diesem Gerät."
           }
         }
       }
@@ -2922,16 +3384,6 @@
         }
       }
     },
-    "All of it happens on this iPad." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All das geschieht auf diesem iPad."
-          }
-        }
-      }
-    },
     "All of these rules" : {
       "localizations" : {
         "de" : {
@@ -2948,16 +3400,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle Fotos"
-          }
-        }
-      }
-    },
-    "All photos and edits stay here and on the server. Changes from now on stay on this iPad." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Fotos und Bearbeitungen bleiben hier und auf dem Server. Änderungen ab jetzt bleiben auf diesem iPad."
           }
         }
       }
@@ -5843,6 +6285,26 @@
         }
       }
     },
+    "Videos are AV1. iPads and iPhones with an M3, M4 or A17 Pro chip and later play them; older ones may not." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos sind AV1. iPads und iPhones mit M3, M4 oder A17 Pro und neuer spielen sie ab, ältere möglicherweise nicht."
+          }
+        }
+      }
+    },
+    "Watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusehen"
+          }
+        }
+      }
+    },
     "You can undo this for ten minutes, then the files are gone for good. Files on cards and drives are never deleted." : {
       "localizations" : {
         "de" : {
@@ -8219,16 +8681,6 @@
         }
       }
     },
-    "Frame time, memory and where pictures are calculated, for reports about slow or failing iPads." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bildzeit, Speicher und wo Bilder berechnet werden, für Berichte über langsame oder fehlerhafte iPads."
-          }
-        }
-      }
-    },
     "Free Placement" : {
       "localizations" : {
         "de" : {
@@ -9301,16 +9753,6 @@
         }
       }
     },
-    "Import photos from an Immich server of your own. Keys are kept in this iPad's Keychain, not in the library." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importiere Fotos von deinem eigenen Immich-Server. Schlüssel werden im Schlüsselbund dieses iPad aufbewahrt, nicht in der Bibliothek."
-          }
-        }
-      }
-    },
     "Import Photos from Folder" : {
       "localizations" : {
         "de" : {
@@ -9756,36 +10198,6 @@
         }
       }
     },
-    "iPadOS can't play this kind of video." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPadOS kann diese Art von Video nicht abspielen."
-          }
-        }
-      }
-    },
-    "iPadOS could not load its model for tapped objects, so only what stands out is found. Check the internet connection and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPadOS konnte sein Modell zum Antippen von Objekten nicht laden. Deshalb wird nur gefunden, was sich deutlich abhebt. Prüfe die Internetverbindung und versuche es noch einmal."
-          }
-        }
-      }
-    },
-    "iPadOS is loading its model for tapped objects. This is only needed once." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPadOS lädt sein Modell zum Antippen von Objekten. Das ist nur einmal nötig."
-          }
-        }
-      }
-    },
     "ISO" : {
       "localizations" : {
         "de" : {
@@ -9812,16 +10224,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vorzeitig beendet: %@"
-          }
-        }
-      }
-    },
-    "It is tried again by itself. The exports are kept on this iPad until then." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es wird von selbst noch einmal versucht. Bis dahin bleiben die Exporte auf diesem iPad."
           }
         }
       }
@@ -10439,16 +10841,6 @@
         }
       }
     },
-    "LightCraft can find the faces in your photos and group those that look alike. All of this happens on this iPad: no photo and no face leaves it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LightCraft kann die Gesichter in deinen Fotos finden und ähnliche gruppieren. All das geschieht auf diesem iPad: Kein Foto und kein Gesicht verlässt es."
-          }
-        }
-      }
-    },
     "LightCraft Folder in Files" : {
       "localizations" : {
         "de" : {
@@ -10671,28 +11063,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Looking at %1$lld of %2$lld photos"
-          }
-        }
-      }
-    },
-    "Looking for faces. ^[%lld photo](inflect: true) to go. This pauses when the iPad is hot or its battery is low." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Gesichter werden gesucht. Noch %lld Foto. Die Suche pausiert, wenn das iPad heiß oder die Batterie schwach ist."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Gesichter werden gesucht. Noch %lld Fotos. Die Suche pausiert, wenn das iPad heiß oder die Batterie schwach ist."
-                }
-              }
-            }
           }
         }
       }
@@ -11405,16 +11775,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modell"
-          }
-        }
-      }
-    },
-    "Models need a library on this iPad. The demo library has none." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelle brauchen eine Bibliothek auf diesem iPad. Die Demobibliothek hat keine."
           }
         }
       }
@@ -13403,16 +13763,6 @@
         }
       }
     },
-    "On This iPad" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem iPad"
-          }
-        }
-      }
-    },
     "One button in Info gives photos all favorite keywords together." : {
       "localizations" : {
         "de" : {
@@ -13489,16 +13839,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur neue"
-          }
-        }
-      }
-    },
-    "Only on this iPad" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur auf diesem iPad"
           }
         }
       }
@@ -14287,16 +14627,6 @@
         }
       }
     },
-    "Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotos werden immer zuerst auf dieses iPad importiert. Danach gehen ihre Originale im Hintergrund auf deinen Immich-Server und jede Bearbeitung hinterher, damit andere Geräte mit dieser App dasselbe zeigen."
-          }
-        }
-      }
-    },
     "Photos did not send it." : {
       "localizations" : {
         "de" : {
@@ -14419,16 +14749,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importierte Fotos bleiben in deiner Bibliothek, und auf dem Server ändert sich nichts."
-          }
-        }
-      }
-    },
-    "Photos you put into this folder, in the Files app under On My iPad › LightCraft, join the library while LightCraft is open. They stay in the folder." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotos, die du in diesen Ordner legst (App „Dateien“ ▸ „Auf meinem iPad“ ▸ „LightCraft“), kommen in die Bibliothek, während LightCraft geöffnet ist. Sie bleiben im Ordner."
           }
         }
       }
@@ -17511,6 +17831,7 @@
       }
     },
     "Set Up…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18386,16 +18707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einige Fotos konnten nicht gemessen werden:"
-          }
-        }
-      }
-    },
-    "Some photos were edited with LightCraft %@ and have settings this version does not know. Changes to them stay on this iPad until you update the app." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einige Fotos wurden mit LightCraft %@ bearbeitet und haben Einstellungen, die diese Version nicht kennt. Änderungen daran bleiben auf diesem iPad, bis du die App aktualisierst."
           }
         }
       }
@@ -19666,16 +19977,6 @@
         }
       }
     },
-    "The list of towns (3 MB, from GeoNames, CC BY 4.0) is kept on this iPad. Your photos and where they were taken are not sent anywhere." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Liste der Orte (3 MB, von GeoNames, CC BY 4.0) bleibt auf diesem iPad. Deine Fotos und ihre Aufnahmeorte werden nirgendwohin gesendet."
-          }
-        }
-      }
-    },
     "The list of what is to be sent can't be written: %@" : {
       "localizations" : {
         "de" : {
@@ -19776,16 +20077,6 @@
         }
       }
     },
-    "The original is on a drive, not on this iPad." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Original ist auf einem Laufwerk, nicht auf diesem iPad."
-          }
-        }
-      }
-    },
     "The original is only in Immich" : {
       "localizations" : {
         "de" : {
@@ -19840,16 +20131,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "The originals of ^[%1$lld photo](inflect: true) are on %2$@, which isn’t connected. Connect it to export in full size: without it, those with a smart preview are exported small and others not at all."
-          }
-        }
-      }
-    },
-    "The originals stay where they are and take no space on this iPad. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Originale bleiben, wo sie sind, und brauchen keinen Platz auf diesem iPad. LightCraft ändert sie nicht. Fotos mit Smart-Vorschau können bearbeitet werden, während das Laufwerk getrennt ist."
           }
         }
       }
@@ -20275,36 +20556,6 @@
         }
       }
     },
-    "This iPad and Other Devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses iPad und andere Geräte"
-          }
-        }
-      }
-    },
-    "This iPad can't recognize subjects, so it was estimated. Check its edge, and correct it with the brush." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses iPad kann keine Motive erkennen, daher wurde es geschätzt. Prüfe den Rand und korrigiere ihn mit dem Pinsel."
-          }
-        }
-      }
-    },
-    "This iPad can't recognize that: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses iPad kann das nicht erkennen: %@"
-          }
-        }
-      }
-    },
     "This Is %@" : {
       "localizations" : {
         "de" : {
@@ -20331,16 +20582,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das ist keine Serveradresse. Sie sieht so aus: https://photos.example.com."
-          }
-        }
-      }
-    },
-    "This model is on this iPad already." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Modell ist schon auf diesem iPad."
           }
         }
       }
@@ -21231,16 +21472,6 @@
         }
       }
     },
-    "Videos are AV1. iPads with an M3, M4 or A17 Pro chip and later play them; older ones may not." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos sind AV1. iPads mit M3, M4 oder A17 Pro und neuer spielen sie ab, ältere möglicherweise nicht."
-          }
-        }
-      }
-    },
     "View" : {
       "localizations" : {
         "de" : {
@@ -21961,12 +22192,12 @@
         }
       }
     },
-    "Your library is only on this iPad. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new." : {
+    "Your library is only on this device. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Bibliothek ist nur auf diesem iPad. Wenn du die App löschst, wird sie mit allen Fotos darin gelöscht. Eine Sicherung auf einem Laufwerk oder in „Dateien“ bewahrt deine Fotos, Bearbeitungen, Alben und Vorgaben. Die nächste kopiert nur das Neue."
+            "value" : "Deine Bibliothek ist nur auf diesem Gerät. Wenn du die App löschst, wird sie mit allen Fotos darin gelöscht. Eine Sicherung auf einem Laufwerk oder in „Dateien“ bewahrt deine Fotos, Bearbeitungen, Alben und Vorgaben. Die nächste kopiert nur das Neue."
           }
         }
       }
@@ -22077,6 +22308,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zum Einpassen zoomen"
+          }
+        }
+      }
+    },
+    "Swipe left or right for the next or previous photo. Rest a finger on the photo to see it without its edits." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische nach links oder rechts zum nächsten oder vorigen Foto. Lass einen Finger auf dem Foto ruhen, um es ohne Bearbeitung zu sehen."
+          }
+        }
+      }
+    },
+    "Masks, retouching and curves are made on an iPad or a Mac. What was done there shows here, and stays when you go on editing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masken, Retusche und Kurven entstehen auf dem iPad oder Mac. Was dort gemacht wurde, ist hier zu sehen und bleibt erhalten, wenn du weiter bearbeitest."
+          }
+        }
+      }
+    },
+    "Remote shows the photo that is open on your iPad or Mac, and controls it: swipe for the next one, rate it, move its sliders. Continue Here takes it over." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Fernbedienung zeigt das Foto, das auf deinem iPad oder Mac geöffnet ist, und steuert es: Wische zum nächsten, bewerte es, bewege seine Regler. „Hier fortfahren“ übernimmt es."
+          }
+        }
+      }
+    },
+    "Both devices need sync with the same Immich account, turned on once, and the same Wi-Fi." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Geräte brauchen das einmal eingeschaltete Synchronisieren mit demselben Immich-Konto und dasselbe WLAN."
           }
         }
       }

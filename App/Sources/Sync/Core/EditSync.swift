@@ -44,6 +44,8 @@ nonisolated struct SyncDevice: Codable, Equatable, Identifiable, Sendable {
     var time: Date
     /// The photo it has open, and where on it.
     var open: SyncPlace?
+    /// Its picture in lists.
+    var symbol: String { switch kind { case "Mac": "macbook"; case "iPhone": "iphone"; default: "ipad" } }
 }
 
 /// Which photo is open on a device, and where in it the person is.

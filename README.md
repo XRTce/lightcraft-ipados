@@ -2,17 +2,17 @@
   <img src="docs/icon.png" width="128" height="128" alt="LightCraft icon: an engraved lynx on an amber tile">
 </p>
 
-<h1 align="center">LightCraft for iPad</h1>
+<h1 align="center">LightCraft for iPad and iPhone</h1>
 
 <h3 align="center">The whole darkroom, in your hands.</h3>
 
 <p align="center">
-  A community iPad app on the engine of <a href="https://github.com/storytold/lightcraft">LightCraft</a>, the open-source photo library and raw developer.<br>
-  Import, cull, develop, mask, merge, export and print, all on the iPad.
+  A community app for iPad and iPhone on the engine of <a href="https://github.com/storytold/lightcraft">LightCraft</a>, the open-source photo library and raw developer.<br>
+  Import, cull, develop, mask, merge, export and print, all on the iPad. The essentials on the iPhone.
 </p>
 
 <p align="center">
-  <img alt="iPadOS 26 or newer" src="https://img.shields.io/badge/iPadOS-26%2B-f2a516?style=flat-square&logo=apple&logoColor=white">
+  <img alt="iPadOS and iOS 26 or newer" src="https://img.shields.io/badge/iPadOS%20%7C%20iOS-26%2B-f2a516?style=flat-square&logo=apple&logoColor=white">
   <img alt="Engine: LightCraft in Rust" src="https://img.shields.io/badge/engine-LightCraft%20in%20Rust-8a5800?style=flat-square&logo=rust&logoColor=white">
   <img alt="Interface: SwiftUI" src="https://img.shields.io/badge/interface-SwiftUI-8a5800?style=flat-square&logo=swift&logoColor=white">
   <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-8a5800?style=flat-square">
@@ -67,8 +67,19 @@ Originals are never changed.
 </tr>
 </table>
 
-It is an iPad app through and through: Apple Pencil, the menu bar with LightCraft's shortcuts, several windows, Stage Manager, Shortcuts, light and dark. In English and
+On the iPad it is an iPad app through and through: Apple Pencil, the menu bar with LightCraft's shortcuts, several windows, Stage Manager, Shortcuts, light and dark. In English and
 German.
+
+## On the iPhone
+
+<p align="center">
+  <img src="docs/iphone.png" alt="Three iPhone screens: the photo grid, the editor with the Color sliders, and the crop tool" width="720">
+</p>
+
+The same app, with an interface for one hand: browse, rate and cull; Auto, presets, crop, light, color, effects, sharpening and versions; import, export and Immich. Masks,
+retouching and the finer color tools stay on the larger screens, and what you did with them shows here too.
+
+**A remote control as well.** On one Wi-Fi the iPhone shows the photo that is open on your iPad or Mac: step on, rate it, move its sliders.
 
 ## One library, several devices
 
@@ -99,7 +110,7 @@ the signature, which lasts 7 days, on the iPad.
 
 Or take the `.ipa` from the [latest release](../../releases/latest). *LightCraft Link* for the Mac is there too.
 
-**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. Keep your originals somewhere else too.
+**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new: it comes with version 0.2 and was not used on a real iPhone yet. Keep your originals somewhere else too.
 
 ## How it is built
 
@@ -123,7 +134,7 @@ The first build compiles the whole engine and takes a while.
 [@XRTce](https://github.com/XRTce) looks after this project and supports new LightCraft versions within weeks. The routine runs by itself: every day the newest
 stable LightCraft is built and tested with the app, which moves to it when all is well; every pull request is tested the same way.
 
-Help is welcome, most of all from people with an iPad, a card reader or a camera: see [CONTRIBUTING.md](CONTRIBUTING.md). Security problems:
+Help is welcome, most of all from people with an iPad or iPhone, a card reader or a camera: see [CONTRIBUTING.md](CONTRIBUTING.md). Security problems:
 [SECURITY.md](SECURITY.md).
 
 ## Licence and thanks

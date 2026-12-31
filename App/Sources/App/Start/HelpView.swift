@@ -27,22 +27,35 @@ struct HelpView: View {
                 "Go Through Photos shows them one by one. Swipe left for the next, up to pick, down to reject. The settings change what swipes do.",
                 "Compare puts two or more photos beside each other; zooming one zooms all.",
             ])
-            topic("Editing", "slider.horizontal.3", [
-                "Drag anywhere on a slider's row. Move the finger away from the row to go finer. Double-tap a slider to reset it, and tap its number to type one.",
-                "Edits never change the original. Undo goes back as far as you like, and Versions keeps states you want to return to.",
-                "Two fingers zoom and move the photo in every tool.",
-                "Swipe left or right for the next or previous photo. Rest a finger on the photo to see it without its edits; the button above it switches them off and on.",
-                "While you paint, crop or remove, one finger belongs to the tool.",
-            ])
-            topic("Several Windows", "macwindow.on.rectangle", [
-                "File, Open Photo in New Window in the menu bar puts a photo beside the grid. All windows show the same library, and a change in one is in all.",
-                "On a connected display, the photo you are working on fills the screen.",
-            ])
+            if Device.isPhone {
+                topic("Editing", "slider.horizontal.3", [
+                    "Drag anywhere on a slider's row. Move the finger away from the row to go finer. Double-tap a slider to reset it, and tap its number to type one.",
+                    "Edits never change the original. Undo goes back as far as you like, and Versions keeps states you want to return to.",
+                    "Swipe left or right for the next or previous photo. Rest a finger on the photo to see it without its edits.",
+                    "Masks, retouching and curves are made on an iPad or a Mac. What was done there shows here, and stays when you go on editing.",
+                ])
+                topic("Remote", "av.remote", [
+                    "Remote shows the photo that is open on your iPad or Mac, and controls it: swipe for the next one, rate it, move its sliders. Continue Here takes it over.",
+                    "Both devices need sync with the same Immich account, turned on once, and the same Wi-Fi.",
+                ])
+            } else {
+                topic("Editing", "slider.horizontal.3", [
+                    "Drag anywhere on a slider's row. Move the finger away from the row to go finer. Double-tap a slider to reset it, and tap its number to type one.",
+                    "Edits never change the original. Undo goes back as far as you like, and Versions keeps states you want to return to.",
+                    "Two fingers zoom and move the photo in every tool.",
+                    "Swipe left or right for the next or previous photo. Rest a finger on the photo to see it without its edits; the button above it switches them off and on.",
+                    "While you paint, crop or remove, one finger belongs to the tool.",
+                ])
+                topic("Several Windows", "macwindow.on.rectangle", [
+                    "File, Open Photo in New Window in the menu bar puts a photo beside the grid. All windows show the same library, and a change in one is in all.",
+                    "On a connected display, the photo you are working on fills the screen.",
+                ])
+            }
             topic("Your Files", "folder", [
                 "The library is in the Files app, in the LightCraft folder. Do not rename or move anything in there by hand.",
                 "A library backup in the settings copies it to a drive and later only what is new.",
             ])
-            Section { NavigationLink("Keyboard Shortcuts") { ShortcutsView(isPushed: true) } }
+            if !Device.isPhone { Section { NavigationLink("Keyboard Shortcuts") { ShortcutsView(isPushed: true) } } }
         }
         .navigationTitle("LightCraft Help")
         .navigationBarTitleDisplayMode(.inline)

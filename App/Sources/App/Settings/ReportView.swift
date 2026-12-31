@@ -28,7 +28,7 @@ struct ReportView: View {
         let process = ProcessInfo.processInfo
         let state = switch process.thermalState { case .nominal: "nominal"; case .fair: "fair"; case .serious: "serious"; default: "critical" }
         return """
-            LightCraft for iPad \(Bundle.main.version)
+            LightCraft for \(Device.kind) \(Bundle.main.version)
             \(model), \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)
             memory: \(Memory.used / 1_048_576) MB used, \(os_proc_available_memory() / 1_048_576) MB left, \(process.physicalMemory / 1_048_576) MB in all
             renderer: \(renderer)

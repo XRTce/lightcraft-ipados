@@ -123,7 +123,7 @@ extension SyncModel {
             guard let path = files[id] else { continue }
             guard let asset = photos[id]?.asset else { keep(String(localized: "Immich no longer has the same file.")); continue }
             let file = URL(filePath: path)
-            guard file.standardizedFileURL.path(percentEncoded: false).hasPrefix(home) else { keep(String(localized: "The original is on a drive, not on this iPad.")); continue }
+            guard file.standardizedFileURL.path(percentEncoded: false).hasPrefix(home) else { keep(String(localized: "The original is on a drive, not on this device.")); continue }
             guard ready.contains(id) else { keep(String(localized: "No smart preview could be made.")); continue }
             guard let sum = try? await Task.detached(priority: .utility, operation: { try file.sha1() }).value else { keep(String(localized: "The original can't be read.")); continue }
             guard let there = try await immich.known([("photo", sum)])["photo"], !there.isTrashed, there.id == asset else {

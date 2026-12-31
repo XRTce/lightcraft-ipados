@@ -102,6 +102,7 @@ private struct WindowModifier: ViewModifier {
             }
             .background { if router.culling == nil { SecondKeys(router: router) } }
             .background { WindowReader(router: router, library: library) }
+            .background { RemoteHost(router: router) }
             .environment(router)
             .focusedSceneValue(\.router, router)
             .onAppear {

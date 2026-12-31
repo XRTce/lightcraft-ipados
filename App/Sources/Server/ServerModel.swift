@@ -98,7 +98,7 @@ final class ServerModel {
     func makeKey(_ signIn: ImmichSignIn, _ session: ImmichSignIn.Session, for address: String, name: String, mayReplace: Bool) async throws -> ImmichSignIn.Made {
         var made = UserDefaults.standard.dictionary(forKey: Self.made) as? [String: String] ?? [:]
         let rights = Immich.rights + (mayReplace ? [Immich.rightToReplace] : [])
-        let new = try await signIn.makeKey(session, name: ImmichSignIn.name("LightCraft iPad, sync and export"), rights: rights, replacing: made[address]) { key in
+        let new = try await signIn.makeKey(session, name: ImmichSignIn.name("LightCraft \(Device.kind), sync and export"), rights: rights, replacing: made[address]) { key in
             try await self.add(address: address, name: name, key: key, reachedAt: signIn.server.address.absoluteString)
         }
         made[address] = new.id

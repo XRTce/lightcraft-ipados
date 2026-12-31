@@ -70,6 +70,9 @@ struct SyncView: View {
                 }
                 Section {
                     Toggle("Live Preview Nearby", isOn: $sync.settings.isLinked)
+                    if sync.settings.isLinked {
+                        Toggle("Remote Control", isOn: Binding { sync.settings.isControllable ?? true } set: { sync.settings.isControllable = $0 }).accessibilityIdentifier("sync-controllable")
+                    }
                     LabeledContent("Name") { TextField("Name", text: $name).multilineTextAlignment(.trailing).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name") }
                     ForEach(sync.devices) { device in
                         LabeledContent {
@@ -79,7 +82,7 @@ struct SyncView: View {
                                 Text("Last seen \(device.time.formatted(.relative(presentation: .named)))").foregroundStyle(Design.quiet)
                             }
                         } label: {
-                            Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad")
+                            Label(device.name, systemImage: device.symbol)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("sync-device")
@@ -89,7 +92,7 @@ struct SyncView: View {
                             .font(.footnote).accessibilityIdentifier("sync-none-near")
                     }
                 } header: {
-                    Text("This iPad and Other Devices").foregroundStyle(Design.quiet)
+                    Text("This Device and Other Devices").foregroundStyle(Design.quiet)
                 } footer: {
                     Text("The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and does not go through the server. Immich is still needed: the devices find each other there.").foregroundStyle(Design.quiet)
                 }
@@ -98,7 +101,7 @@ struct SyncView: View {
                         .confirmationDialog("Turn Off Sync?", isPresented: $turningOff, titleVisibility: .visible) {
                             Button("Turn Off") { sync.turnOff() }
                         } message: {
-                            Text("All photos and edits stay here and on the server. Changes from now on stay on this iPad.")
+                            Text("All photos and edits stay here and on the server. Changes from now on stay on this device.")
                         }
                 } footer: {
                     Text("Immich alone is no backup: edits lie in its database, originals in its folders, and both need to be backed up. Keep the library's own backup too.").foregroundStyle(Design.quiet)
@@ -119,7 +122,7 @@ struct SyncView: View {
                     }
                     Button("Sign In to Immich…", systemImage: "person.badge.key") { adding = true }.accessibilityIdentifier("sync-sign-in")
                 } footer: {
-                    Text("Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
+                    Text("Photos are always imported to this device first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
                 }
             }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").accessibilityIdentifier("sync-problem") }
@@ -140,7 +143,7 @@ struct SyncView: View {
         let atRisk = sync.atRisk
         if !atRisk.isEmpty {
             VStack(alignment: .leading) {
-                Label(counted("^[\(atRisk.count) original](inflect: true) not on this iPad, and in Immich's trash or deleted there"), systemImage: "exclamationmark.triangle.fill")
+                Label(counted("^[\(atRisk.count) original](inflect: true) not on this device, and in Immich's trash or deleted there"), systemImage: "exclamationmark.triangle.fill")
                 Text("Immich empties its trash after a while. Download them now, or put them back in Immich.").font(.footnote)
                 Button("Download the Originals") { Task { await library.report { try await sync.bringBack(atRisk) } } }.buttonStyle(.borderless).frame(minHeight: Design.row)
             }
@@ -173,7 +176,7 @@ struct SyncView: View {
             }
         }
         if let version = sync.needsUpdate {
-            Label("Some photos were edited with LightCraft \(version) and have settings this version does not know. Changes to them stay on this iPad until you update the app.", systemImage: "arrow.down.app").font(.footnote)
+            Label("Some photos were edited with LightCraft \(version) and have settings this version does not know. Changes to them stay on this device until you update the app.", systemImage: "arrow.down.app").font(.footnote)
         }
         if !sync.missingRights.isEmpty { Label("The API key lacks: \(sync.missingRights.joined(separator: ", "))", systemImage: "key").font(.footnote) }
     }
@@ -284,17 +287,17 @@ nonisolated enum SyncText {
         case .failed: String(localized: "Could not be sent")
         case .trashed: String(localized: "In Immich's trash")
         case .gone: String(localized: "No longer in Immich")
-        case .left, nil: String(localized: "Only on this iPad")
+        case .left, nil: String(localized: "Only on this device")
         }
     }
 
-    static func symbol(_ state: SyncedPhoto.State?) -> String {
+    @MainActor static func symbol(_ state: SyncedPhoto.State?) -> String {
         switch state {
         case .waiting, .sending: "arrow.up.circle"
         case .there: "checkmark.icloud"
         case .failed: "exclamationmark.icloud"
         case .trashed, .gone: "xmark.icloud"
-        case .left, nil: "ipad"
+        case .left, nil: Device.isPhone ? "iphone" : "ipad"
         }
     }
 }

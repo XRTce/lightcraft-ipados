@@ -32,7 +32,7 @@ struct ServersView: View {
                 }
                 Button("Sign In to Immich…", systemImage: "person.badge.key") { adding = true }.accessibilityIdentifier("server-add")
             } footer: {
-                Text("Import photos from an Immich server of your own. Keys are kept in this iPad's Keychain, not in the library.").foregroundStyle(Design.quiet)
+                Text("Import photos from an Immich server of your own. Keys are kept in this device's Keychain, not in the library.").foregroundStyle(Design.quiet)
             }
         }
         .navigationTitle("Photo Servers")
