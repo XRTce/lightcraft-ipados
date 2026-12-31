@@ -14,7 +14,7 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
    the other one is kept as a version, "Edited on …".
 4. *Export › Immich* puts finished pictures into a new or existing album. They wait in the *Outbox* until the server has them.
 5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
-   devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose symbol is then filled.
+   devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
 
 **Immich is no backup by itself.** Edits lie in its database, originals in its folders; both need backing up.
 

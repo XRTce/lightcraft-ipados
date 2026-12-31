@@ -31,14 +31,12 @@ struct LinkApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra(title, systemImage: symbol) { LinkMenu(model: model) }
+        MenuBarExtra { LinkMenu(model: model) } label: { Image(nsImage: symbol.image).accessibilityLabel(title) }
         Settings { LinkSettings(model: model) }
     }
 
-    /// The symbol is filled while another device is connected.
-    private var symbol: String {
-        model.problem != nil ? "exclamationmark.arrow.triangle.2.circlepath" : model.connected.isEmpty ? "arrow.triangle.2.circlepath" : "arrow.triangle.2.circlepath.circle.fill"
-    }
+    /// The lynx is filled while another device is connected.
+    private var symbol: LinkSymbol { model.problem != nil ? .trouble : model.connected.isEmpty ? .alone : .connected }
     private var title: String {
         model.connected.isEmpty ? "LightCraft Link" : String(localized: "LightCraft Link, connected to \(model.connected.map(\.name).formatted(.list(type: .and)))")
     }
