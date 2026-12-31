@@ -79,7 +79,8 @@ private struct LinkMenu: View {
             Button("Continue on \(device.name)") { model.handOver(to: device.id) }.disabled(!model.canHandOver)
         }
         Divider()
-        Toggle("Show Live What the iPad Edits", isOn: $model.settings.follows)
+        Toggle("Show Live What Other Devices Edit", isOn: $model.settings.follows)
+        Toggle("Remote Control by the iPhone", isOn: Binding { model.settings.isControllable ?? true } set: { model.settings.isControllable = $0 })
         Toggle("Get All Photos from Immich", isOn: $model.settings.getsAll)
         if !model.missing.isEmpty { Text("\(model.missing.count) photos are only in Immich") }
         Divider()
