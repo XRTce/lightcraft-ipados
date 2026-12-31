@@ -26,8 +26,6 @@ private struct OutputModifier: ViewModifier {
     @State private var linking: Outbox.Parcel?
 
     func body(content: Content) -> some View {
-        @Bindable var exporter = exporter
-        @Bindable var merger = merger
         content
             .safeAreaInset(edge: .bottom) { running }
             .sheet(item: $router.output) { sheet in
@@ -39,35 +37,10 @@ private struct OutputModifier: ViewModifier {
                 }
             }
             .fullScreenCover(item: $router.slideshow) { SlideshowView(photos: $0.photos) }
-            .background {
-                // (a view of its own: one view presents one sheet)
-                Color.clear
-                    .sheet(item: $exporter.shared) { shared in ShareSheet(files: shared.files).onDisappear { Staging.remove(shared.folder) } }
-                    .alert("Export", isPresented: Binding { exporter.report != nil } set: { if !$0 { exporter.report = nil } }, presenting: exporter.report) { _ in
-                        Button("OK") {}
-                    } message: {
-                        Text($0.message)
-                    }
-            }
-            .background {
-                Color.clear
-                    .sheet(item: $linking) { LinkForm(parcel: $0) }
-                    .alert("Sent to Immich", isPresented: Binding { sync.outbox.arrived != nil && router.isKey } set: { if !$0 { sync.outbox.arrived = nil } }, presenting: sync.outbox.arrived) { parcel in
-                        if parcel.target.albumID != nil { Button("Copy Link…") { linking = parcel } }
-                        Button("OK") {}
-                    } message: { parcel in
-                        Text(([parcel.target.album.isEmpty ? counted("^[\(parcel.total) photo](inflect: true)") : counted("^[\(parcel.total) photo](inflect: true) in “\(parcel.target.album)”")] + parcel.notes).joined(separator: "\n"))
-                    }
-            }
-            .background {
-                Color.clear
-                    .alert("Merge", isPresented: Binding { merger.outcome != nil } set: { if !$0 { merger.outcome = nil } }, presenting: merger.outcome) { outcome in
-                        if let photo = outcome.photos.first { Button("Open") { router.edit(photo) } }
-                        Button("OK") {}
-                    } message: {
-                        Text($0.message)
-                    }
-            }
+            // (views of their own: one view presents one sheet)
+            .background { exports }
+            .background { sent }
+            .background { merges }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
                 guard BackgroundWork.running > 0 else { return }
                 BackgroundWork.isWithoutGPU = true
@@ -77,6 +50,47 @@ private struct OutputModifier: ViewModifier {
                 guard BackgroundWork.isWithoutGPU else { return }
                 BackgroundWork.isWithoutGPU = false
                 library.run(.gpu(true))
+            }
+    }
+
+    private var exports: some View {
+        @Bindable var exporter = exporter
+        let isShown = Binding { exporter.report != nil } set: { if !$0 { exporter.report = nil } }
+        return Color.clear
+            .sheet(item: $exporter.shared) { shared in ShareSheet(files: shared.files).onDisappear { Staging.remove(shared.folder) } }
+            .alert("Export", isPresented: isShown, presenting: exporter.report) { _ in
+                Button("OK") {}
+            } message: {
+                Text($0.message)
+            }
+    }
+
+    private var sent: some View {
+        let isShown = Binding { sync.outbox.arrived != nil && router.isKey } set: { if !$0 { sync.outbox.arrived = nil } }
+        return Color.clear
+            .sheet(item: $linking) { LinkForm(parcel: $0) }
+            .alert("Sent to Immich", isPresented: isShown, presenting: sync.outbox.arrived) { parcel in
+                if parcel.target.albumID != nil { Button("Copy Link…") { linking = parcel } }
+                Button("OK") {}
+            } message: { parcel in
+                Text(told(parcel))
+            }
+    }
+
+    private func told(_ parcel: Outbox.Parcel) -> String {
+        let album = parcel.target.album
+        let photos = album.isEmpty ? counted("^[\(parcel.total) photo](inflect: true)") : counted("^[\(parcel.total) photo](inflect: true) in “\(album)”")
+        return ([photos] + parcel.notes).joined(separator: "\n")
+    }
+
+    private var merges: some View {
+        let isShown = Binding { merger.outcome != nil } set: { if !$0 { merger.outcome = nil } }
+        return Color.clear
+            .alert("Merge", isPresented: isShown, presenting: merger.outcome) { outcome in
+                if let photo = outcome.photos.first { Button("Open") { router.edit(photo) } }
+                Button("OK") {}
+            } message: {
+                Text($0.message)
             }
     }
 

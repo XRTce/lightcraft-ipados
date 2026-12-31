@@ -357,7 +357,7 @@ private struct CullHint: View {
             Image(systemName: symbol).frame(width: 32)
             Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(Design.quiet)
+            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(.primary)
         }
     }
 }
