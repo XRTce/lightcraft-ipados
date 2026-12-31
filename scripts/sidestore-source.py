@@ -31,6 +31,6 @@ print(json.dumps({
             "size": os.path.getsize(ipa),
             "minOSVersion": "26.0",
         }],
-        "appPermissions": {"entitlements": [], "privacy": privacy},
+        "appPermissions": {"entitlements": ["com.apple.security.application-groups"], "privacy": privacy},
     }],
 }, indent=2))

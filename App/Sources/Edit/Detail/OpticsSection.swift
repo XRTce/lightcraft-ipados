@@ -111,13 +111,12 @@ private struct LensChooser: View {
     }
 }
 
-/// AI Defringe, which needs a model of the person's own.
+/// AI Defringe. Its model comes with the app.
 private struct DefringeView: View {
     let editor: EditorModel
     let develop: Develop
     let isOn: Bool
     @State private var status: Status?
-    @State private var isRemoving = false
     private var library: LibraryModel { editor.library }
 
     private nonisolated struct Status: Decodable, Equatable, Sendable {
@@ -133,27 +132,11 @@ private struct DefringeView: View {
             Toggle("AI Defringe", isOn: Binding { isOn } set: { library.run(.defringe(develop.photo, on: $0)) })
                 .font(.subheadline).frame(minHeight: Design.row)
                 .disabled(!isOn && status?.hasModel != true)
-            if let status, !status.hasModel {
-                Text("AI Defringe needs a model file (ONNX), which this app does not come with.").font(.footnote).foregroundStyle(Design.quiet)
-                InstallModelButton(inspect: Call.inspectDefringeModel, install: Call.installDefringeModel) { await load() }.font(.subheadline).frame(minHeight: Design.row)
-            }
+            if !isOn { Text("Takes purple and green rims off branches, hair and bright edges.").font(.footnote).foregroundStyle(Design.quiet) }
             ForEach(develop.controls(.optics, .defringe).filter { isOn || $0.id != "optics.aiDefringe" }, id: \.id) {
                 ControlSlider(editor: editor, control: $0, title: $0.id == "optics.aiDefringe" ? String(localized: "AI Defringe Amount") : nil)
             }
             if isOn { progress }
-            if status?.hasModel == true {
-                Button("Remove AI Defringe Model…", role: .destructive) { isRemoving = true }.font(.subheadline).frame(minHeight: Design.row)
-            }
-        }
-        .confirmationDialog("Remove the AI Defringe Model?", isPresented: $isRemoving, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
-                Task {
-                    await library.run(.removeDefringeModel).value
-                    await load()
-                }
-            }
-        } message: {
-            Text("Photos that use it are shown without AI Defringe until a model is installed again.")
         }
         .task(id: [develop.photo, isOn ? 1 : 0]) {
             repeat {

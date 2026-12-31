@@ -4,12 +4,142 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ · %@ from %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ von %3$@"
+          }
+        }
+      }
+    },
+    "A trained model for AI Denoise. It tells noise from fine detail in raw photos taken at high ISO, which the built-in method can't as well." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein trainiertes Modell für das KI-Entrauschen. Es unterscheidet Rauschen und feine Details in Raw-Fotos mit hohem ISO-Wert besser als das eingebaute Verfahren."
+          }
+        }
+      }
+    },
+    "Accept and Get · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annehmen und laden · %@"
+          }
+        }
+      }
+    },
+    "AI Defringe: Another Model" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Farbsaumentfernung: anderes Modell"
+          }
+        }
+      }
+    },
+    "AI Denoise, Built In" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Entrauschen, eingebaut"
+          }
+        }
+      }
+    },
+    "AI Features" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Funktionen"
+          }
+        }
+      }
+    },
+    "All of it happens on this iPad: no photo leaves it, and it works without a network." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles passiert auf diesem iPad: Kein Foto verlässt es, und es geht ohne Netz."
+          }
+        }
+      }
+    },
+    "Before the Download" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor dem Download"
+          }
+        }
+      }
+    },
+    "Better with a Download" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einem Download noch besser"
+          }
+        }
+      }
+    },
+    "Choose Another Model…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderes Modell wählen…"
+          }
+        }
+      }
+    },
+    "Cleans raw photos without any download. The download above keeps more fine detail when there is much noise. Edit › Detail." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinigt Raw-Fotos ohne Download. Der Download oben erhält bei starkem Rauschen mehr feine Details. Bearbeiten › Detail."
+          }
+        }
+      }
+    },
     "Create the key in Immich under Account Settings, API Keys." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erstelle den Schlüssel in Immich unter „Kontoeinstellungen“, „API-Schlüssel“."
+          }
+        }
+      }
+    },
+    "Denoising: Storage and Models" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrauschen: Speicher und Modelle"
+          }
+        }
+      }
+    },
+    "Detail in Low Light" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details bei wenig Licht"
           }
         }
       }
@@ -44,12 +174,52 @@
         }
       }
     },
+    "Finds the faces in your photos and groups those that look alike. Name a person once, and LightCraft suggests the name from then on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Findet die Gesichter in deinen Fotos und gruppiert ähnliche. Benenne eine Person einmal, dann schlägt LightCraft den Namen künftig vor."
+          }
+        }
+      }
+    },
+    "For ONNX files made for LightCraft’s AI Defringe. Photos that use AI Defringe are corrected again with the other model." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für ONNX-Dateien, die für LightCrafts KI-Farbsaumentfernung gemacht sind. Fotos, die die Funktion nutzen, werden mit dem anderen Modell neu korrigiert."
+          }
+        }
+      }
+    },
     "From Another Device" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Von einem anderen Gerät"
+          }
+        }
+      }
+    },
+    "Get Everything · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles laden · %@"
+          }
+        }
+      }
+    },
+    "Get · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laden · %@"
           }
         }
       }
@@ -74,6 +244,26 @@
         }
       }
     },
+    "Masks That Find Things" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masken, die von selbst finden"
+          }
+        }
+      }
+    },
+    "Much noise? A trained model keeps more fine detail." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viel Rauschen? Ein trainiertes Modell erhält mehr feine Details."
+          }
+        }
+      }
+    },
     "No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account." : {
       "localizations" : {
         "de" : {
@@ -94,6 +284,26 @@
         }
       }
     },
+    "Not Available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verfügbar"
+          }
+        }
+      }
+    },
+    "Nothing here has to be set up. It is for people who bring models of their own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier muss nichts eingerichtet werden. Es ist für alle, die eigene Modelle mitbringen."
+          }
+        }
+      }
+    },
     "Other Devices" : {
       "localizations" : {
         "de" : {
@@ -104,12 +314,52 @@
         }
       }
     },
+    "Paint over something, and the photo closes behind it. Edit › Remove." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übermale etwas, und das Foto schließt sich dahinter. Bearbeiten › Entfernen."
+          }
+        }
+      }
+    },
     "Password" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passwort"
+          }
+        }
+      }
+    },
+    "Ready to Use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sofort bereit"
+          }
+        }
+      }
+    },
+    "Select people, the subject, the background, or tap an object. Edit › Masks." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählt Personen, das Motiv, den Hintergrund oder das Objekt, auf das du tippst. Bearbeiten › Masken."
+          }
+        }
+      }
+    },
+    "Set this up in Settings › AI Features or in People." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte das unter Einstellungen › KI-Funktionen oder in Personen ein."
           }
         }
       }
@@ -164,6 +414,26 @@
         }
       }
     },
+    "Takes purple and green rims off branches, hair and bright edges." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimmt violette und grüne Ränder von Ästen, Haaren und hellen Kanten."
+          }
+        }
+      }
+    },
+    "Takes purple and green rims off branches, hair and bright edges. Edit › Optics." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimmt violette und grüne Ränder von Ästen, Haaren und hellen Kanten. Bearbeiten › Optik."
+          }
+        }
+      }
+    },
     "The answer does not belong to this sign-in. Try again." : {
       "localizations" : {
         "de" : {
@@ -214,6 +484,16 @@
         }
       }
     },
+    "These models were made by others and have their own terms. They are downloaded once, and everything then happens on this iPad." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Modelle sind von anderen und haben eigene Bedingungen. Sie werden einmal geladen, danach passiert alles auf diesem iPad."
+          }
+        }
+      }
+    },
     "This address is not encrypted: what you sign in with and the photos can be read by others on the network." : {
       "localizations" : {
         "de" : {
@@ -240,6 +520,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Server bietet keine Anmeldung, die hier funktioniert. Erstelle auf dem Server einen Schlüssel und gib ihn selbst ein."
+          }
+        }
+      }
+    },
+    "Use the Built-In Model Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder das eingebaute Modell verwenden"
           }
         }
       }
@@ -2146,16 +2436,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stärke der KI-Farbsaumentfernung"
-          }
-        }
-      }
-    },
-    "AI Defringe needs a model file (ONNX), which this app does not come with." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die KI-Farbsaumentfernung braucht eine Modelldatei (ONNX), die nicht zur App gehört."
           }
         }
       }
@@ -13818,16 +14098,6 @@
         }
       }
     },
-    "Photos that use it are shown without AI Defringe until a model is installed again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotos, die es verwenden, werden ohne KI-Farbsaumentfernung gezeigt, bis wieder ein Modell installiert ist."
-          }
-        }
-      }
-    },
     "Photos that use it keep their look." : {
       "localizations" : {
         "de" : {
@@ -15271,16 +15541,6 @@
         }
       }
     },
-    "Remove AI Defringe Model…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell zur KI-Farbsaumentfernung entfernen…"
-          }
-        }
-      }
-    },
     "Remove All" : {
       "localizations" : {
         "de" : {
@@ -15497,16 +15757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ort entfernen"
-          }
-        }
-      }
-    },
-    "Remove the AI Defringe Model?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell zur KI-Farbsaumentfernung entfernen?"
           }
         }
       }
@@ -16951,16 +17201,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Set this up in People, where the models and their terms are shown." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Richte dies in „Personen“ ein. Dort stehen die Modelle und ihre Bedingungen."
           }
         }
       }

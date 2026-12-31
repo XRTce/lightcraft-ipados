@@ -14,6 +14,8 @@ struct FaceSetup: View {
             if let download = people.downloads.first(where: { $0.state == "running" }) {
                 ProgressView(value: download.total.map { min(1, Double(download.bytes ?? 0) / Double(max($0, 1))) }) { Text("Downloading…") }
                 Button("Stop") { people.cancelDownload() }
+            } else if case .getting = library.features.state(.people) {
+                GetFeature(feature: .people)
             } else if models.models.contains(where: { !$0.isDetector && $0.installed && $0.selected }), models.models.contains(where: { $0.isDetector && $0.installed }) {
                 Button("Turn On") {
                     Task {
@@ -23,12 +25,15 @@ struct FaceSetup: View {
                 }
                 .buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent)
             } else {
-                Button("Set Up…") { choosing = true }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).accessibilityIdentifier("faces-setup")
+                GetFeature(feature: .people)
+                Button("Choose Another Model…") { choosing = true }.font(.subheadline).accessibilityIdentifier("faces-setup")
             }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 16))
+        .task { await library.features.refresh() }
+        .onChange(of: library.features.finished) { Task { await people.refresh() } }
         .sheet(isPresented: $choosing) { FaceModelTerms(models: models).environment(people) }
     }
 }

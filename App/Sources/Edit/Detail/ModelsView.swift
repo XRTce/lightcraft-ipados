@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 /// The denoise models: download, install from Files, remove, and which one new photos use.
 struct DenoiseModelsView: View {
+    /// Inside a page that has a navigation bar already.
+    var isPushed = false
     @State private var models: [ModelTerms] = []
     @State private var downloads: [ModelDownload] = []
     @State private var accepting: ModelTerms?
@@ -22,7 +24,11 @@ struct DenoiseModelsView: View {
     @State private var hasLibraryFolder = true
 
     var body: some View {
-        NavigationStack {
+        Group { if isPushed { page } else { NavigationStack { page } } }
+            .task { await watch() }
+    }
+
+    private var page: some View {
             List {
                 Section {
                     ForEach(models) { row($0) }
@@ -39,7 +45,7 @@ struct DenoiseModelsView: View {
             }
             .navigationTitle("Denoise Models")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { if !isPushed { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
             .sheet(item: $accepting) { model in
                 TermsView(model: model, action: "Accept and Download") { change(.downloadDenoiseModel(model.id)) }
             }
@@ -48,8 +54,6 @@ struct DenoiseModelsView: View {
             } message: {
                 Text("Photos already denoised with it stay as they are until the cache is emptied.")
             }
-        }
-        .task { await watch() }
     }
 
     private var pictures: some View {

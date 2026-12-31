@@ -1,0 +1,19 @@
+# A tool of its own: it never goes into the app. See README.md.
+[workspace]
+
+[package]
+name = "defringe-model"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lightcraft-denoise = { path = "../../engine/crates/denoise", features = ["runtime"] }
+lightcraft-scenes = { path = "../../engine/crates/scenes" }
+half = "2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+rayon = "1"
+
+[profile.dev]
+opt-level = 3

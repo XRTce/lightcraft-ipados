@@ -65,11 +65,6 @@ nonisolated struct SavedFolder: Codable, Identifiable, Hashable, Sendable {
 }
 
 /// An error that is told to the person as it is.
-nonisolated struct Problem: LocalizedError, Equatable, Sendable {
-    let errorDescription: String?
-    init(_ text: String) { errorDescription = text }
-}
-
 nonisolated extension URL {
     /// What can be written to the volume this is on; `nil` when it does not say.
     var freeSpace: UInt64? {

@@ -29,6 +29,8 @@ final class LibraryModel {
     private(set) var isAutoSyncing = false
     /// The presets that are in each photo since the app was opened, the last one on top.
     var presets: [UInt64: [AppliedPreset]] = [:]
+    /// AI features and their models.
+    @ObservationIgnored private(set) lazy var features = AIFeatures(library: self)
     /// Counts up when presets, albums or HDR brackets came from another device.
     var shelfTaken = 0
     /// Counts the photo drags that are over, wherever they were let go.
@@ -83,6 +85,7 @@ final class LibraryModel {
         following = Task {
             do {
                 engine = try await Engine.open(folder)
+                Task { await features.installDefringe() }
                 await follow()
             } catch {
                 openFailure = error

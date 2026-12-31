@@ -5,6 +5,8 @@
 - Unplug a camera during an import, take new pictures while it is connected
 - Install a newer build over an older one: are photos and edits still there?
 - Back up to a USB-C drive, delete the app, install it, restore
+- Share 100 raws from Photos and from Files (needs a signing tool that gives the share window its storage)
+- AI Defringe on photos with real fringes: too much, too little?
 - Export 50 raws to an SSD and lock the iPad
 - Exposure on a 45 MP raw: does the picture follow the finger?
 - AI denoise on ten 45 MP raws in a row: time and heat (single photos work)
@@ -18,8 +20,6 @@
 
 - Accessibility: go from import to export with VoiceOver. Xcode's audit still reports the system's own bar buttons (they do not grow with the text size), and
   text over glass and photos that measures 4.5 to 1 or more
-- A share extension that takes 100 large raws without loading them. It needs storage shared between app and extension, which builds signed with a free account
-  may not get. Until then: *Import*, or select the files in Files and open them in LightCraft
 - Live Photos come in without their video
 - Masks from a description, as on the desktop (needs a model of about 3.4 GB)
 

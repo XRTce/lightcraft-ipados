@@ -46,9 +46,18 @@ private struct DenoiseView: View {
                 ControlList(editor: editor, develop: develop, section: .detail, part: .denoise)
                 method
                 progress
+                if applies == true, library.features.state(.denoise) != .ready, library.features.state(.denoise) != .unknown {
+                    VStack(alignment: .leading, spacing: 8) {
+                        note("Much noise? A trained model keeps more fine detail.")
+                        GetFeature(feature: .denoise, photo: develop.photo).controlSize(.small)
+                    }
+                    .padding(.vertical, 6)
+                }
             }
         }
         .task(id: [develop.photo, isOn ? 1 : 0]) { await watch() }
+        .task(id: isOn) { if isOn { await library.features.refresh() } }
+        .onChange(of: library.features.finished) { Task { methods = await library.ask(.denoiseMethods(develop.photo)) } }
         .sheet(isPresented: $showsModels, onDismiss: { Task { methods = await library.ask(.denoiseMethods(develop.photo)) } }) {
             DenoiseModelsView()
         }

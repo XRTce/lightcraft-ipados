@@ -10,4 +10,8 @@ xcodebuild build -project App/LightCraftPad.xcodeproj -scheme LightCraftPad -con
 rm -rf build/ipa build/LightCraftPad-unsigned.ipa
 mkdir -p build/ipa/Payload
 cp -R build/DerivedData/Build/Products/Release-iphoneos/LightCraftPad.app build/ipa/Payload/
+# Not signed by anyone, but the signing tools read here which rights the app and its share window need.
+for part in PlugIns/LightCraftShare.appex ""; do
+  codesign --force --sign - --entitlements App/LightCraftPad.entitlements "build/ipa/Payload/LightCraftPad.app/$part"
+done
 (cd build/ipa && zip -qry ../LightCraftPad-unsigned.ipa Payload)

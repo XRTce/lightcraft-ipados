@@ -219,6 +219,16 @@ final class ImportModel {
         }
     }
 
+    /// Offer what was shared from other apps.
+    func takeShared(from inbox: ShareInbox) {
+        let count = inbox.ready().count
+        guard count > 0, !isBusy else { return }
+        gather(from: "Share", total: count) { folder, _ in
+            try inbox.empty(into: folder)
+            return []
+        }
+    }
+
     /// Show `candidates`, which begin with those shown before. New ones are chosen; what the person chose or left stays so.
     private func offer(_ candidates: [Candidate]) {
         let before = shots

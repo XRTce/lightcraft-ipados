@@ -1,0 +1,116 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld"
+          }
+        }
+      }
+    },
+    "A file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Datei"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        }
+      }
+    },
+    "Keep this open until all have arrived." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass das Fenster offen, bis alle angekommen sind."
+          }
+        }
+      }
+    },
+    "Nothing Arrived" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts angekommen"
+          }
+        }
+      }
+    },
+    "Open LightCraft to choose what to import." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne LightCraft und wähle dort, was importiert wird."
+          }
+        }
+      }
+    },
+    "The other app did not send it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die andere App hat es nicht gesendet."
+          }
+        }
+      }
+    },
+    "This copy of LightCraft was signed without the storage that sharing needs. Drag the photos into LightCraft, or import them there from Photos or Files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Kopie von LightCraft wurde ohne den Speicher signiert, den das Teilen braucht. Zieh die Fotos in LightCraft oder importiere sie dort aus Fotos oder Dateien."
+          }
+        }
+      }
+    },
+    "This is not a photo." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist kein Foto."
+          }
+        }
+      }
+    },
+    "^[%lld File](inflect: true) Ready" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "^[%lld Datei](inflect: true) bereit"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

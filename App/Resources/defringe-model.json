@@ -1,0 +1,11 @@
+{
+  "id": "lightcraft-ipados-defringe",
+  "name": "Fringes",
+  "version": "1",
+  "licence": "MIT OR Apache-2.0",
+  "file": "defringe.onnx",
+  "sha256": "3fc33f7db4762a258b6d064e0804b05279e65efc57e9efe444e1a0eab7f45a0f",
+  "contract": "lightcraftDefringe1",
+  "notice": "Made for this app from generated pictures only (tools/defringe).",
+  "url": "https://github.com/XRTce/lightcraft-ipados/tree/main/tools/defringe"
+}

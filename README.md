@@ -42,7 +42,8 @@ The first build compiles the whole engine and takes a while.
 
 ## Who maintains this
 
-Nobody in particular, and that is meant honestly: there is no promise of support. The routine runs by itself, people do the rest.
+[@XRTce](https://github.com/XRTce), with reasonable effort: support for a new LightCraft comes within weeks, not months. It is a free-time project, so an
+answer can take a few days. The routine runs by itself.
 
 | By itself | By people |
 |---|---|

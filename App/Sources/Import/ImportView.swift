@@ -64,6 +64,12 @@ private struct ImportModifier: ViewModifier {
                 }
             }
             .onOpenURL { url in if url.isFileURL { importer.received(url) } }
+            // (what was shared waits while another import is going on)
+            .task(id: phase == .active && library.engine != nil && !importer.isBusy) {
+                guard phase == .active, library.engine != nil, let inbox = ShareInbox.shared else { return }
+                inbox.removeAbandoned()
+                for await _ in inbox.changes() { importer.takeShared(from: inbox) }
+            }
             #if DEBUG
             .modifier(TestSources())
             #endif

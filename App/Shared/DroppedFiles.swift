@@ -29,6 +29,7 @@ enum DroppedFiles {
         guard let type = types.lazy.compactMap({ wanted in offered.first { $0.conforms(to: wanted) } }).first else {
             throw Problem(String(localized: "This is not a photo."))
         }
+        let name = await originalName(of: provider)
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             // The file is gone, or closed, when the handler returns.
             let take: @Sendable (URL?, (any Error)?) -> Void = { url, error in
@@ -36,7 +37,7 @@ enum DroppedFiles {
                     guard let url else { throw error ?? Problem(String(localized: "The other app did not send it.")) }
                     let opened = url.startAccessingSecurityScopedResource()
                     defer { if opened { url.stopAccessingSecurityScopedResource() } }
-                    try FileManager.default.copyItem(at: url, to: folder.appending(path: url.lastPathComponent))
+                    try FileManager.default.copyItem(at: url, to: folder.appending(path: name ?? url.lastPathComponent))
                 })
             }
             if type.conforms(to: .folder) {
@@ -44,6 +45,14 @@ enum DroppedFiles {
             } else {
                 _ = provider.loadFileRepresentation(forTypeIdentifier: type.identifier, completionHandler: take)
             }
+        }
+    }
+
+    /// What the file is called where it comes from. An app that suggests no name gives us copies called "Panasonic raw 2 image.rw2".
+    private static func originalName(of provider: NSItemProvider) async -> String? {
+        guard provider.suggestedName == nil, provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) else { return nil }
+        return await withCheckedContinuation { done in
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in done.resume(returning: url.flatMap { $0.isFileURL ? $0.lastPathComponent : nil }) }
         }
     }
 }

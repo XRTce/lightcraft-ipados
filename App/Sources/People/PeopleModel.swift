@@ -44,6 +44,7 @@ nonisolated struct FaceModels: Decodable, Sendable {
     let models: [Model]
 
     /// Finding faces and telling them apart are two models; both must be there.
+    var canStart: Bool { models.contains { $0.isDetector && $0.installed } && models.contains { !$0.isDetector && $0.installed } }
     var isReady: Bool { enabled && models.contains { $0.isDetector && $0.installed } && models.contains { !$0.isDetector && $0.installed && $0.selected } }
 }
 

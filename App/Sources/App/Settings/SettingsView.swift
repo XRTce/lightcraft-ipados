@@ -39,7 +39,7 @@ struct SettingsView: View {
                 }
                 Section {
                     button("Apple Pencil", "applepencil", .pencil)
-                    button("Denoise Models", "brain", .models)
+                    link("AI Features", "sparkles", "ai") { AIFeaturesView() }
                     Toggle("Show Filmstrip", isOn: $filmstrip)
                     Toggle("Help View While Dragging", isOn: $showsHelp)
                 } header: {
@@ -78,12 +78,11 @@ struct SettingsView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .pencil: PencilSettingsView()
-            case .models: DenoiseModelsView()
             }
         }
     }
 
-    private enum Sheet: String, Identifiable { case pencil, models; var id: Self { self } }
+    private enum Sheet: String, Identifiable { case pencil; var id: Self { self } }
     @State private var sheet: Sheet?
 
     private func button(_ title: LocalizedStringKey, _ symbol: String, _ sheet: Sheet) -> some View {

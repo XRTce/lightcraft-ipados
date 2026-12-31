@@ -32,6 +32,7 @@ targets:
     platform: iOS
     sources:
       - Sources
+      - Shared
       - path: Resources
         excludes: [ATTRIBUTION.md]
       # From scripts/licenses.py (generate.sh).
@@ -44,6 +45,7 @@ targets:
         buildPhase: resources
     dependencies:
       - target: LightCraftBridge
+      - target: LightCraftShare
       - framework: ../build/LightCraftBridgeFFI.xcframework
         embed: false
       # What the Rust static library calls.
@@ -56,9 +58,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_EMIT_LOC_STRINGS: YES
+        CODE_SIGN_ENTITLEMENTS: LightCraftPad.entitlements
     info:
       path: Info.plist
       properties:
+        # (the same as in LightCraftPad.entitlements)
+        AppGroup: group.io.github.xrtce.LightCraftPad
         CFBundleDisplayName: LightCraft
         CFBundleLocalizations: [en, de]
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -96,6 +101,32 @@ targets:
             UTTypeConformsTo: [public.camera-raw-image]
             UTTypeTagSpecification: { public.filename-extension: [x3f, iiq, mos, kdc, mef, erf, ori, rwl, nrw, 3fr, fff, srf, sr2, mrw] }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  # LightCraft in the share sheet of other apps. It has no engine: it hands the files to the app (Shared/ShareInbox).
+  LightCraftShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.xrtce.LightCraftPad.Share
+        CODE_SIGN_ENTITLEMENTS: LightCraftPad.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: LightCraft
+        CFBundleLocalizations: [en, de]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: group.io.github.xrtce.LightCraftPad
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 1000
+              NSExtensionActivationSupportsMovieWithMaxCount: 1000
+              NSExtensionActivationSupportsFileWithMaxCount: 1000
   LightCraftPadTests:
     type: bundle.unit-test
     platform: iOS
