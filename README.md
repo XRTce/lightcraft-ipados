@@ -110,7 +110,7 @@ the signature, which lasts 7 days, on the iPad.
 
 Or take the `.ipa` from the [latest release](../../releases/latest). *LightCraft Link* for the Mac is there too.
 
-**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new and was not used on a real iPhone yet. Keep your originals somewhere else too.
+**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new: it comes with version 0.2 and was not used on a real iPhone yet. Keep your originals somewhere else too.
 
 ## How it is built
 
