@@ -37,6 +37,7 @@ private actor PlainLibrary: SyncLibrary {
         }) { $1 }
     }
     func payload(_ photo: UInt64, _ part: SyncPart) -> String? { texts["\(photo).\(part.rawValue)"] ?? #"{"settings":{},"versions":[]}"# }
+    func defaults(for photo: UInt64) -> String? { #"{"ev":0,"glow":0}"# }
     func edited(_ photo: UInt64) -> Date? { times[photo] }
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) -> Bool {
         if isDragging { return false }
@@ -187,7 +188,8 @@ nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
     func testAnOlderAppGoesOnWithEditsItKnowsAllOf() async throws {
         let (a, b, _) = try await two(engine: "0.9.2")
         await b.library.forget("glow")
-        try await a.library.edit(1, ["ev": 1])
+        // (a setting it does not know, but nobody used it)
+        try await a.library.edit(1, ["ev": 1, "glow": 0])
         try await a.sync.send(); try await a.sync.tell()
         try await b.sync.poll()
         try await b.library.edit(7, ["ev": 5])

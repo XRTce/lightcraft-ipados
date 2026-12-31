@@ -238,13 +238,15 @@ struct SyncModelTests {
         try await Task.sleep(for: .seconds(1))
         #expect(c.connected.isEmpty && !b.connected.contains("c\(id)"))
 
-        // it comes back by itself
+        // it comes back by itself, also when there is something to say at once
+        a.changed = { a.send(LinkMessage(place: SyncPlace(asset: "again")), to: a.connected.first) }
         b.stop()
         try await TestMedia.wait { a.connected.isEmpty }
         b.use(["a\(id)": own])
         try await TestMedia.wait { b.port ?? 0 > 0 }
         a.meet("b\(id)", at: b.port!)
         try await TestMedia.wait { a.connected.count == 1 && b.connected.count == 1 }
+        try await TestMedia.wait { got.last?.place?.asset == "again" }
     }
 
     @Test func onlyWhatIsChosenIsSentAndWhatWasDeletedThereStaysHere() async throws {
@@ -264,5 +266,13 @@ struct SyncModelTests {
         try await pad.library.opened().run(.rate(4, [old]))
         try await TestMedia.wait { pad.sync.photos[old]?.state == .gone }
         #expect(pad.library.photos.contains { $0.id == old } && !server.read { $0.assets.keys.contains(asset) })
+    }
+}
+
+extension TestMedia {
+    /// For views that ask whether a photo is in Immich: one that is turned off.
+    static func sync(_ library: LibraryModel) -> SyncModel {
+        let name = "view-\(UUID().uuidString.prefix(6))"
+        return SyncModel(library: library, servers: ServerModel(library: library), test: .init(name: name, folder: .temporaryDirectory.appending(path: name)))
     }
 }

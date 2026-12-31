@@ -69,6 +69,12 @@ fn stamp(text: &str) -> u64 {
     hash.max(1)
 }
 
+/// The settings of a photo nobody edited, as they are sent.
+#[uniffi::export]
+pub fn default_settings() -> String {
+    DevelopSettings::default().to_json_for_merge().to_string()
+}
+
 fn develop_of(p: &Photo) -> Value {
     let versions: Vec<Value> = p
         .versions

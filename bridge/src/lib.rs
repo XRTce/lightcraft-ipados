@@ -58,7 +58,7 @@ pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
 pub use surface::{Frame, FrameSource, ViewFrame};
-pub use sync::{SyncPhoto, SyncStamps, engine_version};
+pub use sync::{SyncPhoto, SyncStamps, default_settings, engine_version};
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 pub use view::{MaskView, Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 

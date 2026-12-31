@@ -74,6 +74,7 @@ actor Pad: SyncLibrary {
         Dictionary(uniqueKeysWithValues: photos.map { id in (id, Dictionary(uniqueKeysWithValues: SyncPart.allCases.map { ($0, texts["\(id).\($0.rawValue)"] == nil ? 0 : AppLibrary.stamp(value(id, $0))) })) })
     }
     func payload(_ photo: UInt64, _ part: SyncPart) -> String? { texts["\(photo).\(part.rawValue)"] ?? (part == .develop ? #"{"settings":{},"versions":[]}"# : #"{"texts":{}}"#) }
+    func defaults(for photo: UInt64) -> String? { nil }
     func edited(_ photo: UInt64) -> Date? { nil }
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) -> Bool { texts["\(photo).\(part.rawValue)"] = payload; return true }
     func makeCopy(of photo: UInt64, name: String) -> UInt64 { 0 }
@@ -141,6 +142,13 @@ struct AppLibraryTests {
         try await sync.list()
         try await model.round()
         #expect(model.missing == [asset])
+
+        // one that is here under another name, and that Immich said nothing about yet, is not fetched
+        let own = try bench.photo("own", hue: 0.3), here = try await bench.add(own)
+        bench.server.fail("POST /assets/bulk-upload-check", .status(503, "Busy"))
+        try? await model.round()
+        let same = try await immich.uploadNow(try Data(contentsOf: own), name: "renamed.jpg")
+        #expect(try await model.fetch(same) == here)
 
         var place = SyncPlace(asset: asset, name: "two.jpg")
         for step in 0...20 { model.follow(LinkMessage(place: place, develop: #"{"settings":{"light":{"exposure":\#(Double(step) / 10)}}}"#, isMoving: step < 20)) }

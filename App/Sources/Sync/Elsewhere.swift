@@ -67,7 +67,8 @@ extension SyncModel {
         let ready = Set(try await engine.withSmartPreview(wanted))
         for id in wanted {
             try Task.checkCancellation()
-            guard let path = files[id], let asset = photos[id]?.asset else { continue }
+            guard let path = files[id] else { continue }
+            guard let asset = photos[id]?.asset else { keep(String(localized: "Immich no longer has the same file.")); continue }
             let file = URL(filePath: path)
             guard file.standardizedFileURL.path(percentEncoded: false).hasPrefix(home) else { keep(String(localized: "The original is on a drive, not on this iPad.")); continue }
             guard ready.contains(id) else { keep(String(localized: "No smart preview could be made.")); continue }
@@ -108,9 +109,11 @@ extension SyncModel {
         guard let engine = library.engine else { return }
         let immich = try await immich(), files = Dictionary(try await engine.syncPhotos().map { ($0.id, $0.path) }) { $1 }
         defer { Task { await filesChanged() } }
+        var isLost = false
         for id in wanted {
             try Task.checkCancellation()
-            guard let path = files[id], let asset = photos[id]?.asset else { continue }
+            guard let path = files[id] else { continue }
+            guard let asset = photos[id]?.asset else { isLost = true; continue }
             let file = URL(filePath: path)
             if !FileManager.default.fileExists(atPath: path) {
                 try file.deletingLastPathComponent().checkSpace(for: (photos[id]?.bytes ?? 0) + 300_000_000)
@@ -118,6 +121,8 @@ extension SyncModel {
             }
             try setFreed(id, false)
         }
+        // (the others are back)
+        if isLost { throw ImmichError.notFound }
     }
 
     // MARK: Continue

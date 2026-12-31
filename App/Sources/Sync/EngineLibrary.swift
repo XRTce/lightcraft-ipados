@@ -19,6 +19,8 @@ nonisolated struct EngineLibrary: SyncLibrary {
         }
     }
 
+    func defaults(for photo: UInt64) async throws -> String? { defaultSettings() }
+
     func edited(_ photo: UInt64) async throws -> Date? {
         guard let text = try await engine.syncEdited(photo) else { return nil }
         return Self.date(text)

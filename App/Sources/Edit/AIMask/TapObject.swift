@@ -9,8 +9,16 @@ nonisolated enum TapObject {
     /// The model could not be loaded.
     struct NoModel: Error {}
 
-    static var isSupported: Bool { if #available(iOS 27, *) { true } else { false } }
+    /// An older Xcode, such as the one of the checks on GitHub, does not know the model: what it builds goes without.
+    #if compiler(>=6.4)
+        static var isSupported: Bool { if #available(iOS 27, *) { true } else { false } }
+    #else
+        static let isSupported = false
+        static func prepare(within limit: Duration = .seconds(60)) async throws { throw NoModel() }
+        static func coverage(of image: CGImage, at points: [Position], excluding excluded: [Position] = []) async throws -> Coverage? { throw NoModel() }
+    #endif
 
+    #if compiler(>=6.4)
     /// Have the system load its model, and wait for it, but not for ever: without a network it can take its time. Quick when it is
     /// there: after a launch the system says it is not until it was asked for once.
     static func prepare(within limit: Duration = .seconds(60)) async throws {
@@ -57,6 +65,7 @@ nonisolated enum TapObject {
     private static func request(_ points: [Position]) -> GenerateIterativeSegmentationRequest? {
         points.first.map { GenerateIterativeSegmentationRequest(seedPoint: $0.forVision) }
     }
+    #endif
 }
 
 nonisolated private extension Position {

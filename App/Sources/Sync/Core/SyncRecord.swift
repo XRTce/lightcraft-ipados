@@ -16,6 +16,8 @@ nonisolated struct SyncRecord: Equatable, Sendable {
     var engine: String
     /// The engine's text. Empty: the copy was deleted.
     var payload: String
+    /// The settings that are not as they were at the start, so that an older LightCraft can tell whether it lacks one that matters.
+    var uses: [String]?
 
     static let prefix = "io.github.xrtce.lightcraft."
     static let ancestors = 20
@@ -43,6 +45,7 @@ nonisolated struct SyncRecord: Equatable, Sendable {
             "v": 1, "id": .string(id), "from": JSON(from.prefix(Self.ancestors)), "device": .string(device), "time": .string(time.formatted(Self.iso)),
             "engine": .string(engine),
         ]
+        if let uses { main["uses"] = JSON(uses) }
         guard packed.count > largest else {
             main["z"] = .string(String(decoding: packed, as: UTF8.self))
             return [(key, .object(main))]
@@ -60,6 +63,7 @@ nonisolated struct SyncRecord: Equatable, Sendable {
         self.init(
             id: id, from: main["from"].array.compactMap(\.string), device: main["device"].string ?? "",
             time: main["time"].string.flatMap { try? Date($0, strategy: Self.iso) } ?? .distantPast, engine: main["engine"].string ?? "", payload: "")
+        if case .array(let all) = main["uses"] { uses = all.compactMap(\.string) }
         var packed = main["z"].string ?? ""
         if let parts = main["parts"].double {
             for i in 0..<Int(max(0, min(parts, 1000))) {
@@ -73,8 +77,8 @@ nonisolated struct SyncRecord: Equatable, Sendable {
         payload = String(decoding: text as Data, as: UTF8.self)
     }
 
-    init(id: String, from: [String], device: String, time: Date, engine: String, payload: String) {
-        (self.id, self.from, self.device, self.time, self.engine, self.payload) = (id, from, device, time, engine, payload)
+    init(id: String, from: [String], device: String, time: Date, engine: String, payload: String, uses: [String]? = nil) {
+        (self.id, self.from, self.device, self.time, self.engine, self.payload, self.uses) = (id, from, device, time, engine, payload, uses)
     }
 }
 
@@ -123,6 +127,37 @@ nonisolated enum SyncMerge {
     }
 
     static func same(_ a: String, _ b: String) -> Bool { a == b || read(a) == read(b) }
+
+    /// Where the settings of a develop payload, its versions' too, are not `defaults`: `light.exposure`.
+    static func uses(_ payload: String, defaults: String) -> [String] {
+        let start = JSON.object(read(defaults))
+        var found: Set<String> = []
+        func look(_ value: JSON, _ start: JSON, _ path: String) {
+            guard case .object(let all) = value, case .object(let from) = start else {
+                if value != start { found.insert(path) }
+                return
+            }
+            for (key, value) in all { look(value, from[key] ?? .null, path.isEmpty ? key : "\(path).\(key)") }
+        }
+        let all = read(payload)
+        for settings in [all["settings"] ?? .null] + (all["versions"]?.array ?? []).map({ $0["settings"] }) { look(settings, start, "") }
+        return found.sorted()
+    }
+
+    /// Whether `now` lacks something of `given` that `uses` names.
+    static func lost(_ now: String, _ given: String, uses: [String]) -> Bool {
+        let (now, given) = (JSON.object(read(now)), JSON.object(read(given)))
+        guard now["versions"].array.count >= given["versions"].array.count else { return true }
+        func differ(_ a: JSON, _ b: JSON) -> Bool {
+            uses.contains { path in
+                let keys = path.split(separator: ".").map(String.init)
+                return keys.reduce(a) { $0[$1] } != keys.reduce(b) { $0[$1] }
+            }
+        }
+        return differ(now["settings"], given["settings"]) || given["versions"].array.contains { version in
+            !now["versions"].array.contains { $0["name"] == version["name"] && !differ($0["settings"], version["settings"]) }
+        }
+    }
 
     /// The settings of `shown`; those of `kept` become a version called `name`. No version of either is lost.
     static func develop(shown: String, kept: String, name: String, time: Date) throws -> String {

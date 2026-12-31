@@ -71,7 +71,7 @@ struct LibraryView: View {
     /// When the window becomes narrow or wide, an inspector builds the page beside it anew, for a moment without the environment, which stops
     /// the app.
     private func supplied(_ page: some View) -> some View {
-        page.environment(library).environment(router).environment(storage).environment(exporter).environment(merger)
+        page.environment(library).environment(router).environment(storage).environment(exporter).environment(merger).environment(sync)
     }
 
     // MARK: Grid

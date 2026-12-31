@@ -34,7 +34,7 @@ final class EditorPictures {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = UIHostingController(
-            rootView: view.environment(library).environment(ExportModel(library: library)).environment(StorageModel(library: library))
+            rootView: view.environment(library).environment(ExportModel(library: library)).environment(StorageModel(library: library)).environment(TestMedia.sync(library))
                 .environment(Router()))
         window.rootViewController?.view.frame = window.bounds
         window.isHidden = false

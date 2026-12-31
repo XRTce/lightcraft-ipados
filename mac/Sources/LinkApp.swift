@@ -3,7 +3,8 @@ import SwiftUI
 
 @main
 struct LinkApp: App {
-    @State private var model = LinkApp.model()
+    // (a plain value: what `@State` holds is not there yet in `init`)
+    private let model = LinkApp.model()
 
     init() { if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { model.start() } }
 

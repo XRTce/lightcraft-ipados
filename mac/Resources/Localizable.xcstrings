@@ -482,6 +482,16 @@
           }
         }
       }
+    },
+    "This version does not have the server's key yet. Enter it once in the settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version hat den Schlüssel des Servers noch nicht. Gib ihn einmal in den Einstellungen ein."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

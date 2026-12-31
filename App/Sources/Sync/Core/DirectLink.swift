@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import OSLog
 
 /// What one device tells the other while a photo is open: which, where in it, and its settings after every step.
 nonisolated struct LinkMessage: Codable, Sendable, Equatable {
@@ -18,6 +19,7 @@ nonisolated struct LinkMessage: Codable, Sendable, Equatable {
 final class DirectLink {
     nonisolated static let service = "_lightcraft-link._tcp"
     private static let largest = 32 << 20
+    private static let log = Logger(subsystem: "io.github.xrtce.lightcraft", category: "direct-link")
 
     private let me: String
     private var keys: [String: Data] = [:]
@@ -114,6 +116,7 @@ final class DirectLink {
                 guard let self else { return }
                 self.found = [:]
                 for result in results { if case .service(let name, _, _, _) = result.endpoint, self.keys[name] != nil { self.found[name] = result.endpoint } }
+                Self.log.info("near: \(self.found.keys.sorted().joined(separator: " "), privacy: .public)")
                 self.connect()
             }
         }
@@ -151,10 +154,11 @@ final class DirectLink {
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             MainActor.assumeIsolated {
                 guard let self, let connection else { return }
+                Self.log.info("\(id ?? "caller", privacy: .public): \(String(describing: state), privacy: .public)")
                 switch state {
                 case .ready:
-                    // (who is calling)
-                    if let id { self.connected.insert(id); self.write(Data(self.me.utf8), connection) }
+                    // (who is calling comes first: `changed` may send at once)
+                    if let id { self.write(Data(self.me.utf8), connection); self.connected.insert(id) }
                     self.read(connection, id)
                 case .failed, .cancelled: self.end(connection)
                 case .waiting: if id != nil { connection.cancel() }

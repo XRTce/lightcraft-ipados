@@ -33,7 +33,7 @@ struct DataPictures {
     }
 
     private func keep(_ view: some View, _ library: LibraryModel, _ name: String, _ size: CGSize) async throws {
-        let picture = try await TestMedia.shot(view.environment(library).environment(Router()).environment(StorageModel(library: library)), size: size)
+        let picture = try await TestMedia.shot(view.environment(library).environment(Router()).environment(StorageModel(library: library)).environment(TestMedia.sync(library)), size: size)
         Attachment.record(try #require(picture.pngData()), named: "\(name).png")
     }
 

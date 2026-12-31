@@ -18,7 +18,6 @@ targets:
       - Sources
       # The same client, records and direct link as in the iPad app.
       - path: ../App/Sources/Sync/Core
-      - path: ../App/Sources/Server/Keychain.swift
       - Resources
     info:
       path: ../build/LightCraftLink-Info.plist

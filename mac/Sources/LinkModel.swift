@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import OSLog
 
 /// Keeps the library in LightCraft on this Mac the same as the iPad's, and shows live what is edited there.
 @Observable
@@ -16,7 +17,8 @@ final class LinkModel {
     }
 
     var settings: Settings { didSet { if settings != oldValue { save(); if settings.address != oldValue.address { edits = nil }; wake() } } }
-    private(set) var problem: String?
+    private(set) var problem: String? { didSet { if let problem, problem != oldValue { Self.log.error("\(problem, privacy: .public)") } } }
+    private static let log = Logger(subsystem: "io.github.xrtce.LightCraftLink", category: "sync")
     private(set) var devices: [SyncDevice] = []
     private(set) var near: Set<String> = []
     private(set) var linked = 0
@@ -78,9 +80,15 @@ final class LinkModel {
         (settings.address, key, edits, immich, devices, links, linked, missing, problem) = ("", nil, nil, nil, [], [:], 0, [], nil)
     }
 
+    /// After an update: see ``Keychain``.
+    private enum Missing: LocalizedError {
+        case key
+        var errorDescription: String? { String(localized: "This version does not have the server's key yet. Enter it once in the settings.") }
+    }
+
     private func server() async throws -> Immich {
         if key == nil { key = try Keychain.value(for: settings.address) }
-        guard let key else { throw ImmichError.keyRejected }
+        guard let key else { throw Missing.key }
         guard let home = Immich(address: settings.address, key: key) else { throw ImmichError.notFound }
         guard let away = settings.away.flatMap({ Immich(address: $0, key: key) }) else { return home }
         if let immich, await immich.answers(within: 3) { return immich }
@@ -220,6 +228,11 @@ final class LinkModel {
         isFetching = true
         defer { isFetching = false }
         let details = try await immich.details(asset), name = details.name.replacing("/", with: "-")
+        // (it may be here already, under any name; the list of what is where is made every few seconds only)
+        let all = try await AppLibrary(app: app, store: store).all().filter { $0.entry.copyOf == nil }
+        if let here = all.first(where: { (store.get("file", "\($0.entry.id)") as Known?).map { $0.sha1 == details.sha1 } == true }) {
+            return try await link(here.entry.id, to: asset, edits)
+        }
         let file = URL(filePath: settings.folder).appending(path: String(asset.prefix(8))).appending(path: name.isEmpty || name.hasPrefix(".") ? "\(asset).jpg" : name)
         if (try? await Task.detached(operation: { try file.sha1() }).value) != details.sha1 {
             try? FileManager.default.removeItem(at: file)
@@ -232,6 +245,10 @@ final class LinkModel {
             photo = here.entry.id
         } else { throw AppDriver.Failure.refused(String(localized: "LightCraft did not import “\(name)”.")) }
         if !selection["ids"].array.isEmpty { try await app.run("library.select", ["ids": selection["ids"], "active": selection["active"]]) }
+        return try await link(photo, to: asset, edits)
+    }
+
+    private func link(_ photo: UInt64, to asset: String, _ edits: EditSync) async throws -> UInt64 {
         try await edits.link(photo, to: asset)
         links[asset] = photo
         try await edits.fetch([asset])

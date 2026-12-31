@@ -94,6 +94,14 @@ nonisolated struct AppLibrary: SyncLibrary {
         return String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
+    /// The app has no command for it, so another photo of the kind that nobody edited has to do.
+    func defaults(for photo: UInt64) async throws -> String? {
+        let all = try await app.tool("query_photos", ["filter": [:], "limit": 5000, "offset": 0])["photos"].array
+        let kind = all.first { $0["id"].double == Double(photo) }?["kind"]
+        guard let plain = all.first(where: { $0["kind"] == kind && $0["edited"].bool == false && $0["id"].double != Double(photo) })?["id"].double else { return nil }
+        return try await inspect([UInt64(plain)])[UInt64(plain)]?["develop"].text
+    }
+
     func edited(_ photo: UInt64) async throws -> Date? {
         guard let text = try await inspect([photo])[photo]?["edited"].string else { return nil }
         let format = DateFormatter()

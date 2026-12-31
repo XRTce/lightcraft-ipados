@@ -25,7 +25,7 @@ final class EnergyTests {
         window.frame = CGRect(x: 0, y: 0, width: 1000, height: 1300)
         window.rootViewController = UIHostingController(
             rootView: EditorView(photo: photo, editor: editor).environment(library).environment(ExportModel(library: library))
-                .environment(StorageModel(library: library)).environment(Router()))
+                .environment(StorageModel(library: library)).environment(TestMedia.sync(library)).environment(Router()))
         window.isHidden = false
         self.window = window
         for _ in 0..<1500 where editor.picture == nil { try await Task.sleep(for: .milliseconds(20)) }

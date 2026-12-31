@@ -9,6 +9,8 @@ nonisolated protocol SyncLibrary: Sendable {
     /// Photos that are gone are left out.
     func stamps(_ photos: [UInt64]) async throws -> [UInt64: [SyncPart: UInt64]]
     func payload(_ photo: UInt64, _ part: SyncPart) async throws -> String?
+    /// The settings of a photo nobody edited, as `payload` writes them. `nil`: not known.
+    func defaults(for photo: UInt64) async throws -> String?
     func edited(_ photo: UInt64) async throws -> Date?
     /// `false`: not now, the person is dragging a slider of it.
     func take(_ payload: String, _ part: SyncPart, for photo: UInt64, label: String) async throws -> Bool
@@ -181,7 +183,8 @@ actor EditSync {
             let before = mark(entry.id, part)
             guard before?.stamp != stamp || before?.seen == nil, before?.needs == nil else { continue }
             if copy != nil, part == .info { payload = try Self.named(payload, entry.copyName ?? "") }
-            let written = try await write(payload, key, to: asset, over: there, from: before.map { ($0.seen.map { [$0] } ?? []) + $0.from } ?? [])
+            let uses = part == .develop ? try await library.defaults(for: entry.id).map { SyncMerge.uses(payload, defaults: $0) } : nil
+            let written = try await write(payload, key, to: asset, over: there, from: before.map { ($0.seen.map { [$0] } ?? []) + $0.from } ?? [], uses: uses)
             try store.set("mark", "\(entry.id).\(part.rawValue)", SyncMark(seen: written.id, from: written.from, stamp: stamp))
             if part == .info, copy == nil { await rate(asset, payload) }
             sent = true
@@ -202,12 +205,12 @@ actor EditSync {
     }
 
     @discardableResult
-    private func write(_ payload: String, _ key: String, to asset: String, over old: SyncRecord?, from: [String]) async throws -> SyncRecord {
+    private func write(_ payload: String, _ key: String, to asset: String, over old: SyncRecord?, from: [String], uses: [String]? = nil) async throws -> SyncRecord {
         let number = max(old?.number ?? 0, from.compactMap { $0.split(separator: ":").last.flatMap { Int($0) } }.max() ?? 0) + 1
         var ancestors = from
         for id in (old.map { [$0.id] + $0.from } ?? []) where !ancestors.contains(id) { ancestors.append(id) }
         let record = SyncRecord(
-            id: "\(me.id):\(number)", from: Array(ancestors.prefix(SyncRecord.ancestors)), device: me.name, time: .now, engine: library.engineVersion, payload: payload)
+            id: "\(me.id):\(number)", from: Array(ancestors.prefix(SyncRecord.ancestors)), device: me.name, time: .now, engine: library.engineVersion, payload: payload, uses: uses)
         let items = try record.items(key)
         // (one request may be no larger than one piece either)
         for item in items { try await server.setMetadata(asset, [item]) }
@@ -231,7 +234,9 @@ actor EditSync {
         var needs: String?
         func lost(_ taken: String) async throws -> String? {
             guard isNewer, let now = try await library.payload(photo, part) else { return nil }
-            return SyncMerge.same(now, taken) ? nil : record.engine
+            if SyncMerge.same(now, taken) { return nil }
+            if part == .develop, let uses = record.uses, !SyncMerge.lost(now, taken, uses: uses) { return nil }
+            return record.engine
         }
         func seen(_ stamp: UInt64) throws { try store.set(name, key, SyncMark(seen: record.id, from: record.from, stamp: stamp, needs: needs)) }
         if SyncMerge.same(own, record.payload) { try seen(now); return true }
