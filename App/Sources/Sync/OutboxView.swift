@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Exports on their way to a server, and the last ones that arrived.
+/// Originals and exports on their way to a server, and the last ones that arrived.
 struct OutboxView: View {
     @Environment(SyncModel.self) private var sync
     @State private var linking: Outbox.Parcel?
@@ -15,16 +15,49 @@ struct OutboxView: View {
                     Text("It is tried again by itself. The exports are kept on this iPad until then.").foregroundStyle(Design.quiet)
                 }
             }
-            ForEach(outbox.parcels) { row($0) }
+            if hasOriginals { originals }
+            if !outbox.parcels.isEmpty { Section { ForEach(outbox.parcels) { row($0) } } header: { Text("Exports").foregroundStyle(Design.quiet) } }
         }
         .overlay {
-            if outbox.parcels.isEmpty {
-                ContentUnavailableView("Nothing to Send", systemImage: "tray", description: Text("Exports to Immich wait here until the server has them."))
+            if outbox.parcels.isEmpty, !hasOriginals {
+                ContentUnavailableView("Nothing to Send", systemImage: "tray", description: Text("Originals and exports wait here until the server has them."))
             }
         }
         .navigationTitle("Outbox")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $linking) { LinkForm(parcel: $0) }
+    }
+
+    private var hasOriginals: Bool { sync.isOn && (sync.toSend > 0 || sync.count(.failed) > 0) }
+
+    private var originals: some View {
+        Section {
+            if sync.toSend > 0 {
+                VStack(alignment: .leading, spacing: 8) {
+                    ProgressView(value: sync.sentPart) { Text("\(sync.sentCount) of \(sync.sentCount + sync.toSend) sent").font(.subheadline).monospacedDigit() }
+                    Text("\(size(sync.remaining)) left").font(.footnote).monospacedDigit().foregroundStyle(Design.quiet)
+                    if let problem = sync.problem { Label(problem, systemImage: "wifi.exclamationmark").font(.footnote) }
+                    Button(sync.settings.isPaused ? "Go On" : "Pause") { sync.settings.isPaused.toggle() }.buttonStyle(.borderless).frame(minHeight: Design.row).accessibilityIdentifier("outbox-originals-pause")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("outbox-originals")
+                ForEach(sync.underWay.prefix(6), id: \.id) { photo in
+                    ProgressView(value: photo.part) { Text(verbatim: photo.name).font(.footnote).lineLimit(1) }
+                }
+            }
+            let failed = sync.photos.values.filter { $0.state == .failed }
+            if !failed.isEmpty {
+                VStack(alignment: .leading) {
+                    Text(counted("^[\(failed.count) photo](inflect: true) could not be sent"))
+                    ForEach(Array(Set(failed.compactMap(\.reason))).sorted().prefix(3), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.footnote) }
+                    Button("Try Again") { sync.retryAll() }.buttonStyle(.borderless).frame(minHeight: Design.row)
+                }
+            }
+        } header: {
+            Text("Originals").foregroundStyle(Design.quiet)
+        } footer: {
+            if sync.toSend > 0 { Text("iPadOS goes on sending when you leave the app. Don't swipe it away in the app switcher: that stops it until you open the app again.").foregroundStyle(Design.quiet) }
+        }
     }
 
     private func row(_ parcel: Outbox.Parcel) -> some View {

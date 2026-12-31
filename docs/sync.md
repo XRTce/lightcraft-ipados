@@ -15,14 +15,16 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
    Presets, albums, folders, smart albums and changed HDR brackets are the same on all devices too.
    *Settings › Sync › Get Photos* brings them by themselves: those of your other devices, or everything in Immich, such as the library you
    have there already. Small copies to edit, or with their originals.
-4. *Export › Immich* puts finished pictures into a new or existing album. They wait in the *Outbox* until the server has them.
+   Your albums are in Immich too, and follow when you add or take out photos, rename or delete one. Photos you delete go to Immich's trash, and come back
+   from it when you restore them. Both have a switch under *Settings › Sync › What Immich Follows*.
+4. *Export › Immich* puts finished pictures into a new or existing album. *Settings › Outbox* shows originals and exports until the server has them.
 5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
    devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
 
 **Libraries that exist already** are put together, not doubled. Photos are the same when their bytes are the same, whatever their names. With *Only New Ones*,
 photos that were here before are not sent until you say so: select them and choose *Actions › Send to Immich*, or send all the rest with
-*Settings › Sync › Send All to Immich*. Those Immich has already are found and their edits travel. A photo deleted on one device stays in Immich
-and on the others, and does not come back by itself; *In Immich* still lists it. If originals that are only in Immich lie in its trash, *Settings › Sync* says so and can
+*Settings › Sync › Send All to Immich*. Those Immich has already are found and their edits travel. A photo deleted on one device goes to Immich's trash,
+stays on the other devices, and does not come back by itself. With *Delete There Too* off, it stays in Immich, and *In Immich* still lists it. If originals that are only in Immich lie in its trash, *Settings › Sync* says so and can
 download them.
 
 **Immich is no backup by itself.** Edits lie in its database, originals in its folders; both need backing up.
@@ -41,8 +43,9 @@ deletes the one this device made before. Removing a server here leaves its key t
 | Rights | For |
 |---|---|
 | `asset.read` `asset.view` `asset.download` `asset.upload` `asset.update` `asset.copy` | photos and edits |
-| `album.read` `album.create` `albumAsset.create` `stack.create` `stack.read` `stack.update` `sharedLink.create` | exports |
-| `asset.delete` | only to replace an earlier export, by the switch *Exports May Replace Earlier Ones* |
+| `album.read` `album.create` `album.update` `album.delete` `albumAsset.create` `albumAsset.delete` | your albums, and those of exports |
+| `stack.create` `stack.read` `stack.update` `sharedLink.create` | exports |
+| `asset.delete` | to move photos to the trash and back: those you delete, and exports that a newer one replaces. Only with the switch *Photos May Go to the Trash There* |
 
 *LightCraft Link* on the Mac needs `asset.read` `asset.download` `asset.upload` `asset.update` only.
 
@@ -136,9 +139,17 @@ take over. The receiver renders from its own original. Only the newest message i
 
 What is followed live is not an edit made here: it is not sent, and leaves no "Edited on two devices" version.
 
+## Sending in the background
+
+`Uploads` hands originals to iPadOS (`URLSession` in the background): up to 500 ahead, or 20 GB, and always leaves 5 GB free, as each needs a copy of its file until it is
+sent. iPadOS sends them also when the app is closed, and wakes it when all are through; then the next ones follow. If the person swipes the app away in the app
+switcher, iPadOS stops them until the app is opened again. Exports go before originals.
+
 ## Rules that protect photos
 
-- Deleting in the app deletes nothing in Immich. Deleted in Immich, the photo stays here and says so.
+- Deleted in Immich, a photo stays here and says so. Deleted here, it goes to Immich's trash, never away for good, and only if the person put it into Recently
+  Deleted: a photo that is missing after a backup was restored or an import undone does not count. As long as a virtual copy is here, the file stays there.
+- Out of an album in Immich go only photos this device knows to be in it. What others put in stays, and an album is deleted only if this app made it and it is empty.
 - Originals leave a device only after Immich confirmed their checksum at that moment.
 - An upload that breaks off starts that file again; every step can be repeated without a second copy.
 - After a library backup was restored, differences are kept as versions, not written over. What the backup lacks does not count as deleted.

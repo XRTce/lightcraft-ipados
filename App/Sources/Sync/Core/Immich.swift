@@ -152,13 +152,13 @@ nonisolated struct Immich: Sendable {
         return rights.isEmpty || rights.contains("all") ? [] : needed.filter { !rights.contains($0) }
     }
 
-    /// Beside ``rights``: an export then takes the place of an earlier one, which goes to the server's trash.
+    /// Beside ``rights``: photos may go to the server's trash, when an export takes the place of an earlier one, and when they are deleted here.
     static let rightToReplace = "asset.delete"
     /// What LightCraft Link on the Mac needs.
     static let linkRights = ["asset.read", "asset.download", "asset.upload", "asset.update"]
     /// What this app needs, for importing, exports and sync.
     static let rights = [
-        "asset.read", "asset.view", "asset.download", "asset.upload", "asset.update", "asset.copy", "album.read", "album.create", "albumAsset.create",
+        "asset.read", "asset.view", "asset.download", "asset.upload", "asset.update", "asset.copy", "album.read", "album.create", "album.update", "album.delete", "albumAsset.create", "albumAsset.delete",
         "stack.create", "stack.read", "stack.update", "sharedLink.create",
     ]
 
@@ -314,6 +314,12 @@ nonisolated struct Immich: Sendable {
 
     /// Photos that are in it already stay.
     func add(_ assets: [String], to album: String) async throws { try await ask("PUT", "/albums/\(album)/assets", ["ids": JSON(assets)]) }
+
+    /// The photos stay in Immich.
+    func take(_ assets: [String], outOf album: String) async throws { try await ask("DELETE", "/albums/\(album)/assets", ["ids": JSON(assets)]) }
+    func rename(_ album: String, to name: String) async throws { try await ask("PATCH", "/albums/\(album)", ["albumName": .string(name)]) }
+    func count(in album: String) async throws -> Int { try await ask("GET", "/albums/\(album)")["assetCount"].double.map { Int($0) } ?? 1 }
+    func deleteAlbum(_ album: String) async throws { try await ask("DELETE", "/albums/\(album)") }
 
     /// The first one on top.
     func stack(_ assets: [String]) async throws { try await ask("POST", "/stacks", ["assetIds": JSON(assets)]) }

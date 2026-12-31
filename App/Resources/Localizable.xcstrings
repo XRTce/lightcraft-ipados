@@ -4,6 +4,16 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch %@"
+          }
+        }
+      }
+    },
     "%@ · %@ from %@" : {
       "localizations" : {
         "de" : {
@@ -168,6 +178,16 @@
         }
       }
     },
+    "Delete There Too" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch dort löschen"
+          }
+        }
+      }
+    },
     "Denoising: Storage and Models" : {
       "localizations" : {
         "de" : {
@@ -238,12 +258,12 @@
         }
       }
     },
-    "Exports May Replace Earlier Ones" : {
+    "Exports" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporte dürfen frühere ersetzen"
+            "value" : "Exporte"
           }
         }
       }
@@ -264,6 +284,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für ONNX-Dateien, die für LightCrafts KI-Farbsaumentfernung gemacht sind. Fotos, die die Funktion nutzen, werden mit dem anderen Modell neu korrigiert."
+          }
+        }
+      }
+    },
+    "For photos you delete here, and for exports that take the place of earlier ones. Without it, both stay on the server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Fotos, die du hier löschst, und für Exporte, die frühere ersetzen. Ohne das bleiben beide auf dem Server."
           }
         }
       }
@@ -338,12 +368,42 @@
         }
       }
     },
+    "Go On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsetzen"
+          }
+        }
+      }
+    },
     "Immich empties its trash after a while. Download them now, or put them back in Immich." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Immich leert seinen Papierkorb nach einiger Zeit. Lade sie jetzt, oder stelle sie in Immich wieder her."
+          }
+        }
+      }
+    },
+    "iPadOS goes on sending when you leave the app. Don't swipe it away in the app switcher: that stops it until you open the app again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPadOS sendet weiter, wenn du die App verlässt. Wische sie nicht im App-Umschalter weg: Das hält das Senden an, bis du die App wieder öffnest."
+          }
+        }
+      }
+    },
+    "Keep My Albums There the Same" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Alben dort gleich halten"
           }
         }
       }
@@ -458,6 +518,16 @@
         }
       }
     },
+    "Originals and exports wait here until the server has them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale und Exporte warten hier, bis der Server sie hat."
+          }
+        }
+      }
+    },
     "Other Devices" : {
       "localizations" : {
         "de" : {
@@ -498,12 +568,32 @@
         }
       }
     },
+    "Photos May Go to the Trash There" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos dürfen dort in den Papierkorb"
+          }
+        }
+      }
+    },
     "Photos that your other devices put into Immich show up here. “Everything” also shows those of other apps, like Immich's own on a phone." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier erscheinen Fotos, die deine anderen Geräte in Immich abgelegt haben. „Alles“ zeigt auch die anderer Apps, etwa der von Immich auf einem Telefon."
+          }
+        }
+      }
+    },
+    "Photos you delete here then go to Immich's trash, and come back from it when you restore them here. What is deleted in Immich always stays here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos, die du hier löschst, kommen dann in den Papierkorb von Immich und von dort zurück, wenn du sie hier wiederherstellst. Was in Immich gelöscht wird, bleibt hier immer erhalten."
           }
         }
       }
@@ -730,16 +820,6 @@
         }
       }
     },
-    "This lets the key move photos to the server's trash. Without it, the earlier picture stays there too when you export a photo again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Schlüssel darf dann Fotos in den Papierkorb des Servers legen. Sonst bleibt das frühere Bild auch dort, wenn du ein Foto noch einmal exportierst."
-          }
-        }
-      }
-    },
     "This library has all photos that are in Immich." : {
       "localizations" : {
         "de" : {
@@ -776,6 +856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wieder das eingebaute Modell verwenden"
+          }
+        }
+      }
+    },
+    "What Immich Follows" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Immich übernimmt"
           }
         }
       }
@@ -7161,16 +7251,6 @@
         }
       }
     },
-    "Exports to Immich wait here until the server has them." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporte nach Immich warten hier, bis der Server sie hat."
-          }
-        }
-      }
-    },
     "Exposure" : {
       "localizations" : {
         "de" : {
@@ -10765,16 +10845,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Make My Albums There Too" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meine Alben auch dort anlegen"
           }
         }
       }

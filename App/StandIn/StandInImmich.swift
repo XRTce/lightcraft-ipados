@@ -27,6 +27,8 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         /// The next requests whose `METHOD /path` begins so fail, one after another.
         var failures: [(request: String, how: Failure)] = []
         var requests: [String] = []
+        /// Lets photos wait for an answer, but not the sync's own pictures.
+        var isSlow = false
         /// Made by a sign-in: what they are, by their secret.
         var keys: [String: Key] = [:]
         /// Sign-ins that go on, by their token.
@@ -100,6 +102,7 @@ nonisolated final class StandInImmich: @unchecked Sendable {
 
     private func reply(_ connection: NWConnection, _ request: Request) {
         let line = "\(request.method) \(request.path.replacing("/api", with: "", maxReplacements: 1))"
+        if state.isSlow, line == "POST /assets", request.body.range(of: Data("IMG_".utf8)) != nil { return queue.asyncAfter(deadline: .now() + 0.2) { self.reply(connection, request) } }
         state.requests.append(line)
         var (status, answer): (Int, Any)
         if let i = state.failures.firstIndex(where: { line.hasPrefix($0.request) }) {
@@ -144,6 +147,9 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         case ("GET", "albums", _): return "album.read"
         case ("POST", "albums", _): return "album.create"
         case ("PUT", "albums", _): return "albumAsset.create"
+        case ("DELETE", "albums", "assets"): return "albumAsset.delete"
+        case ("DELETE", "albums", _): return "album.delete"
+        case ("PATCH", "albums", _): return "album.update"
         case ("POST", "stacks", _): return "stack.create"
         case ("GET", "stacks", _): return "stack.read"
         case (_, "stacks", _): return "stack.update"
@@ -236,9 +242,11 @@ nonisolated final class StandInImmich: @unchecked Sendable {
             return (204, "")
         case ("DELETE", "assets", 2):
             guard may("asset.delete") else { return refused("asset.delete") }
+            guard ids.allSatisfy({ state.assets[$0] != nil }) else { return no() }
             for id in ids { state.assets[id]?.isTrashed = true }
             return (204, "")
         case ("POST", "trash", _):
+            guard ids.allSatisfy({ state.assets[$0] != nil }) else { return no() }
             for id in ids { state.assets[id]?.isTrashed = false }
             return (200, ["count": ids.count])
         case (let method, "assets", 3...):
@@ -254,6 +262,17 @@ nonisolated final class StandInImmich: @unchecked Sendable {
             guard let album = state.albums[parts[2]] else { return no("album") }
             state.albums[parts[2]]?.assets += ids.filter { !album.assets.contains($0) }
             return (200, ids.map { ["id": $0, "success": !album.assets.contains($0)] })
+        case ("DELETE", "albums", 4):
+            guard let album = state.albums[parts[2]] else { return no("album") }
+            state.albums[parts[2]]?.assets.removeAll { ids.contains($0) }
+            return (200, ids.map { ["id": $0, "success": album.assets.contains($0)] })
+        case ("PATCH", "albums", 3):
+            guard state.albums[parts[2]] != nil else { return no("album") }
+            if let name = json["albumName"] as? String { state.albums[parts[2]]?.name = name }
+            return (200, ["id": parts[2]])
+        case ("DELETE", "albums", 3):
+            guard state.albums.removeValue(forKey: parts[2]) != nil else { return no("album") }
+            return (204, "")
         case ("GET", "albums", 3):
             guard let album = state.albums[parts[2]] else { return no("album") }
             return (200, ["id": parts[2], "albumName": album.name, "assetCount": album.assets.count])

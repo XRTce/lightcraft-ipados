@@ -67,11 +67,11 @@ final class SyncUITests: XCTestCase {
         keep("sign-in-page")
         enter.tap()
         XCTAssertTrue(app.buttons["sync-on"].firstMatch.waitForExistence(timeout: 60))
-        XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [false])
+        XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [true])
         XCTAssertEqual(server.read { $0.keys.values.first?.name.hasPrefix("LightCraft iPad") }, true)
         XCTAssertEqual(server.read { $0.sessions.count }, 0, "signed out")
 
-        // again, on a server without a sign-in service, and with the right to replace
+        // again, on a server without a sign-in service, and without the right to delete
         server.change { $0.hasBrowser = false }
         app.goBack()
         openPage(app, "settings-servers")
@@ -93,7 +93,7 @@ final class SyncUITests: XCTestCase {
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "right")
         go.tap()
         XCTAssertTrue(go.waitForNonExistence(timeout: 30))
-        XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [true], "one key, the new one")
+        XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [false], "one key, the new one")
         XCTAssertEqual(server.read { $0.sessions.count }, 0)
     }
 

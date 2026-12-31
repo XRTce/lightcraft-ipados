@@ -26,6 +26,13 @@ pub struct SyncPhoto {
     pub albums: Vec<String>,
 }
 
+/// An album the person fills, as the sync sees it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SyncAlbum {
+    pub id: u64,
+    pub name: String,
+}
+
 /// Stands for what a photo is edited to: the same number as long as nothing changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct SyncStamps {
@@ -157,6 +164,18 @@ impl Core {
             })
         });
         photos.collect()
+    }
+
+    /// The photos in Recently Deleted. One that is in neither list went another way, as by undoing its import.
+    pub fn sync_deleted(&self) -> Vec<u64> {
+        self.lock().catalog.photos().filter(|p| p.deleted && !p.local).map(|p| p.id.0).collect()
+    }
+
+    /// The albums [`SyncPhoto::albums`] names, also empty ones.
+    pub fn sync_albums(&self) -> Vec<SyncAlbum> {
+        let s = self.lock();
+        let albums = s.catalog.albums().filter(|a| !a.folder && a.smart.is_none() && !a.quick);
+        albums.map(|a| SyncAlbum { id: a.id.0, name: a.name.clone() }).collect()
     }
 
     /// Reads all settings of each photo: ask for a few hundred at a time, as commands wait meanwhile. Photos that are gone are left out.

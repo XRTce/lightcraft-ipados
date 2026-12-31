@@ -16,7 +16,7 @@ enum TestMedia {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let colors = [UIColor(hue: Double(n % 10) / 10, saturation: 0.6, brightness: 0.9, alpha: 1).cgColor, UIColor.black.cgColor] as CFArray
+            let colors = [UIColor(hue: Double(n % 10) / 10, saturation: 0.6, brightness: 0.9 - 0.1 * Double(n / 10), alpha: 1).cgColor, UIColor.black.cgColor] as CFArray
             let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: nil)!
             context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
             UIColor.white.setFill()

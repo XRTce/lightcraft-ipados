@@ -419,6 +419,8 @@ nonisolated final class Engine: Sendable {
     // MARK: Sync
 
     func syncPhotos() async throws -> [SyncPhoto] { try await on(commands) { [core] in core.syncPhotos() } }
+    func syncDeleted() async throws -> [UInt64] { try await on(commands) { [core] in core.syncDeleted() } }
+    func syncAlbums() async throws -> [SyncAlbum] { try await on(commands) { [core] in core.syncAlbums() } }
     func syncStamps(_ photos: [UInt64]) async throws -> [SyncStamps] { try await on(commands) { [core] in core.syncStamps(ids: photos) } }
     func syncDevelop(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncDevelop(photo: photo) } }
     func syncInfo(_ photo: UInt64) async throws -> String? { try await on(commands) { [core] in core.syncInfo(photo: photo) } }

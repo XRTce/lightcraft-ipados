@@ -269,7 +269,7 @@ final class Outbox {
     /// Compare with what the server has, and hand the rest to iPadOS.
     private func send(_ parcels: Set<String>, _ immich: Immich) async throws {
         while true {
-            let room = (isInFront ? 3 : 12) - uploads.count
+            let room = (isInFront ? 3 : 12) - uploads.count(Self.prefix)
             let next = items.filter { parcels.contains($0.parcel) && $0.step == .waiting }.prefix(max(0, room))
             if next.isEmpty { return }
             var sums: [(id: String, sha1: Data)] = []
@@ -294,7 +294,7 @@ final class Outbox {
                         // (given up meanwhile)
                         guard items.contains(where: { $0.id == id }) else { try? FileManager.default.removeItem(at: body); continue }
                         change(id) { $0.step = .sending; $0.tries += 1 }
-                        uploads.send(name, upload, onlyWiFi: false)
+                        uploads.send(name, upload, onlyWiFi: false, isFirst: true)
                     } catch { change(id) { $0.step = .failed; $0.reason = text(of: error) } }
                 }
             }

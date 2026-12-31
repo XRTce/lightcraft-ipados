@@ -30,12 +30,19 @@ struct SyncView: View {
                         Text("None").tag(SyncSettings.Originals.none)
                     }
                     if sync.settings.originals == .albums { albums }
-                    Toggle("Make My Albums There Too", isOn: $sync.settings.makesAlbums)
                     Toggle("Keep Originals in the Archive", isOn: $sync.settings.archives)
                 } header: {
                     Text("Originals").foregroundStyle(Design.quiet)
                 } footer: {
                     Text("In the archive they don't show in Immich's timeline, so that it has your finished pictures only.").foregroundStyle(Design.quiet)
+                }
+                Section {
+                    Toggle("Keep My Albums There the Same", isOn: Binding { sync.settings.keepsAlbums != false } set: { sync.settings.keepsAlbums = $0 }).accessibilityIdentifier("sync-albums")
+                    Toggle("Delete There Too", isOn: Binding { sync.settings.deletes == true } set: { sync.settings.deletes = $0 }).accessibilityIdentifier("sync-deletes")
+                } header: {
+                    Text("What Immich Follows").foregroundStyle(Design.quiet)
+                } footer: {
+                    Text("Photos you delete here then go to Immich's trash, and come back from it when you restore them here. What is deleted in Immich always stays here.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Picker("Get Photos", selection: $sync.settings.gets) {
@@ -156,8 +163,7 @@ struct SyncView: View {
                     Text("\(left.count) photos, \(size(left.reduce(0) { $0 + (sync.photos[$1]?.bytes ?? 0) })). Those the server has already are not sent again.")
                 }
         }
-        let waiting = sync.count(.waiting) + sync.count(.sending)
-        if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit().foregroundStyle(Design.quiet) } }
+        if sync.toSend > 0 { LabeledContent("To Send") { Text("\(sync.toSend), \(size(sync.remaining))").monospacedDigit().foregroundStyle(Design.quiet) } }
         let failed = sync.photos.values.filter { $0.state == .failed }
         if !failed.isEmpty {
             VStack(alignment: .leading) {

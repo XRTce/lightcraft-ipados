@@ -242,7 +242,8 @@ struct SyncModelTests {
         #expect(try await pad.engine.history().undo == undo, "undo is for what the person did")
         #expect(pad.sync.photos.count == 2)
 
-        // deleted here: it stays there, and does not come back by itself
+        // deleted here only: it stays there, and does not come back by itself
+        pad.sync.settings.deletes = false
         try await pad.engine.run(.delete([new]))
         try await TestMedia.wait { pad.sync.photos[new] == nil }
         pad.sync.getRefused()
@@ -251,6 +252,101 @@ struct SyncModelTests {
         #expect(try await pad.sync.elsewhere(true).contains(starred), "the person can get it again")
         let again = try await pad.sync.fetch(starred)
         #expect(pad.sync.photos[again]?.state == .there)
+    }
+
+    @Test func whatIsDeletedHereGoesToTheTrashThereAndNeverTheOtherWay() async throws {
+        let server = try StandInImmich(), pad = try await Device("del", server), (card, files) = try photos(3)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        var ids: [UInt64] = []
+        for file in files { ids.append(try await pad.add(file)) }
+        try await pad.engine.run(Call("photo.virtualCopy", ["ids": JSON([ids[2]])]))
+        let copy = try #require(try await pad.engine.syncPhotos().first { $0.copyOf == ids[2] }?.id)
+        try await pad.turnOn()
+        #expect(pad.sync.settings.deletes == true)
+        let assets = try ids.map { try #require(pad.sync.photos[$0]?.asset) }
+        func inTrash(_ index: Int) -> Bool? { server.read { $0.assets[assets[index]]?.isTrashed } }
+
+        try await pad.engine.run(.delete([ids[0]]))
+        try await TestMedia.wait { inTrash(0) == true }
+        #expect(inTrash(1) == false && inTrash(2) == false)
+        try await pad.engine.run(Call("photo.restore", ["ids": JSON([ids[0]])]))
+        try await TestMedia.wait { inTrash(0) == false && pad.sync.photos[ids[0]]?.state == .there }
+
+        // the file of a photo is needed as long as a copy of it is here
+        try await pad.engine.run(.delete([ids[2]]))
+        try await TestMedia.wait { pad.sync.photos[ids[2]] == nil }
+        try await pad.sync.look()
+        #expect(inTrash(2) == false)
+        try await pad.engine.run(.delete([copy]))
+        try await TestMedia.wait { inTrash(2) == true }
+
+        // deleted there, into the trash and for good: it stays here
+        server.change { $0.assets[assets[1]]?.isTrashed = true }
+        try await pad.sync.look()
+        #expect(pad.sync.photos[ids[1]]?.state == .trashed)
+        server.change { $0.assets[assets[1]] = nil }
+        try await pad.sync.look()
+        let here = try await pad.engine.syncPhotos().map(\.id)
+        #expect(here.contains(ids[1]) && here.contains(ids[0]) && pad.sync.photos[ids[1]]?.state == .gone)
+    }
+
+    @Test func aKeyThatMayNotDeleteHoldsNothingElseUp() async throws {
+        let server = try StandInImmich()
+        server.change { $0.rights = Immich.rights }
+        let pad = try await Device("may", server), (card, files) = try photos(2)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        let id = try await pad.add(files[0])
+        try await pad.turnOn()
+        #expect(pad.sync.settings.deletes == false && pad.sync.missingRights.isEmpty)
+        pad.sync.settings.deletes = true
+        try await TestMedia.wait { pad.sync.missingRights == [Immich.rightToReplace] }
+        try await pad.engine.run(.delete([id]))
+        let other = try await pad.add(files[1])
+        try await TestMedia.wait { pad.sync.photos[other]?.state == .there }
+        #expect(server.read { !$0.assets.values.contains(where: \.isTrashed) } && pad.sync.problem == nil)
+    }
+
+    @Test func albumsInImmichFollowTheOnesHere() async throws {
+        let server = try StandInImmich(), pad = try await Device("alb", server), (card, files) = try photos(3)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        var ids: [UInt64] = []
+        for file in files { ids.append(try await pad.add(file)) }
+        try await pad.turnOn()
+        let assets = try ids.map { try #require(pad.sync.photos[$0]?.asset) }
+        func there(_ name: String) -> Set<String>? { server.read { $0.album(name).map { Set($0.assets) } } }
+
+        // an album made after the photos were sent
+        try await pad.engine.run(Call("album.create", ["name": "Alps", "ids": JSON(ids)]))
+        try await TestMedia.wait { there("Alps") == Set(assets) }
+        let album = try #require(try await pad.engine.syncAlbums().first { $0.name == "Alps" }?.id)
+        // somebody puts a picture of their own in
+        server.change { state in for (id, album) in state.albums where album.name == "Alps" { state.albums[id]?.assets.append("theirs") } }
+        try await pad.engine.run(Call("album.removePhotos", ["id": JSON(album), "ids": JSON([ids[0]])]))
+        try await TestMedia.wait { there("Alps") == [assets[1], assets[2], "theirs"] }
+        try await pad.engine.run(Call("album.rename", ["id": JSON(album), "name": "Andes"]))
+        try await TestMedia.wait { there("Andes") == [assets[1], assets[2], "theirs"] && there("Alps") == nil }
+        try await pad.engine.run(Call("album.delete", ["id": JSON(album)]))
+        try await TestMedia.wait { there("Andes") == ["theirs"] }
+
+        // one that nobody else uses goes with the one here, and no photo with it
+        try await pad.engine.run(Call("album.create", ["name": "Coast", "ids": JSON([ids[0]])]))
+        try await TestMedia.wait { there("Coast") == [assets[0]] }
+        let coast = try #require(try await pad.engine.syncAlbums().first { $0.name == "Coast" }?.id)
+        try await pad.engine.run(Call("album.delete", ["id": JSON(coast)]))
+        try await TestMedia.wait { there("Coast") == nil }
+        #expect(server.read { state in assets.allSatisfy { state.assets[$0]?.isTrashed == false } })
+    }
+
+    @Test func manyPhotosLieReadyForIPadOSAtOnce() async throws {
+        let server = try StandInImmich(), pad = try await Device("many", server), (card, files) = try photos(30)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        for file in files { _ = try await pad.add(file) }
+        server.change { $0.isSlow = true }
+        try await pad.sync.turnOn(pad.servers.servers[0], present: true)
+        try await TestMedia.wait { pad.sync.count(.waiting) == 0 && pad.sync.count(.sending) > 12 }
+        server.change { $0.isSlow = false }
+        try await pad.settled()
+        #expect(pad.sync.count(.there) == 30 && server.read { $0.assets.values.filter { $0.name.hasPrefix("IMG") }.count } == 30)
     }
 
     @Test func anOriginalThatIsOnlyInImmichIsNotForgotten() async throws {

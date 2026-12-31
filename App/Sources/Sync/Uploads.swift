@@ -23,7 +23,7 @@ final class Uploads {
         settings.httpMaximumConnectionsPerHost = 3
         settings.sessionSendsLaunchEvents = true
         settings.httpShouldSetCookies = false
-        settings.timeoutIntervalForResource = 3 * 24 * 3600
+        settings.timeoutIntervalForResource = 7 * 24 * 3600
         let listener = Listener()
         session = URLSession(configuration: settings, delegate: listener, delegateQueue: .main)
         listener.owner = self
@@ -45,15 +45,18 @@ final class Uploads {
     private nonisolated static func fileName(_ id: String) -> String { id.replacing(":", with: "-") }
 
     var count: Int { running.count }
+    func count(_ prefix: String) -> Int { running.keys.count { $0.hasPrefix(prefix) } }
     func isRunning(_ id: String) -> Bool { running[id] != nil }
 
-    func send(_ id: String, _ upload: Immich.Upload, onlyWiFi: Bool) {
+    /// `isFirst`: before the many that wait already.
+    func send(_ id: String, _ upload: Immich.Upload, onlyWiFi: Bool, isFirst: Bool = false) {
         if isClosed { return }
         var request = upload.request
         request.allowsExpensiveNetworkAccess = !onlyWiFi
         request.allowsCellularAccess = !onlyWiFi
         let task = session.uploadTask(with: request, fromFile: upload.body)
         task.taskDescription = id
+        if isFirst { task.priority = URLSessionTask.highPriority }
         running[id] = task
         parts[id] = 0
         task.resume()

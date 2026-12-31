@@ -14,8 +14,6 @@ nonisolated struct SyncSettings: Codable, Equatable, Sendable {
     var albums: Set<String> = []
     var onlyWiFi = true
     var isPaused = false
-    /// The albums photos are in here are made in Immich too.
-    var makesAlbums = false
     /// Originals go into Immich's archive, so that its timeline shows finished pictures only.
     var archives = false
     /// Devices on the same network talk to each other.
@@ -28,6 +26,10 @@ nonisolated struct SyncSettings: Codable, Equatable, Sendable {
     var gets: Gets?
     /// With their originals. Else a small copy to edit stays here.
     var getsOriginals: Bool?
+    /// The albums here are in Immich too, with the same photos. `nil`: yes.
+    var keepsAlbums: Bool?
+    /// What is deleted here goes to Immich's trash. Never the other way.
+    var deletes: Bool?
 }
 
 /// Where the original of a photo is besides here.
@@ -87,8 +89,17 @@ final class SyncModel {
     private(set) var lastSync: Date?
     /// Photos edited by a newer LightCraft than this one.
     private(set) var needsUpdate: String?
-    /// Rights the key lacks.
-    private(set) var missingRights: [String] = []
+    /// Rights the key lacks for what is turned on.
+    var missingRights: [String] { lacking.filter(neededRights.contains) }
+    private var lacking: [String] = []
+    /// What ``lacking`` was asked for.
+    @ObservationIgnored private var rightsLookedAt: [String]?
+    private var neededRights: [String] { Immich.rights + (settings.deletes == true ? [Immich.rightToReplace] : []) }
+    func isMissing(_ right: String) -> Bool { missingRights.contains(right) }
+    /// What a key may not do is told, and all else goes on.
+    private func ifAllowed(_ work: () async throws -> Void) async throws {
+        do { try await work() } catch ImmichError.missingRight(let right) { if !lacking.contains(right) { lacking.append(right) } }
+    }
 
     /// Photos whose edits can't be sent or read, and why.
     private(set) var troubles: [String: String] = [:]
@@ -152,12 +163,13 @@ final class SyncModel {
             guard let self else { return }
             (problem, needsKey) = (nil, false)
             Task {
-                if let server = self.server, let immich = try? await servers.immich(server) { self.missingRights = await (try? immich.missingRights(Immich.rights)) ?? [] }
+                (self.rightsLookedAt, self.albumsDue) = (nil, true)
                 self.outbox.retry()
                 self.retryAll()
                 self.go()
             }
         }
+        servers.keyMade = { [weak self] in if let self, settings.server == $0 { settings.deletes = $1 } }
         library.follower = { [weak self] in self?.follow($0) }
         library.restoring = { [weak self] in await self?.libraryRestoring() }
         library.restored = { [weak self] in self?.libraryRestored() }
@@ -237,7 +249,9 @@ final class SyncModel {
     /// `present`: also what is in the library now, not only what is imported from here on.
     func turnOn(_ server: SavedServer, present: Bool) async throws {
         let immich = try await servers.immich(server)
-        missingRights = try await immich.missingRights(Immich.rights)
+        lacking = try await immich.missingRights(Immich.rights + [Immich.rightToReplace])
+        // (who gave the key no right to delete does not want it)
+        settings.deletes = !lacking.contains(Immich.rightToReplace)
         if missingRights.contains("asset.upload") { throw ImmichError.missingRight("asset.upload") }
         // (no round before it is clear what is not to be sent)
         isReady = false
@@ -281,7 +295,7 @@ final class SyncModel {
                 await library.report {
                     try store.copy(to: file)
                     let new = try SyncStore(file)
-                    for kind in ["was", "unwanted"] { try new.removeAll(kind) }
+                    for kind in ["was", "unwanted", "toTrash", "toRestore", "trashed"] { try new.removeAll(kind) }
                 }
             }
             open()
@@ -393,14 +407,24 @@ final class SyncModel {
                 isLibraryNew = false
                 try await compare(engine, store)
             }
+            // (an app update may need more, and an older key does not have it)
+            if rightsLookedAt != neededRights {
+                let needed = neededRights
+                (lacking, rightsLookedAt) = (try await immich.missingRights(needed), needed)
+            }
+            try await ifAllowed { try await self.mirrorDeleted(immich, edits) }
             if lastLook < .now - max(settings.gets == .everything ? 300 : 3600, lookTook * 30) { try await lookAtAll(engine, store, edits, immich) }
-            if !settings.isPaused { try await sendOriginals(engine, edits, immich) }
+            hasMoreToSend = settings.isPaused ? false : try await sendOriginals(engine, edits, immich)
+            if albumsDue, settings.keepsAlbums != false { try await ifAllowed { try await self.matchAlbums(immich) } }
             try await syncEdits(edits)
             hasMore = try await compareLeft(edits, immich)
             if await edits.hasMore { hasMore = true }
             // (in between, what is edited here goes out)
             if hasMore, isInFront { isAskedAgain = true }
+            // (when the app is left, as many as iPadOS gives time for)
+            if hasMoreToSend, UIApplication.shared.backgroundTimeRemaining > 6 { isAskedAgain = true }
             (problem, needsKey, lastSync) = (nil, false, .now)
+            if toSend == 0, sentCount > 0 { sentCount = 0 }
             get(edits)
         } catch is CancellationError {
         } catch {
@@ -538,7 +562,7 @@ final class SyncModel {
 
     // MARK: Originals
 
-    private func change(_ id: UInt64, _ work: (inout SyncedPhoto) -> Void) {
+    func change(_ id: UInt64, _ work: (inout SyncedPhoto) -> Void) {
         guard var photo = photos[id] else { return }
         work(&photo)
         if photo == photos[id] { return }
@@ -554,19 +578,30 @@ final class SyncModel {
         }
     }
 
-    @ObservationIgnored private var present: [UInt64: SyncPhoto] = [:]
+    @ObservationIgnored private(set) var present: [UInt64: SyncPhoto] = [:]
+    @ObservationIgnored private(set) var ownAlbums: [UInt64: String] = [:]
+    /// Something changed that albums in Immich may have to follow.
+    @ObservationIgnored var albumsDue = true
+    @ObservationIgnored private var hasMoreToSend = false
 
     /// New photos are to be sent, and files that are others now.
     private func compare(_ engine: Engine, _ store: SyncStore) async throws {
         let all = try await engine.syncPhotos()
         present = Dictionary(all.map { ($0.id, $0) }) { $1 }
+        ownAlbums = Dictionary(try await engine.syncAlbums().map { ($0.id, $0.name) }) { $1 }
+        albumsDue = true
         for photo in all where photo.copyOf == nil {
             guard let known = photos[photo.id] else {
                 // (back from Recently Deleted: what was known of it still holds)
                 if var was: SyncedPhoto = store.get("was", "\(photo.id)"), was.name == photo.name, was.isFreed == true || was.bytes == photo.bytes {
                     if was.state == .sending { was.state = .waiting }
+                    if let asset = was.asset {
+                        try store.remove("toTrash", asset)
+                        // (it went to Immich's trash with the one here, and comes back with it)
+                        if store.get("trashed", asset, as: Bool.self) == true { try store.set("toRestore", asset, photo.id) }
+                    }
                     try keep(photo.id, was, in: store)
-                    if let asset = was.asset { try await edits?.link(photo.id, to: asset); changed[photo.id] = .now }
+                    if was.state != .trashed, let asset = was.asset { try await edits?.link(photo.id, to: asset); changed[photo.id] = .now }
                 } else { add(photo, isWanted: isWanted(photo)) }
                 try store.remove("was", "\(photo.id)")
                 continue
@@ -576,9 +611,13 @@ final class SyncModel {
             if known.isFreed != true, photo.bytes > 0, known.bytes != photo.bytes, known.state != .left { try await forget(photo.id) }
             if known.name != photo.name || known.bytes != photo.bytes { change(photo.id) { ($0.name, $0.bytes) = (photo.name, known.isFreed == true ? known.bytes : photo.bytes) } }
         }
+        // (only what the person deleted: a photo can also be missing because its import was undone)
+        let deleted = settings.deletes == true ? Set(try await engine.syncDeleted()) : []
         for id in photos.keys where present[id] == nil {
-            // (deleted here: nothing is deleted there. It may come back, and its original may be only there.)
+            // (it may come back, and its original may be only there)
+            uploads.cancel { $0 == "\(Self.prefix)\(id)" }
             try store.set("was", "\(id)", photos[id])
+            if deleted.contains(id), photos[id]?.state == .there, let asset = photos[id]?.asset { try store.set("toTrash", asset, id) }
             try await edits?.deletedHere(id)
             photos[id] = nil
             try store.remove("photo", "\(id)")
@@ -586,7 +625,7 @@ final class SyncModel {
     }
 
     /// Look again which photo in Immich it is.
-    private func forget(_ id: UInt64) async throws {
+    func forget(_ id: UInt64) async throws {
         try await edits?.unlink(id)
         change(id) { ($0.state, $0.sha1, $0.asset, $0.reason, $0.albums) = (.waiting, nil, nil, nil, nil) }
     }
@@ -648,12 +687,17 @@ final class SyncModel {
         for (id, photo) in photos where photo.state == .sending { change(id) { $0.state = .waiting } }
     }
 
-    private func sendOriginals(_ engine: Engine, _ edits: EditSync, _ immich: Immich) async throws {
+    /// Bytes that lie ready for iPadOS to send.
+    private var queued: UInt64 { photos.values.reduce(0) { $0 + ($1.state == .sending ? $1.bytes : 0) } }
+
+    /// Hands originals to iPadOS, many ahead: it sends them by itself, also while the app is closed, but wakes the app seldom for more. Each
+    /// needs a copy of its file until it is sent, so storage sets the limit. `true`: there is more to do at once.
+    private func sendOriginals(_ engine: Engine, _ edits: EditSync, _ immich: Immich) async throws -> Bool {
         // (without sending, only what the server may have already is of interest, and that once)
         let mayNotSend = settings.onlyWiFi && servers.isCostly
-        var seen: Set<UInt64> = []
-        while !settings.isPaused {
-            let room = (isInFront ? 3 : 12) - uploads.count
+        var seen: Set<UInt64> = [], ready = queued, handed = 0, isFull = false
+        while !settings.isPaused, !isFull, handed < 20 {
+            let room = Self.ahead - uploads.count(Self.prefix)
             let next = photos.filter { $0.value.state == .waiting && !seen.contains($0.key) && !(mayNotSend && $0.value.sha1 != nil) }.keys.sorted().prefix(20)
             seen.formUnion(next)
             if room <= 0 || next.isEmpty { break }
@@ -678,7 +722,11 @@ final class SyncModel {
                 } else if photo.isFreed == true {
                     // (it was only there, and is not any more)
                     change(id) { ($0.state, $0.asset) = (.gone, nil) }
-                } else if sent < room, !mayNotSend {
+                } else if sent < room, !mayNotSend, !isFull {
+                    if uploads.count(Self.prefix) >= 3, ready + photo.bytes > 20_000_000_000 || (try? uploads.folder.checkRoom(for: Int(clamping: photo.bytes) + 5_000_000_000)) == nil {
+                        isFull = true
+                        continue
+                    }
                     do {
                         let upload = Self.prefix + name, body = uploads.body(for: upload), path = present[id]?.path ?? ""
                         try uploads.folder.checkRoom(for: Int(clamping: photo.bytes))
@@ -689,6 +737,8 @@ final class SyncModel {
                         change(id) { $0.state = .sending; $0.tries = ($0.tries ?? 0) + 1 }
                         uploads.send(upload, made, onlyWiFi: settings.onlyWiFi)
                         sent += 1
+                        handed += 1
+                        ready += photo.bytes
                     } catch { change(id) { $0.state = .failed; $0.reason = text(of: error) } }
                 }
             }
@@ -697,14 +747,18 @@ final class SyncModel {
         for (id, photo) in photos where photo.state == .there && photo.asset != nil && store?.get("asset", "\(id)", as: String.self) != photo.asset {
             try await arrived(id, photo.asset ?? "", edits, immich)
         }
-        if settings.makesAlbums { try await fillAlbums(immich) }
+        return handed >= 20 && !isFull
     }
+    /// So many uploads are handed to iPadOS at most.
+    private static let ahead = 500
 
     private func arrived(_ id: UInt64, _ asset: String, _ edits: EditSync, _ immich: Immich) async throws {
         try await edits.link(id, to: asset)
         // (a photo that was there already stays where the person sees it)
         if settings.archives, photos[id]?.tries ?? 0 > 0 { try? await immich.set(asset, ["visibility": "archive"]) }
+        if photos[id]?.state != .there { sentCount += 1 }
         change(id) { ($0.state, $0.asset, $0.reason) = (.there, asset, nil) }
+        albumsDue = true
         // (another device may have edits of it, and this one had some before it was sent)
         try await edits.fetch([asset])
         changed[id] = .now
@@ -714,7 +768,16 @@ final class SyncModel {
     private func ended(_ name: String, _ result: Result<String, any Error>) {
         guard let id = UInt64(name.dropFirst(Self.prefix.count)) else { return }
         switch result {
-        case .success(let asset): change(id) { ($0.state, $0.asset, $0.reason) = (.there, asset, nil) }
+        case .success(let asset):
+            if photos[id] != nil {
+                sentCount += 1
+                change(id) { ($0.state, $0.asset, $0.reason) = (.there, asset, nil) }
+            } else if let store, var was: SyncedPhoto = store.get("was", "\(id)") {
+                // (deleted here in the moment it arrived)
+                (was.state, was.asset) = (.there, asset)
+                try? store.set("was", "\(id)", was)
+                if settings.deletes == true { try? store.set("toTrash", asset, id) }
+            }
         case .failure(let error):
             // (after a new sign-in, what was on its way still has the old key)
             let passes = ((error as? ImmichError)?.passes == true || error as? ImmichError == .keyRejected) && (photos[id]?.tries ?? 0) < 6
@@ -722,22 +785,6 @@ final class SyncModel {
             if passes { problem = text(of: error); return }
         }
         go()
-    }
-
-    /// The person's albums in Immich, by name. Photos are only added there, never taken out.
-    private func fillAlbums(_ immich: Immich) async throws {
-        var wanted: [String: [(UInt64, String)]] = [:]
-        for (id, photo) in photos where photo.state == .there {
-            guard let asset = photo.asset, let own = present[id]?.albums else { continue }
-            for album in own where photo.albums?.contains(album) != true { wanted[album, default: []].append((id, asset)) }
-        }
-        if wanted.isEmpty { return }
-        let there = Dictionary(try await immich.albums().map { ($0.name, $0.id) }) { first, _ in first }
-        for (name, members) in wanted {
-            let album = if let known = there[name] { known } else { try await immich.makeAlbum(name).id }
-            try await immich.add(members.map(\.1), to: album)
-            for (id, _) in members { change(id) { $0.albums = ($0.albums ?? []).union([name]) } }
-        }
     }
 
     #if DEBUG
@@ -857,6 +904,17 @@ final class SyncModel {
     }
 
     func count(_ state: SyncedPhoto.State) -> Int { photos.values.count { $0.state == state } }
+    /// How many arrived since there was nothing to send last.
+    private(set) var sentCount = 0
+    var sentPart: Double { Double(sentCount) / Double(max(sentCount + toSend, 1)) }
+    var toSend: Int { count(.waiting) + count(.sending) }
+    /// Those iPadOS sends at the moment, and how much of each is through.
+    var underWay: [(id: UInt64, name: String, part: Double)] {
+        uploads.parts.compactMap { key, part in
+            guard part > 0, key.hasPrefix(Self.prefix), let id = UInt64(key.dropFirst(Self.prefix.count)), let photo = photos[id] else { return nil }
+            return (id, photo.name, part)
+        }.sorted { $0.id < $1.id }
+    }
     /// Bytes still to send, and how much of the running uploads is through.
     var remaining: UInt64 {
         photos.reduce(0) { sum, item in
@@ -866,7 +924,7 @@ final class SyncModel {
     }
     var isMoving: Bool { uploads.count > 0 }
     /// Lines for the list of what runs.
-    var running: Int { (outbox.waiting > 0 ? 1 : 0) + (isMoving && count(.sending) > 0 ? 1 : 0) }
+    var running: Int { (outbox.waiting > 0 ? 1 : 0) + (count(.sending) > 0 ? 1 : 0) }
 
     #if DEBUG
     /// UI tests: `-testServer http://127.0.0.1:1234` is there from the start, with the key `test-key`; `-testSync YES` uses it for the sync.

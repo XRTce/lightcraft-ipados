@@ -58,6 +58,7 @@ struct ServersView: View {
 struct ServerForm: View {
     let server: SavedServer?
     @Environment(ServerModel.self) private var model
+    @Environment(SyncModel.self) private var sync
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var browser
     @State private var address: String
@@ -78,7 +79,7 @@ struct ServerForm: View {
         self.server = server
         _address = State(initialValue: server?.address ?? "")
         _name = State(initialValue: server?.name ?? "")
-        _mayReplace = State(initialValue: server?.mayReplace ?? false)
+        _mayReplace = State(initialValue: server?.mayReplace ?? true)
     }
 
     private var isUnprotected: Bool { address.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("http://") }
@@ -118,9 +119,9 @@ struct ServerForm: View {
                     Text("LightCraft makes a key of its own on the server, which can do only what it needs, and signs out again. It never keeps your password.").foregroundStyle(Design.quiet)
                 }
                 Section {
-                    Toggle("Exports May Replace Earlier Ones", isOn: $mayReplace).accessibilityIdentifier("server-may-replace")
+                    Toggle("Photos May Go to the Trash There", isOn: $mayReplace).accessibilityIdentifier("server-may-replace")
                 } footer: {
-                    Text("This lets the key move photos to the server's trash. Without it, the earlier picture stays there too when you export a photo again.").foregroundStyle(Design.quiet)
+                    Text("For photos you delete here, and for exports that take the place of earlier ones. Without it, both stay on the server.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     DisclosureGroup("Enter a Key Yourself", isExpanded: $entersKey) {
@@ -128,7 +129,7 @@ struct ServerForm: View {
                         if let problem, byKey { Text(problem).foregroundStyle(.red).accessibilityIdentifier("server-problem") }
                         Button("Connect") { connect() }.disabled(address.isEmpty || key.isEmpty || work != nil)
                         DisclosureGroup("Rights the Key Needs") {
-                            Text(verbatim: Immich.rights.joined(separator: "\n")).font(.footnote.monospaced()).textSelection(.enabled)
+                            Text(verbatim: (Immich.rights + (mayReplace ? [Immich.rightToReplace] : [])).joined(separator: "\n")).font(.footnote.monospaced()).textSelection(.enabled)
                         }
                         Text("Create the key in Immich under Account Settings, API Keys.").font(.footnote).foregroundStyle(Design.quiet)
                     }
@@ -144,6 +145,7 @@ struct ServerForm: View {
             }
         }
         .interactiveDismissDisabled(work != nil)
+        .onAppear { if server != nil, sync.settings.deletes == true { mayReplace = true } }
     }
 
     private func signIn() {

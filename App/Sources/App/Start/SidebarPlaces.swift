@@ -73,8 +73,8 @@ struct ActivityList: View {
             if sync.outbox.waiting > 0 {
                 transfer(counted("Sending ^[\(sync.outbox.waiting) export](inflect: true) to Immich"), sync.outbox.progress, sync.outbox.pause)
             }
-            if sync.isMoving, sync.count(.sending) > 0 {
-                transfer(counted("Sending originals: ^[\(sync.count(.waiting) + sync.count(.sending)) photo](inflect: true) left"), nil, sync.problem)
+            if sync.count(.sending) > 0 {
+                transfer(counted("Sending originals: ^[\(sync.toSend) photo](inflect: true) left"), sync.sentPart, sync.problem)
             }
             if library.tasks.count(where: \.cancellable) > 1 { Button("Stop All", role: .destructive) { library.run(.stopAllTasks) }.frame(minHeight: Design.row) }
         }

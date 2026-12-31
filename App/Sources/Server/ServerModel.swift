@@ -88,6 +88,8 @@ final class ServerModel {
 
     /// Told when a server has another key: what waits for one can go on.
     @ObservationIgnored var keyChanged: (() -> Void)?
+    /// A sign-in made one for this address, and whether it may move photos to the trash there.
+    @ObservationIgnored var keyMade: ((String, Bool) -> Void)?
     /// The keys this device made, by server: the next one takes the place of the last. Only their ids, which open nothing.
     private static let made = "madeKeys"
 
@@ -102,6 +104,7 @@ final class ServerModel {
         made[address] = new.id
         if let index = servers.firstIndex(where: { $0.address == address }) { servers[index].mayReplace = mayReplace; save() }
         UserDefaults.standard.set(made, forKey: Self.made)
+        keyMade?(address, mayReplace)
         return new
     }
 
