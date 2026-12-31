@@ -60,6 +60,16 @@ extension XCUIApplication {
         XCTAssertTrue(buttons["settings"].firstMatch.exists, "the sidebar opens by keyboard")
     }
 
+    /// Opens the export by its key, which iPadOS 26 can lose in the same way.
+    @MainActor
+    func openExportByKey() {
+        for _ in 0..<3 where !buttons["export-start"].exists {
+            typeKey("e", modifierFlags: [.command, .shift])
+            _ = buttons["export-start"].waitForExistence(timeout: 15)
+        }
+        XCTAssertTrue(buttons["export-start"].exists, "the export opens by keyboard: \(debugDescription)")
+    }
+
     /// The back button in front: under a sheet, the window has one as well.
     @MainActor
     func goBack() {

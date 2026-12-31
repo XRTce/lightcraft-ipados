@@ -185,8 +185,7 @@ final class SyncUITests: XCTestCase {
 
     @MainActor
     private func openExport(_ app: XCUIApplication) {
-        app.typeKey("e", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.buttons["export-start"].waitForExistence(timeout: 30))
+        app.openExportByKey()
         app.segmentedControls["export-destination"].buttons["Immich"].tap()
         XCTAssertTrue(any(app, "export-immich-album").waitForExistence(timeout: 20))
     }

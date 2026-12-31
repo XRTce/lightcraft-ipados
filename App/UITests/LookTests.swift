@@ -109,13 +109,18 @@ final class LookTests: XCTestCase {
     @MainActor
     private func openMenu(_ name: String, _ app: XCUIApplication, _ place: String) {
         openMenuBar(app)
-        let menu = Self.system.buttons[name].firstMatch
-        guard menu.waitForExistence(timeout: 10) else {
+        let menu = Self.system.buttons[name].firstMatch, window = Self.system.buttons["Window"].firstMatch
+        if menu.waitForExistence(timeout: 10) {
+            menu.tap()
+        } else if name == "Help", window.exists {
+            // (upright, a small iPad has no room for the last menu: the button after Window opens it)
+            window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 20, dy: 0)).tap()
+            XCTAssertTrue(Self.system.buttons["LightCraft Help"].waitForExistence(timeout: 10), "the last menu opens")
+        } else {
             keep("menu-missing")
             for app in [app, Self.system] { add(XCTAttachment(string: app.debugDescription)) }
             return XCTFail("no menu \(name)")
         }
-        menu.tap()
         // (its items are not known here; the picture is what counts)
         _ = Self.system.buttons["Close Window"].waitForExistence(timeout: 2)
         keep("menu-\(place)-\(name)")
@@ -157,8 +162,12 @@ final class LookTests: XCTestCase {
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
         // (wide enough, it is there from the start)
         let settings = app.buttons["settings"], wasOpen = settings.exists
-        app.typeKey("l", modifierFlags: [.command, .shift])
-        XCTAssertTrue(wasOpen ? settings.waitForNonExistence(timeout: 20) : settings.waitForExistence(timeout: 20))
+        // (iPadOS 26 can keep the first menu key after a launch to itself)
+        for _ in 0..<3 where settings.exists == wasOpen {
+            app.typeKey("l", modifierFlags: [.command, .shift])
+            _ = wasOpen ? settings.waitForNonExistence(timeout: 10) : settings.waitForExistence(timeout: 10)
+        }
+        XCTAssertNotEqual(settings.exists, wasOpen, "the sidebar opens and closes by keyboard")
         keep("\(name)-sidebar-\(wasOpen ? "closed" : "open")")
         app.typeKey("l", modifierFlags: [.command, .shift])
     }

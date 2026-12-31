@@ -2,15 +2,20 @@ import XCTest
 
 /// Filters, albums and work on many photos, on the demo library, with screenshots.
 final class LibraryActionsTests: XCTestCase {
-    @MainActor
     /// (another test may have left the iPad on its side, where fewer photos are on screen)
     override func setUp() async throws { await MainActor.run { XCUIDevice.shared.orientation = .portrait } }
 
+    @MainActor
     private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-cull.hint", "NO", "-grid.size", "200", "-grid.style", "justified"] + arguments
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["photo-cell"].firstMatch.waitForExistence(timeout: 60))
+        // (a slow simulator still turns while the app opens, and the sidebar goes when it is upright)
+        let upright = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [upright], timeout: 30), .completed, "the iPad is upright")
         return app
     }
 
@@ -253,8 +258,9 @@ final class LibraryActionsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["400 photos"].firstMatch.waitForExistence(timeout: 60))
         let grid = app.collectionViews["photo-grid"]
         let onScreen = grid.cells.count
+        // (held for long: a slow simulator draws, and so scrolls, less often)
         grid.cells.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
-            forDuration: 0.6, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.97)), withVelocity: .default, thenHoldForDuration: 3)
+            forDuration: 0.6, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.97)), withVelocity: .default, thenHoldForDuration: 10)
         let title = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]+ Selected'")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(Int(title.label.prefix { $0.isNumber }) ?? 0, onScreen + 10)
@@ -264,8 +270,11 @@ final class LibraryActionsTests: XCTestCase {
     @MainActor
     func testChosenPhotosGoIntoAnAlbum() {
         let app = launch()
-        if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
-        app.buttons["add-album"].firstMatch.tap()
+        app.openSidebarByKey()
+        let add = app.buttons["add-album"].firstMatch
+        app.reveal(add)
+        XCTAssertTrue(add.waitForExistence(timeout: 20), "on screen: \(app.debugDescription)")
+        add.tap()
         app.buttons["New Album"].firstMatch.tap()
         let name = app.alerts.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))

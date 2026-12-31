@@ -37,11 +37,17 @@ final class EditTests: XCTestCase {
     func testSwipingAndHoldingThePhoto() {
         let app = openPhoto()
         let loupe = element("loupe", in: app), before = app.staticTexts["Before"], strip = app.cells.matching(identifier: "filmstrip-photo")
-        func shown() -> String { strip.matching(NSPredicate(format: "selected == true")).firstMatch.label }
+        // (for a moment between two photos, none is the chosen one)
+        func shown() -> String? {
+            let chosen = strip.matching(NSPredicate(format: "selected == true")).firstMatch
+            return chosen.exists ? chosen.label : nil
+        }
         XCTAssertTrue(strip.firstMatch.waitForExistence(timeout: 30))
+        let one = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { shown() != nil } }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 15), .completed, "one is chosen")
         let first = shown()
         loupe.swipeLeft()
-        let next = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { shown() != first } }, object: nil)
+        let next = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { shown().map { $0 != first } ?? false } }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [next], timeout: 15), .completed, "the next photo")
         loupe.swipeRight()
         let back = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { shown() == first } }, object: nil)
