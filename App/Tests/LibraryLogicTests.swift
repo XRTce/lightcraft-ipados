@@ -114,6 +114,11 @@ struct PhotoActionTests {
         }
     }
 
+    @Test func onlyWhatIsNotInImmichCanBeSent() {
+        func sends(_ canSend: Bool) -> [PhotoAction.Effect] { effects(PhotoTarget(ids: [3, 4], count: 2, active: 3, canSend: canSend)).map(\.effect).filter { $0 == .sendToImmich([3, 4]) } }
+        #expect(sends(true).count == 1 && sends(false).isEmpty)
+    }
+
     @Test func deletedPhotosAreOnlyRestoredOrRemoved() {
         #expect(effects(PhotoTarget(ids: nil, count: 3, active: 1, isDeleted: true)).count == 2)
     }

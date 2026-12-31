@@ -123,7 +123,14 @@ final class SyncModel {
         outbox = if let test { Outbox(uploads: uploads, servers: servers, folder: test.folder.appending(path: "Outbox")) } else { Outbox(uploads: uploads, servers: servers) }
         settings = test != nil ? SyncSettings() : UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(SyncSettings.self, from: $0) } ?? SyncSettings()
         #if DEBUG
-        if test == nil { Self.useTestServer(servers) { settings.server = $0 } }
+        if test == nil {
+            // (each UI test begins with the settings of a new installation, whatever the one before it chose)
+            if UserDefaults.standard.string(forKey: "testServer")?.hasPrefix("http") == true {
+                settings = SyncSettings()
+                UserDefaults.standard.removeObject(forKey: "immichEverything")
+            }
+            Self.useTestServer(servers) { settings.server = $0 }
+        }
         #endif
         uploads.ended = { [weak self] id, result in
             if id.hasPrefix(Outbox.prefix) { self?.outbox.ended(id, result) } else { self?.ended(id, result) }
@@ -246,6 +253,8 @@ final class SyncModel {
                 }
             }
         }
+        // (they were left out when the sync was on before)
+        if present { sendNow(photos.filter { $0.value.state == .left && $0.value.isUnchosen != true }.map(\.key)) }
     }
 
     /// Everything stays, here and there.
@@ -589,13 +598,31 @@ final class SyncModel {
 
     /// Send these now, whatever is chosen for new photos. Failed ones are tried again.
     func sendNow(_ ids: [UInt64]) {
-        for id in ids {
-            if photos[id] == nil { if let photo = present[id], photo.copyOf == nil { add(photo) } } else {
-                change(id) { if [.left, .failed, .gone].contains($0.state) { ($0.state, $0.reason, $0.asset, $0.tries) = (.waiting, nil, nil, nil) } }
+        let all = originals(ids)
+        func mark() {
+            for id in all {
+                if photos[id] == nil { if let photo = present[id] { add(photo) } } else {
+                    change(id) { if Self.unsent.contains($0.state) { ($0.state, $0.reason, $0.asset, $0.tries, $0.isUnchosen) = (.waiting, nil, nil, nil, nil) } }
+                }
             }
         }
+        // (one write for thousands of photos)
+        if let store { try? store.together(mark) } else { mark() }
         go()
     }
+
+    private static let unsent: Set<SyncedPhoto.State> = [.left, .failed, .gone]
+
+    /// Whether ``sendNow(_:)`` has anything to do for these.
+    func canSend(_ ids: [UInt64]) -> Bool {
+        isOn && ids.contains { photos[present[$0]?.copyOf ?? $0].map { Self.unsent.contains($0.state) } == true }
+    }
+
+    /// A copy has the file of its original.
+    private func originals(_ ids: [UInt64]) -> Set<UInt64> { Set(ids.map { present[$0]?.copyOf ?? $0 }) }
+
+    /// Those that were here before the sync, or were not chosen for it. What somebody deleted in Immich is not among them.
+    var left: [UInt64] { photos.filter { $0.value.state == .left }.map(\.key) }
 
     func retryAll() {
         Task { await edits?.retry(); go() }

@@ -79,7 +79,7 @@ struct LibraryView: View {
     private var content: some View {
         PhotoGrid(
             library: library, contents: contents, positions: router.grids, onSelecting: { isSelecting = $0 }, onSize: { size = $0 }, onOpen: open, onCovered: { opened = nil },
-            menu: { ids, active in PhotoActions.sections(for: library.target(ids, active: active, isMissing: storage.isOffline(active))) }, perform: perform
+            menu: { ids, active in PhotoActions.sections(for: library.target(ids, active: active, isMissing: storage.isOffline(active), sync)) }, perform: perform
         )
         .overlay(alignment: .topLeading) { if let opened { GridPlaceView(place: opened, namespace: zoom) } }
         .ignoresSafeArea()
@@ -159,6 +159,7 @@ struct LibraryView: View {
         case .editTogether(let photo):
             library.setAutoSync(true)
             router.edit(photo)
+        case .sendToImmich(let ids): sync.sendNow(named(ids))
         case .deletePermanently(let ids): deleting = Deleting(ids: ids, count: ids?.count ?? library.state.selection.ids.count)
         }
     }
@@ -287,7 +288,7 @@ private struct SelectionBar: View {
             .accessibilityIdentifier("select-by")
             Spacer(minLength: 8)
             if let active = library.state.selection.active, !ids.isEmpty {
-                let sections = PhotoActions.sections(for: library.target(nil, active: active, isMissing: storage.isOffline(active)))
+                let sections = PhotoActions.sections(for: library.target(nil, active: active, isMissing: storage.isOffline(active), sync))
                 ExportButton(photos: ids).labelStyle(.iconOnly).frame(minWidth: Design.row, minHeight: Design.row)
                 Button("Compare", systemImage: "rectangle.split.2x1") { perform(.compare) }
                     .labelStyle(.iconOnly)

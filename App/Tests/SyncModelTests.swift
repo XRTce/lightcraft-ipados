@@ -400,6 +400,31 @@ struct SyncModelTests {
         try await TestMedia.wait { pad.sync.photos[old]?.state == .gone }
         #expect(pad.library.photos.contains { $0.id == old } && !server.read { $0.assets.keys.contains(asset) })
     }
+
+    @Test func photosThatWereLeftOutCanAllBeSentLater() async throws {
+        let server = try StandInImmich(), pad = try await Device("k", server), (card, files) = try photos(4)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        var ids: [UInt64] = []
+        for file in files { ids.append(try await pad.add(file)) }
+        try await pad.turnOn(present: false)
+        try await TestMedia.wait { pad.sync.toCompare == 0 && pad.sync.lastSync != nil }
+        #expect(Set(pad.sync.left) == Set(ids) && pad.sync.canSend(ids))
+        #expect(server.read { $0.assets.values.count { $0.name.hasPrefix("IMG") } } == 0)
+
+        // chosen in the library, one of them by its copy
+        let copy = try await pad.engine.takeCopy(of: ids[1], name: "Copy")
+        try await TestMedia.wait { pad.sync.go(); return pad.sync.canSend([copy]) }
+        pad.sync.sendNow([ids[0], copy])
+        try await TestMedia.wait { pad.sync.photos[ids[0]]?.state == .there && pad.sync.photos[ids[1]]?.state == .there }
+        #expect(!pad.sync.canSend([ids[0], ids[1], copy]) && Set(pad.sync.left) == Set(ids[2...]) && pad.sync.photos[copy] == nil)
+
+        // or all of them, when the sync is turned on once more
+        pad.sync.turnOff()
+        #expect(!pad.sync.canSend(ids))
+        try await pad.turnOn(present: true)
+        try await TestMedia.wait { pad.sync.count(.there) == 4 }
+        #expect(pad.sync.left.isEmpty && server.read { $0.assets.values.count { $0.name.hasPrefix("IMG") } } == 4)
+    }
 }
 
 extension TestMedia {

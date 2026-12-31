@@ -428,6 +428,16 @@
         }
       }
     },
+    "Not in Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht in Immich"
+          }
+        }
+      }
+    },
     "Nothing here has to be set up. It is for people who bring models of their own." : {
       "localizations" : {
         "de" : {
@@ -514,6 +524,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wählt Personen, das Motiv, den Hintergrund oder das Objekt, auf das du tippst. Bearbeiten › Masken."
+          }
+        }
+      }
+    },
+    "Send All to Immich…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle an Immich senden…"
           }
         }
       }

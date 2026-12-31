@@ -202,6 +202,53 @@ final class SyncUITests: XCTestCase {
         XCTAssertEqual(exposure.value as? String, edited, "the edit came with it")
     }
 
+    /// Photos that were here before the sync: some chosen in the library, then the rest from the settings.
+    @MainActor
+    func testPhotosThatWereHereBeforeAreSentTogether() throws {
+        let home = try TestMedia.folder("Before")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let card = home.appending(path: "Card")
+        try FileManager.default.createDirectory(at: card, withIntermediateDirectories: true)
+        for n in 0..<5 { try TestMedia.photo(n, in: card) }
+        let app = launch(["-testLibrary", home.appending(path: "Library").path(percentEncoded: false), "-importFrom", card.path(percentEncoded: false)], cells: false)
+        XCTAssertTrue(app.buttons["Import 5"].waitForExistence(timeout: 90))
+        app.buttons["import-start"].tap()
+        XCTAssertTrue(app.alerts["Import"].waitForExistence(timeout: 90))
+        app.alerts.buttons["OK"].tap()
+        openSettings(app, "settings-sync")
+        app.buttons["sync-on"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Only New Ones"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Only New Ones"].firstMatch.tap()
+        let rest = app.buttons["sync-send-left"].firstMatch
+        XCTAssertTrue(rest.waitForExistence(timeout: 30))
+        try audit(app, "sync-left")
+        app.goBack()
+        app.buttons["settings-done"].tap()
+        if app.buttons["settings"].firstMatch.exists { app.typeKey("l", modifierFlags: [.command, .shift]) }
+        XCTAssertTrue(app.buttons["settings"].firstMatch.waitForNonExistence(timeout: 10))
+
+        app.buttons["select"].firstMatch.tap()
+        let cells = app.descendants(matching: .any).matching(identifier: "photo-cell")
+        for n in 0..<3 { cells.element(boundBy: n).tap() }
+        app.buttons["actions"].firstMatch.tap()
+        let send = app.buttons["Send to Immich"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 20))
+        keep("send-chosen")
+        send.tap()
+        // (the server also has the sync's own pictures)
+        func sent() -> Int { server.read { $0.assets.values.count { !$0.name.hasPrefix("LightCraft-") } } }
+        for _ in 0..<60 where sent() < 3 { sleep(1) }
+        XCTAssertEqual(sent(), 3, "only the chosen ones")
+
+        openSettings(app, "settings-sync")
+        XCTAssertTrue(rest.waitForExistence(timeout: 20))
+        rest.tap()
+        app.buttons["Send All"].firstMatch.tap()
+        XCTAssertTrue(rest.waitForNonExistence(timeout: 30))
+        for _ in 0..<90 where sent() < 5 { sleep(1) }
+        XCTAssertEqual(sent(), 5)
+    }
+
     /// Pictures of other apps that are in Immich already: seen under “Everything”, and here by themselves once that is chosen.
     @MainActor
     func testALibraryThatIsInImmichAlreadyComesByItself() throws {

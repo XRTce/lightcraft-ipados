@@ -20,7 +20,8 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
    devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose lynx in the menu bar is then filled.
 
 **Libraries that exist already** are put together, not doubled. Photos are the same when their bytes are the same, whatever their names. With *Only New Ones*,
-photos that were here before are not sent, but those Immich has already are found and their edits travel. A photo deleted on one device stays in Immich
+photos that were here before are not sent until you say so: select them and choose *Actions › Send to Immich*, or send all the rest with
+*Settings › Sync › Send All to Immich*. Those Immich has already are found and their edits travel. A photo deleted on one device stays in Immich
 and on the others, and does not come back by itself; *In Immich* still lists it. If originals that are only in Immich lie in its trash, *Settings › Sync* says so and can
 download them.
 
