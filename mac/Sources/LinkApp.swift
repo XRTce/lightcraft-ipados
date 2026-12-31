@@ -1,3 +1,4 @@
+import AuthenticationServices
 import ServiceManagement
 import SwiftUI
 
@@ -30,8 +31,16 @@ struct LinkApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("LightCraft Link", systemImage: model.problem == nil ? "arrow.triangle.2.circlepath" : "exclamationmark.arrow.triangle.2.circlepath") { LinkMenu(model: model) }
+        MenuBarExtra(title, systemImage: symbol) { LinkMenu(model: model) }
         Settings { LinkSettings(model: model) }
+    }
+
+    /// The symbol is filled while another device is connected.
+    private var symbol: String {
+        model.problem != nil ? "exclamationmark.arrow.triangle.2.circlepath" : model.connected.isEmpty ? "arrow.triangle.2.circlepath" : "arrow.triangle.2.circlepath.circle.fill"
+    }
+    private var title: String {
+        model.connected.isEmpty ? "LightCraft Link" : String(localized: "LightCraft Link, connected to \(model.connected.map(\.name).formatted(.list(type: .and)))")
     }
 }
 
@@ -50,6 +59,14 @@ private struct LinkMenu: View {
             Text("\(model.linked) photos in sync")
         }
         if let note = model.note { Text(note) }
+        if !model.settings.address.isEmpty {
+            Divider()
+            // (a button, as the menu shows plain text pale; the settings list the devices)
+            ForEach(model.connected) { device in
+                Button("Connected to \(device.name)", systemImage: device.kind == "Mac" ? "macbook" : "ipad") { showSettings() }.labelStyle(.titleAndIcon)
+            }
+            if model.connected.isEmpty { Label("No device connected", systemImage: "wifi.slash").labelStyle(.titleAndIcon) }
+        }
         let open = model.openElsewhere
         if !open.isEmpty {
             Divider()
@@ -57,7 +74,7 @@ private struct LinkMenu: View {
                 Button("Continue “\(place.name.isEmpty ? String(localized: "Photo") : place.name)” from \(device.name)") { model.goOn(place) }
             }
         }
-        ForEach(model.devices.filter { model.near.contains($0.id) }) { device in
+        ForEach(model.connected) { device in
             Button("Continue on \(device.name)") { model.handOver(to: device.id) }.disabled(!model.canHandOver)
         }
         Divider()
@@ -65,12 +82,13 @@ private struct LinkMenu: View {
         Toggle("Get All Photos from Immich", isOn: $model.settings.getsAll)
         if !model.missing.isEmpty { Text("\(model.missing.count) photos are only in Immich") }
         Divider()
-        Button("Settings…") {
-            NSApp.activate()
-            openSettings()
-        }
-        .keyboardShortcut(",")
+        Button("Settings…") { showSettings() }.keyboardShortcut(",")
         Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    }
+
+    private func showSettings() {
+        NSApp.activate()
+        openSettings()
     }
 }
 
@@ -80,7 +98,11 @@ private struct LinkSettings: View {
     @State private var away = ""
     @State private var key = ""
     @State private var problem: String?
-    @State private var isWorking = false
+    @State private var email = ""
+    @State private var password = ""
+    @State private var asksPassword = false
+    @State private var work: Task<Void, Never>?
+    @Environment(\.webAuthenticationSession) private var browser
     @State private var isPicking = false
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -89,16 +111,43 @@ private struct LinkSettings: View {
             Section {
                 TextField("Immich Address", text: $address, prompt: Text(verbatim: "https://photos.example.com"))
                 TextField("Address Away from Home", text: $away, prompt: Text("Optional"))
-                SecureField("API Key", text: $key)
+                if asksPassword {
+                    TextField("Email", text: $email).textContentType(.username)
+                    SecureField("Password", text: $password).textContentType(.password)
+                }
                 HStack {
                     if let problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
                     Spacer()
-                    if isWorking { ProgressView().controlSize(.small) }
-                    if !model.settings.address.isEmpty { Button("Disconnect") { model.disconnect(); address = ""; away = "" } }
-                    Button("Connect") { connect() }.disabled(address.isEmpty || key.isEmpty || isWorking).keyboardShortcut(.defaultAction)
+                    if work != nil { ProgressView().controlSize(.small); Button("Cancel") { work?.cancel() } }
+                    if !model.settings.address.isEmpty { Button("Disconnect") { model.disconnect(); address = ""; away = "" }.disabled(work != nil) }
+                    Button(model.settings.address.isEmpty || model.settings.address != address ? "Sign In to Immich" : "Sign In Again") { signIn() }
+                        .disabled(address.isEmpty || work != nil || asksPassword && (email.isEmpty || password.isEmpty)).keyboardShortcut(.defaultAction)
                 }
             } footer: {
-                Text("The same server and account as on the iPad. The key is kept in this Mac's Keychain.").foregroundStyle(.secondary)
+                VStack(alignment: .leading) {
+                    if address.lowercased().hasPrefix("http://") { Text("This address is not encrypted: what you sign in with and the photos can be read by others on the network.") }
+                    Text("The same server and account as on the iPad. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password.")
+                }
+                .foregroundStyle(.secondary)
+            }
+            Section {
+                DisclosureGroup("Enter a Key Yourself") {
+                    SecureField("API Key", text: $key)
+                    Text("It needs: \(Immich.linkRights.joined(separator: ", "))").font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                    HStack { Spacer(); Button("Connect") { connect() }.disabled(address.isEmpty || key.isEmpty || work != nil) }
+                }
+            }
+            if !model.settings.address.isEmpty {
+                Section("Other Devices") {
+                    ForEach(model.devices) { device in
+                        LabeledContent {
+                            if model.near.contains(device.id) { Label("Connected", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon) } else { Text("Last seen \(device.time.formatted(.relative(presentation: .named)))") }
+                        } label: { Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad") }
+                    }
+                    if model.connected.isEmpty {
+                        Text("No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
             }
             Section {
                 TextField("Name of This Mac", text: $model.settings.name)
@@ -120,16 +169,52 @@ private struct LinkSettings: View {
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { if case .success(let folder) = $0 { model.settings.folder = folder.path(percentEncoded: false) } }
     }
 
-    private func connect() {
-        func whole(_ text: String) -> String {
-            let text = text.trimmingCharacters(in: .whitespaces)
-            let full = text.isEmpty || text.contains("://") ? text : "https://\(text)"
-            return full.hasSuffix("/") ? String(full.dropLast()) : full
+    private func signIn() {
+        run {
+            let typed = address, found = typed == model.settings.address ? typed : try await ImmichSignIn.find(typed)
+            address = found
+            // (it was not said that nothing is encrypted there: the person sees it first)
+            if found.hasPrefix("http://"), !typed.contains("://") { return }
+            var to = found
+            if let other = Self.whole(away), await Immich(address: found, key: "")?.answers(within: 5) != true { to = other }
+            guard let server = Immich(address: to, key: "") else { throw ImmichError.notFound }
+            let signIn = ImmichSignIn(server: server), ways = try await signIn.ways()
+            let session: ImmichSignIn.Session
+            if asksPassword {
+                session = try await signIn.logIn(email: email, password: password)
+            } else if ways.browser {
+                do { session = try await signIn.throughBrowser(browser) } catch is CancellationError {
+                    if ways.password { asksPassword = true }
+                    return
+                }
+            } else if ways.password {
+                asksPassword = true
+                return
+            } else { throw ImmichSignIn.Problem.noWay }
+            let made = try await model.makeKey(signIn, session, address: found, away: Self.whole(away) ?? "")
+            (password, asksPassword) = ("", false)
+            if made.isLeftOpen { problem = String(localized: "Connected, but the server did not answer when LightCraft Link wanted to sign out. In Immich, you can end that sign-in under Account Settings, Authorized Devices.") }
         }
-        isWorking = true
-        Task {
-            do { try await model.connect(address: whole(address), away: whole(away), key: key); (key, problem) = ("", nil) } catch { problem = error.localizedDescription }
-            isWorking = false
+    }
+
+    private func connect() {
+        run {
+            try await model.connect(address: Self.whole(address) ?? "", away: Self.whole(away) ?? "", key: key)
+            key = ""
+        }
+    }
+
+    private static func whole(_ text: String) -> String? {
+        var text = text.trimmingCharacters(in: .whitespaces)
+        while text.hasSuffix("/") { text.removeLast() }
+        return text.isEmpty ? nil : text.contains("://") ? text : "https://\(text)"
+    }
+
+    private func run(_ job: @escaping () async throws -> Void) {
+        problem = nil
+        work = Task {
+            do { try await job() } catch is CancellationError {} catch { problem = error.localizedDescription }
+            work = nil
         }
     }
 }

@@ -3,11 +3,12 @@ import Foundation
 import Network
 
 /// Stands for an Immich server in tests: photos, albums, stacks, links and stored values in memory. It can refuse, break off,
-/// fill up and forget. Written from api.immich.app and the answers of a real server (docs/sync-draft.md, section 8).
+/// fill up and forget. Written from api.immich.app and the answers of a real server (docs/sync.md).
 nonisolated final class StandInImmich: @unchecked Sendable {
     struct Asset { var name: String; var data: Data; var sidecar: Data?; var isTrashed = false; var visibility = "timeline"; var rating: Double?; var metadata: [String: Any] = [:] }
     struct Album { var name: String; var assets: [String] }
     struct Stack { var primary: String; var assets: [String] }
+    struct Key { let id: String; let name: String; let rights: [String] }
     enum Failure { case status(Int, String), hangUp }
 
     private let listener: NWListener
@@ -26,6 +27,14 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         /// The next requests whose `METHOD /path` begins so fail, one after another.
         var failures: [(request: String, how: Failure)] = []
         var requests: [String] = []
+        /// Made by a sign-in: what they are, by their secret.
+        var keys: [String: Key] = [:]
+        /// Sign-ins that go on, by their token.
+        var sessions: Set<String> = []
+        var hasBrowser = true
+        var hasPassword = true
+        /// A visit to the sign-in page: the code it gives, and what it was asked with.
+        var visits: [String: (state: String, challenge: String)] = [:]
 
         func named(_ name: String) -> [(id: String, asset: Asset)] { assets.filter { $0.value.name == name && !$0.value.isTrashed }.map { ($0.key, $0.value) } }
         func album(_ name: String) -> Album? { albums.values.first { $0.name == name } }
@@ -98,15 +107,101 @@ nonisolated final class StandInImmich: @unchecked Sendable {
             case .hangUp: return connection.cancel()
             case .status(let code, let message): (status, answer) = (code, ["message": message])
             }
-        } else if request.headers["x-api-key"] != key, !line.hasPrefix("GET /server/ping") {
-            (status, answer) = (401, ["message": "Invalid API key"])
+        } else if let open = open(line, request) {
+            (status, answer) = open
+        } else if let token = request.headers["x-immich-session-token"] {
+            (status, answer) = state.sessions.contains(token) ? signedIn(line, request, token) : (401, ["message": "Invalid user token"])
+        } else if let rights = request.headers["x-api-key"].flatMap({ $0 == key ? state.rights : state.keys[$0]?.rights }) {
+            asking = rights
+            let need = Self.right(line)
+            (status, answer) = need.isEmpty || rights.contains("all") || rights.contains(need) ? handle(line, request) : (403, ["message": "Missing required permission: \(need)"])
         } else {
-            (status, answer) = handle(line, request)
+            (status, answer) = (401, ["message": "Invalid API key"])
         }
         let data = (answer as? Data) ?? (try? JSONSerialization.data(withJSONObject: answer, options: .fragmentsAllowed)) ?? Data()
-        let type = answer is Data ? "application/octet-stream" : "application/json"
+        let type = line.hasPrefix("GET /sign-in") ? "text/html" : answer is Data ? "application/octet-stream" : "application/json"
         let head = "HTTP/1.1 \(status) X\r\nContent-Type: \(type)\r\nContent-Length: \(data.count)\r\nConnection: close\r\n\r\n"
         connection.send(content: Data(head.utf8) + data, completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    // MARK: Signing in
+
+    /// Rights of the key that asks.
+    private var asking: [String] = []
+
+    /// The right each request needs, as api.immich.app lists them.
+    private static func right(_ line: String) -> String {
+        let parts = line.split(whereSeparator: { " /?".contains($0) }).map(String.init)
+        guard parts.count > 1 else { return "" }
+        switch (parts[0], parts[1], parts.count > 3 ? parts[3] : "") {
+        case ("POST", "assets", _): return "asset.upload"
+        case ("PUT", "assets", _) where parts[2] == "copy": return "asset.copy"
+        case ("PUT", "assets", _), ("PATCH", "assets", _): return "asset.update"
+        case ("DELETE", "assets", _), ("POST", "trash", _): return "asset.delete"
+        case ("GET", "assets", "original"): return "asset.download"
+        case ("GET", "assets", "thumbnail"): return "asset.view"
+        case ("GET", "assets", _), ("POST", "search", _): return "asset.read"
+        case ("GET", "albums", _): return "album.read"
+        case ("POST", "albums", _): return "album.create"
+        case ("PUT", "albums", _): return "albumAsset.create"
+        case ("POST", "stacks", _): return "stack.create"
+        case ("GET", "stacks", _): return "stack.read"
+        case (_, "stacks", _): return "stack.update"
+        case ("POST", "shared-links", _): return "sharedLink.create"
+        default: return ""
+        }
+    }
+
+    /// What it answers to anybody.
+    private func open(_ line: String, _ request: Request) -> (Int, Any)? {
+        let json = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
+        func enter() -> (Int, Any) {
+            let token = UUID().uuidString
+            state.sessions.insert(token)
+            return (201, ["accessToken": token, "name": "Anna", "userEmail": "anna@example.com"])
+        }
+        switch line.split(separator: "?").first.map(String.init) ?? line {
+        case "GET /server/ping": return (200, ["res": "pong"])
+        case "GET /server/features": return (200, ["oauth": state.hasBrowser, "passwordLogin": state.hasPassword])
+        case "POST /oauth/authorize":
+            guard let back = json["redirectUri"] as? String, back == "app.immich:///oauth-callback", let asked = json["state"] as? String, let challenge = json["codeChallenge"] as? String
+            else { return (400, ["message": "Redirect URI is not allowed"]) }
+            let code = UUID().uuidString
+            state.visits[code] = (asked, challenge)
+            return (201, ["url": "\(address)/sign-in?code=\(code)&state=\(asked)"])
+        // (the page of a sign-in service)
+        case "GET /sign-in":
+            let query = line.components(separatedBy: "?").last ?? ""
+            return (200, Data("<html><body style='font: 40px sans-serif; padding: 60px'><p>Test Sign-In</p><a href='app.immich:///oauth-callback?\(query)'>Sign In as Anna</a></body></html>".utf8))
+        case "POST /oauth/callback":
+            guard let items = (json["url"] as? String).flatMap(URLComponents.init(string:))?.queryItems, let code = items.first(where: { $0.name == "code" })?.value,
+                let visit = state.visits.removeValue(forKey: code), visit.state == json["state"] as? String,
+                Data(SHA256.hash(data: Data((json["codeVerifier"] as? String ?? "").utf8))).base64EncodedString().prefix(43) == visit.challenge.replacing("-", with: "+").replacing("_", with: "/")
+            else { return (400, ["message": "Invalid code"]) }
+            return enter()
+        case "POST /auth/login":
+            return json["email"] as? String == "anna@example.com" && json["password"] as? String == "right" ? enter() : (401, ["message": "Incorrect email or password"])
+        default: return nil
+        }
+    }
+
+    /// What a sign-in may do here: only make and remove keys, and end.
+    private func signedIn(_ line: String, _ request: Request, _ token: String) -> (Int, Any) {
+        let json = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
+        switch line {
+        case "POST /api-keys":
+            let (id, secret, rights) = (UUID().uuidString.lowercased(), UUID().uuidString, json["permissions"] as? [String] ?? [])
+            state.keys[secret] = Key(id: id, name: json["name"] as? String ?? "", rights: rights)
+            return (201, ["id": id, "name": json["name"] ?? "", "permissions": rights, "secret": secret])
+        case "POST /auth/logout":
+            state.sessions.remove(token)
+            return (200, ["successful": true, "redirectUri": "/auth/login"])
+        case let line where line.hasPrefix("DELETE /api-keys/"):
+            guard let found = state.keys.first(where: { line.hasSuffix($0.value.id) }) else { return (400, ["message": "API Key not found"]) }
+            state.keys[found.key] = nil
+            return (204, "")
+        default: return (403, ["message": "Not in this test"])
+        }
     }
 
     // MARK: What it can
@@ -116,12 +211,12 @@ nonisolated final class StandInImmich: @unchecked Sendable {
         let json = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         let ids = json["ids"] as? [String] ?? []
         func no(_ what: String = "asset") -> (Int, Any) { (400, ["message": "Not found or no \(what) access"]) }
-        func may(_ right: String) -> Bool { state.rights.contains("all") || state.rights.contains(right) }
+        func may(_ right: String) -> Bool { asking.contains("all") || asking.contains(right) }
         func refused(_ right: String) -> (Int, Any) { (403, ["message": "Missing required permission: \(right)"]) }
 
         switch (parts[0], parts[1], parts.count) {
         case ("GET", "server", _): return parts[2] == "ping" ? (200, ["res": "pong"]) : (200, ["major": 4, "minor": 0, "patch": 1])
-        case ("GET", "api-keys", _): return (200, ["permissions": state.rights])
+        case ("GET", "api-keys", _): return (200, ["permissions": asking])
         case ("POST", "assets", 2): return may("asset.upload") ? upload(request) : refused("asset.upload")
         case ("POST", "assets", 3) where parts[2] == "bulk-upload-check":
             return (200, ["results": (json["assets"] as? [[String: String]] ?? []).map { asked -> [String: Any] in

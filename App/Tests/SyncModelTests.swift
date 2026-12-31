@@ -256,6 +256,30 @@ struct SyncModelTests {
         try await TestMedia.wait { got.last?.place?.asset == "again" }
     }
 
+    @Test func aNewSignInGoesOnWithWhatTheOldKeyLeft() async throws {
+        let server = try StandInImmich(), pad = try await Device("k", server), (card, files) = try photos(2)
+        defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }
+        _ = try await pad.add(files[0])
+        try await pad.turnOn()
+        let signIn = ImmichSignIn(server: try #require(Immich(address: server.address, key: "")))
+        func again(mayReplace: Bool) async throws {
+            _ = try await pad.servers.makeKey(signIn, signIn.logIn(email: "anna@example.com", password: "right"), for: server.address, name: "", mayReplace: mayReplace)
+        }
+        try await again(mayReplace: true)
+        #expect(server.read { $0.keys.values.map(\.rights) } == [Immich.rights + [Immich.rightToReplace]])
+        #expect(server.read { $0.sessions.isEmpty })
+
+        // somebody deletes the key on the server
+        server.change { $0.keys = [:] }
+        let new = try await pad.add(files[1])
+        try await TestMedia.wait { pad.sync.needsKey }
+        #expect(pad.sync.photos[new]?.state != .there)
+        try await again(mayReplace: false)
+        #expect(server.read { $0.keys.values.map(\.rights) } == [Immich.rights])
+        try await TestMedia.wait { pad.sync.photos[new]?.state == .there && pad.sync.problem == nil && !pad.sync.needsKey }
+        #expect(pad.sync.missingRights.isEmpty && pad.servers.servers.count == 1)
+    }
+
     @Test func onlyWhatIsChosenIsSentAndWhatWasDeletedThereStaysHere() async throws {
         let server = try StandInImmich(), pad = try await Device("f", server), (card, files) = try photos(2)
         defer { server.stop(); pad.remove(); try? FileManager.default.removeItem(at: card) }

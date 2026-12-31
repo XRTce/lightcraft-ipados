@@ -4,6 +4,236 @@
     "" : {
       "shouldTranslate" : false
     },
+    "Create the key in Immich under Account Settings, API Keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle den Schlüssel in Immich unter „Kontoeinstellungen“, „API-Schlüssel“."
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail"
+          }
+        }
+      }
+    },
+    "Enter a Key Yourself" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel selbst eingeben"
+          }
+        }
+      }
+    },
+    "Exports May Replace Earlier Ones" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporte dürfen frühere ersetzen"
+          }
+        }
+      }
+    },
+    "Last seen %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gesehen: %@"
+          }
+        }
+      }
+    },
+    "LightCraft makes a key of its own on the server, which can do only what it needs, and signs out again. It never keeps your password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft erstellt auf dem Server einen eigenen Schlüssel, der nur kann, was nötig ist, und meldet sich wieder ab. Dein Passwort wird nie gespeichert."
+          }
+        }
+      }
+    },
+    "No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Gerät ist direkt verbunden. Öffne LightCraft dort, im selben WLAN und mit demselben Immich-Konto."
+          }
+        }
+      }
+    },
+    "No Immich answers at this address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dieser Adresse antwortet kein Immich."
+          }
+        }
+      }
+    },
+    "Other Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Geräte"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort"
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu anmelden"
+          }
+        }
+      }
+    },
+    "Sign In Again…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu anmelden…"
+          }
+        }
+      }
+    },
+    "Sign In to Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Immich anmelden"
+          }
+        }
+      }
+    },
+    "Sign In to Immich…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Immich anmelden…"
+          }
+        }
+      }
+    },
+    "Signed In" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet"
+          }
+        }
+      }
+    },
+    "The answer does not belong to this sign-in. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort gehört nicht zu dieser Anmeldung. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "The key is ready, but the server did not answer when LightCraft wanted to sign out. In Immich, you can end that sign-in under Account Settings, Authorized Devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüssel ist bereit, aber der Server antwortete nicht, als LightCraft sich abmelden wollte. Du kannst diese Anmeldung in Immich in den Kontoeinstellungen unter den autorisierten Geräten beenden."
+          }
+        }
+      }
+    },
+    "The server did not accept the key. It may have expired or been deleted: sign in again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat den Schlüssel nicht akzeptiert. Vielleicht ist er abgelaufen oder gelöscht: Melde dich neu an."
+          }
+        }
+      }
+    },
+    "The server did not accept this email and password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat diese E-Mail-Adresse und dieses Passwort nicht akzeptiert."
+          }
+        }
+      }
+    },
+    "The sign-in service answered: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Anmeldedienst antwortete: %@"
+          }
+        }
+      }
+    },
+    "This address is not encrypted: what you sign in with and the photos can be read by others on the network." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Adresse ist nicht verschlüsselt: Andere im Netzwerk können deine Anmeldedaten und die Fotos mitlesen."
+          }
+        }
+      }
+    },
+    "This lets the key move photos to the server's trash. Without it, the earlier picture stays there too when you export a photo again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüssel darf dann Fotos in den Papierkorb des Servers legen. Sonst bleibt das frühere Bild auch dort, wenn du ein Foto noch einmal exportierst."
+          }
+        }
+      }
+    },
+    "This server offers no sign-in that works here. Make a key on the server and enter it yourself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server bietet keine Anmeldung, die hier funktioniert. Erstelle auf dem Server einen Schlüssel und gib ihn selbst ein."
+          }
+        }
+      }
+    },
     "…and %lld more." : {
       "localizations" : {
         "de" : {
@@ -1640,16 +1870,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Server hinzufügen"
-          }
-        }
-      }
-    },
-    "Add Server…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server hinzufügen…"
           }
         }
       }
@@ -4391,16 +4611,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erstellen"
-          }
-        }
-      }
-    },
-    "Create the key in Immich under Account Settings, API Keys. “All” is enough; for sending and sync alone these will do." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erstelle den Schlüssel in Immich unter „Kontoeinstellungen“, „API-Schlüssel“. „Alle“ genügt. Nur zum Senden und Synchronisieren reichen diese."
           }
         }
       }
@@ -11260,26 +11470,6 @@
         }
       }
     },
-    "New Key" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Schlüssel"
-          }
-        }
-      }
-    },
-    "New Key…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Schlüssel…"
-          }
-        }
-      }
-    },
     "New Keyword" : {
       "localizations" : {
         "de" : {
@@ -12824,16 +13014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zusammengefügtes Foto öffnen"
-          }
-        }
-      }
-    },
-    "Open on Other Devices" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf anderen Geräten geöffnet"
           }
         }
       }
@@ -18991,12 +19171,12 @@
         }
       }
     },
-    "The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and needs no server." : {
+    "The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and does not go through the server. Immich is still needed: the devices find each other there." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Am Namen erkennst du auf anderen Geräten, wo bearbeitet wurde. Im selben WLAN zeigen sie das Foto live, während du es bearbeitest. Diese Verbindung ist verschlüsselt und braucht keinen Server."
+            "value" : "Am Namen erkennst du auf anderen Geräten, wo bearbeitet wurde. Im selben WLAN zeigen sie das Foto live, während du es bearbeitest; diese Verbindung ist verschlüsselt und läuft nicht über den Server. Immich braucht es trotzdem: Dort finden sich die Geräte."
           }
         }
       }
@@ -19319,16 +19499,6 @@
         }
       }
     },
-    "The server did not accept the key. It may have expired: create a new one on the server and enter it here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server hat den Schlüssel nicht akzeptiert. Vielleicht ist er abgelaufen: Erstelle auf dem Server einen neuen und gib ihn hier ein."
-          }
-        }
-      }
-    },
     "The server does not have this any more." : {
       "localizations" : {
         "de" : {
@@ -19536,16 +19706,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drittel"
-          }
-        }
-      }
-    },
-    "This address is not encrypted: the key and the photos can be read by others on the network." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Adresse ist nicht verschlüsselt: Andere im Netzwerk können den Schlüssel und die Fotos lesen."
           }
         }
       }

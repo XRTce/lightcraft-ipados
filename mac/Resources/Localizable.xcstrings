@@ -101,6 +101,16 @@
         }
       }
     },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        }
+      }
+    },
     "Choose…" : {
       "localizations" : {
         "de" : {
@@ -117,6 +127,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbinden"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden"
+          }
+        }
+      }
+    },
+    "Connected to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden mit %@"
+          }
+        }
+      }
+    },
+    "Connected, but the server did not answer when LightCraft Link wanted to sign out. In Immich, you can end that sign-in under Account Settings, Authorized Devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden, aber der Server antwortete nicht, als LightCraft Link sich abmelden wollte. Du kannst diese Anmeldung in Immich in den Kontoeinstellungen unter den autorisierten Geräten beenden."
           }
         }
       }
@@ -203,6 +243,26 @@
         }
       }
     },
+    "Email" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail"
+          }
+        }
+      }
+    },
+    "Enter a Key Yourself" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel selbst eingeben"
+          }
+        }
+      }
+    },
     "Get All Photos from Immich" : {
       "localizations" : {
         "de" : {
@@ -229,6 +289,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Immich-Adresse"
+          }
+        }
+      }
+    },
+    "It needs: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er braucht: %@"
+          }
+        }
+      }
+    },
+    "Last seen %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gesehen: %@"
           }
         }
       }
@@ -283,6 +363,16 @@
         }
       }
     },
+    "LightCraft Link, connected to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LightCraft Link, verbunden mit %@"
+          }
+        }
+      }
+    },
     "LightCraft must be open and accept other programs: in LightCraft, Settings, AI Agents. Everything stays on this Mac and your server; no AI is involved." : {
       "localizations" : {
         "de" : {
@@ -299,6 +389,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name dieses Mac"
+          }
+        }
+      }
+    },
+    "No device connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Gerät verbunden"
+          }
+        }
+      }
+    },
+    "No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Gerät ist direkt verbunden. Öffne LightCraft dort, im selben WLAN und mit demselben Immich-Konto."
+          }
+        }
+      }
+    },
+    "No Immich answers at this address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dieser Adresse antwortet kein Immich."
           }
         }
       }
@@ -329,6 +449,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Optional"
+          }
+        }
+      }
+    },
+    "Other Devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Geräte"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort"
           }
         }
       }
@@ -393,6 +533,36 @@
         }
       }
     },
+    "Sign In Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu anmelden"
+          }
+        }
+      }
+    },
+    "Sign In to Immich" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Immich anmelden"
+          }
+        }
+      }
+    },
+    "The answer does not belong to this sign-in. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort gehört nicht zu dieser Anmeldung. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "The API key may not do this. On the server, give it the right “%@”." : {
       "localizations" : {
         "de" : {
@@ -423,12 +593,12 @@
         }
       }
     },
-    "The same server and account as on the iPad. The key is kept in this Mac's Keychain." : {
+    "The same server and account as on the iPad. LightCraft Link makes a key of its own there, which can do only what it needs, keeps it in this Mac's Keychain, and signs out again. It never keeps your password." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Derselbe Server und dasselbe Konto wie auf dem iPad. Der Schlüssel wird im Schlüsselbund dieses Mac aufbewahrt."
+            "value" : "Derselbe Server und dasselbe Konto wie auf dem iPad. LightCraft Link erstellt dort einen eigenen Schlüssel, der nur kann, was nötig ist, bewahrt ihn im Schlüsselbund dieses Macs auf und meldet sich wieder ab. Dein Passwort wird nie gespeichert."
           }
         }
       }
@@ -453,12 +623,22 @@
         }
       }
     },
-    "The server did not accept the key. It may have expired: create a new one on the server and enter it here." : {
+    "The server did not accept the key. It may have expired or been deleted: sign in again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server hat den Schlüssel nicht akzeptiert. Vielleicht ist er abgelaufen: Erstelle auf dem Server einen neuen und gib ihn hier ein."
+            "value" : "Der Server hat den Schlüssel nicht akzeptiert. Vielleicht ist er abgelaufen oder gelöscht: Melde dich neu an."
+          }
+        }
+      }
+    },
+    "The server did not accept this email and password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat diese E-Mail-Adresse und dieses Passwort nicht akzeptiert."
           }
         }
       }
@@ -479,16 +659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Server oder ein Tunnel davor nimmt so große Dateien nicht an. Zu Hause oder über ein VPN klappt es vielleicht."
-          }
-        }
-      }
-    },
-    "This version does not have the server's key yet. Enter it once in the settings." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Version hat den Schlüssel des Servers noch nicht. Gib ihn einmal in den Einstellungen ein."
           }
         }
       }

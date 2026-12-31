@@ -1,3 +1,4 @@
+import AuthenticationServices
 import LightCraftBridge
 import SwiftUI
 
@@ -23,13 +24,13 @@ struct ServersView: View {
                     }
                     .accessibilityIdentifier("server")
                     .contextMenu {
-                        Button("New Key…", systemImage: "key") { newKey = server }
+                        Button("Sign In Again…", systemImage: "person.badge.key") { newKey = server }
                         Button("Address Away from Home…", systemImage: "globe") { (moving, away) = (server, server.away ?? "") }
                         Button("Remove", systemImage: "trash", role: .destructive) { removing = server }
                     }
                     .swipeActions { Button("Remove", role: .destructive) { removing = server } }
                 }
-                Button("Add Server…", systemImage: "plus") { adding = true }.accessibilityIdentifier("server-add")
+                Button("Sign In to Immich…", systemImage: "person.badge.key") { adding = true }.accessibilityIdentifier("server-add")
             } footer: {
                 Text("Import photos from an Immich server of your own. Keys are kept in this iPad's Keychain, not in the library.").foregroundStyle(Design.quiet)
             }
@@ -53,23 +54,35 @@ struct ServersView: View {
     }
 }
 
+/// Signing in to a server, or giving it a key by hand.
 struct ServerForm: View {
     let server: SavedServer?
     @Environment(ServerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var browser
     @State private var address: String
     @State private var name: String
+    @State private var email = ""
+    @State private var password = ""
     @State private var key = ""
+    @State private var mayReplace: Bool
+    @State private var asksPassword = false
+    @State private var entersKey = false
     @State private var problem: String?
-    @State private var checking = false
+    /// The problem is with the key that was typed, and is told there.
+    @State private var byKey = false
+    @State private var work: Task<Void, Never>?
+    @State private var leftOpen = false
 
     init(server: SavedServer?) {
         self.server = server
         _address = State(initialValue: server?.address ?? "")
         _name = State(initialValue: server?.name ?? "")
+        _mayReplace = State(initialValue: server?.mayReplace ?? false)
     }
 
-    private var isUnprotected: Bool { SavedServer.address(from: address)?.hasPrefix("http://") == true }
+    private var isUnprotected: Bool { address.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("http://") }
+    private var isReady: Bool { !address.isEmpty && work == nil && (!asksPassword || !email.isEmpty && !password.isEmpty) }
 
     var body: some View {
         NavigationStack {
@@ -79,48 +92,115 @@ struct ServerForm: View {
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(server != nil)
                         .accessibilityIdentifier("server-address")
                     TextField("Name", text: $name)
-                    SecureField("API Key", text: $key).accessibilityIdentifier("server-key")
                 } footer: {
-                    if !address.isEmpty, isUnprotected { Text("This address is not encrypted: the key and the photos can be read by others on the network.").foregroundStyle(Design.quiet) }
-                }
-                if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("server-problem") }
-                Section {
-                    DisclosureGroup("Rights the Key Needs") {
-                        Text(verbatim: Immich.rights.joined(separator: "\n")).font(.footnote.monospaced()).textSelection(.enabled)
+                    if isUnprotected {
+                        Text("This address is not encrypted: what you sign in with and the photos can be read by others on the network.").foregroundStyle(Design.quiet).accessibilityIdentifier("server-unprotected")
                     }
+                }
+                Section {
+                    if asksPassword {
+                        TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityIdentifier("server-email")
+                        SecureField("Password", text: $password).textContentType(.password).accessibilityIdentifier("server-password")
+                    }
+                    Button { signIn() } label: {
+                        HStack {
+                            Label("Sign In to Immich", systemImage: "person.badge.key")
+                            Spacer()
+                            if work != nil { ProgressView() }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .disabled(!isReady)
+                    .accessibilityIdentifier("server-sign-in")
+                    if let problem, !byKey { Text(problem).foregroundStyle(.red).accessibilityIdentifier("server-problem") }
                 } footer: {
-                    Text("Create the key in Immich under Account Settings, API Keys. “All” is enough; for sending and sync alone these will do.").foregroundStyle(Design.quiet)
+                    Text("LightCraft makes a key of its own on the server, which can do only what it needs, and signs out again. It never keeps your password.").foregroundStyle(Design.quiet)
+                }
+                Section {
+                    Toggle("Exports May Replace Earlier Ones", isOn: $mayReplace).accessibilityIdentifier("server-may-replace")
+                } footer: {
+                    Text("This lets the key move photos to the server's trash. Without it, the earlier picture stays there too when you export a photo again.").foregroundStyle(Design.quiet)
+                }
+                Section {
+                    DisclosureGroup("Enter a Key Yourself", isExpanded: $entersKey) {
+                        SecureField("API Key", text: $key).submitLabel(.go).onSubmit { if !address.isEmpty, !key.isEmpty, work == nil { connect() } }.accessibilityIdentifier("server-key")
+                        if let problem, byKey { Text(problem).foregroundStyle(.red).accessibilityIdentifier("server-problem") }
+                        Button("Connect") { connect() }.disabled(address.isEmpty || key.isEmpty || work != nil)
+                        DisclosureGroup("Rights the Key Needs") {
+                            Text(verbatim: Immich.rights.joined(separator: "\n")).font(.footnote.monospaced()).textSelection(.enabled)
+                        }
+                        Text("Create the key in Immich under Account Settings, API Keys.").font(.footnote).foregroundStyle(Design.quiet)
+                    }
                 }
             }
-            .navigationTitle(server == nil ? "Add Server" : "New Key")
+            .navigationTitle(server == nil ? "Add Server" : "Sign In Again")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if checking { ProgressView() } else { Button("Connect") { connect() }.disabled(address.isEmpty || key.isEmpty) }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { work?.cancel(); dismiss() } }
+            }
+            .alert("Signed In", isPresented: $leftOpen) { Button("OK") { dismiss() } } message: {
+                Text("The key is ready, but the server did not answer when LightCraft wanted to sign out. In Immich, you can end that sign-in under Account Settings, Authorized Devices.")
             }
         }
-        .interactiveDismissDisabled(checking)
+        .interactiveDismissDisabled(work != nil)
+    }
+
+    private func signIn() {
+        byKey = false
+        run {
+            // (a known server keeps its address, also when it answers at its other one now)
+            let found: String
+            if let server {
+                if let away = server.away, await Immich(address: server.address, key: "")?.answers(within: 5) != true { found = away } else { found = server.address }
+            } else {
+                let typed = address
+                found = try await ImmichSignIn.find(typed)
+                address = found
+                // (it was not said that nothing is encrypted there: the person sees it first)
+                if found.hasPrefix("http://"), !typed.contains("://") { return }
+            }
+            guard let to = Immich(address: found, key: "") else { throw ImmichError.notFound }
+            let signIn = ImmichSignIn(server: to), ways = try await signIn.ways()
+            let session: ImmichSignIn.Session
+            if asksPassword {
+                session = try await signIn.logIn(email: email, password: password)
+            } else if ways.browser {
+                do { session = try await signIn.throughBrowser(browser) } catch is CancellationError {
+                    // (who closed the page may want the other way)
+                    if ways.password { asksPassword = true }
+                    return
+                }
+            } else if ways.password {
+                asksPassword = true
+                return
+            } else { throw ImmichSignIn.Problem.noWay }
+            let made = try await model.makeKey(signIn, session, for: server?.address ?? found, name: name, mayReplace: mayReplace)
+            password = ""
+            if made.isLeftOpen { leftOpen = true } else { dismiss() }
+        }
     }
 
     private func connect() {
-        checking = true
-        Task {
-            do {
-                try await model.add(address: address, name: name, key: key)
-                dismiss()
-            } catch {
-                problem = serverText(error)
-            }
-            checking = false
+        byKey = true
+        run {
+            try await model.add(address: address, name: name, key: key)
+            dismiss()
+        }
+    }
+
+    private func run(_ job: @escaping () async throws -> Void) {
+        problem = nil
+        work = Task {
+            do { try await job() } catch is CancellationError {} catch { problem = serverText(error) }
+            work = nil
         }
     }
 }
 
 func serverText(_ error: any Error) -> String {
     switch error as? ServerError {
-    case .KeyRejected: String(localized: "The server did not accept the key. It may have expired: create a new one on the server and enter it here.")
+    case .KeyRejected: String(localized: "The server did not accept the key. It may have expired or been deleted: sign in again.")
     case .Failed(let message): message
     case nil: text(of: error)
     }

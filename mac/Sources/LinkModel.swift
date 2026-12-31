@@ -21,6 +21,8 @@ final class LinkModel {
     private static let log = Logger(subsystem: "io.github.xrtce.LightCraftLink", category: "sync")
     private(set) var devices: [SyncDevice] = []
     private(set) var near: Set<String> = []
+    /// Connected directly, on this network, at this moment.
+    var connected: [SyncDevice] { devices.filter { near.contains($0.id) } }
     private(set) var linked = 0
     private(set) var missing: [String] = []
     private(set) var isFetching = false
@@ -64,13 +66,31 @@ final class LinkModel {
 
     /// Checks the server and keeps its key in the Keychain.
     func connect(address: String, away: String, key: String) async throws {
-        guard let server = Immich(address: address, key: key) else { throw ImmichError.notFound }
+        guard var server = Immich(address: address, key: key) else { throw ImmichError.notFound }
+        if let other = Immich(address: away, key: key), await !server.answers(within: 3) { server = other }
         _ = try await server.missingRights([])
         try Keychain.set(key, for: address)
         self.key = key
         settings.address = address
         settings.away = away.isEmpty ? nil : away
+        problem = nil
         wake()
+    }
+
+    /// Makes a key that can do what syncing needs and no more, in place of the one this Mac made before.
+    func makeKey(_ signIn: ImmichSignIn, _ session: ImmichSignIn.Session, address: String, away: String) async throws -> ImmichSignIn.Made {
+        let new = try await signIn.makeKey(session, name: ImmichSignIn.name("LightCraft Link, Mac sync"), rights: Immich.linkRights, replacing: made[address]) { key in
+            try await self.connect(address: address, away: away, key: key)
+        }
+        made[address] = new.id
+        return new
+    }
+
+    /// The keys this Mac made, by server. Only their ids, which open nothing.
+    @ObservationIgnored private var madeInTest: [String: String] = [:]
+    private var made: [String: String] {
+        get { isTest ? madeInTest : UserDefaults.standard.dictionary(forKey: "madeKeys") as? [String: String] ?? [:] }
+        set { if isTest { madeInTest = newValue } else { UserDefaults.standard.set(newValue, forKey: "madeKeys") } }
     }
 
     func disconnect() {
@@ -82,7 +102,7 @@ final class LinkModel {
     /// After an update: see ``Keychain``.
     private enum Missing: LocalizedError {
         case key
-        var errorDescription: String? { String(localized: "This version does not have the server's key yet. Enter it once in the settings.") }
+        var errorDescription: String? { String(localized: "This version does not have the server's key yet. Sign in once in the settings.") }
     }
 
     private func server() async throws -> Immich {

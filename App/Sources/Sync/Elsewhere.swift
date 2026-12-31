@@ -128,7 +128,16 @@ extension SyncModel {
     // MARK: Continue
 
     /// Devices on this network that can show the photo now.
-    var devicesNear: [SyncDevice] { isOn ? devices.filter { live.near.contains($0.id) } : [] }
+    var devicesNear: [SyncDevice] { isOn ? devices.filter { isConnected($0.id) } : [] }
+
+    /// Connected directly, on this network, at this moment.
+    func isConnected(_ device: String) -> Bool {
+        #if DEBUG
+            // (UI tests have no second device that answers)
+            if UserDefaults.standard.bool(forKey: "testConnected") { return true }
+        #endif
+        return live.near.contains(device)
+    }
 
     /// What other devices had open last, the newest first.
     var openElsewhere: [(device: SyncDevice, place: SyncPlace)] {

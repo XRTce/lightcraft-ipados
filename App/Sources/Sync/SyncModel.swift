@@ -69,6 +69,8 @@ final class SyncModel {
     private(set) var photos: [UInt64: SyncedPhoto] = [:]
     /// Why nothing moves at the moment.
     private(set) var problem: String?
+    /// The server does not take the key any more.
+    private(set) var needsKey = false
     private(set) var devices: [SyncDevice] = []
     private(set) var lastSync: Date?
     /// Photos edited by a newer LightCraft than this one.
@@ -116,6 +118,16 @@ final class SyncModel {
         servers.networkChanged = { [weak self] in
             self?.outbox.go()
             self?.go()
+        }
+        servers.keyChanged = { [weak self] in
+            guard let self else { return }
+            (problem, needsKey) = (nil, false)
+            Task {
+                if let server = self.server, let immich = try? await servers.immich(server) { self.missingRights = await (try? immich.missingRights(Immich.rights)) ?? [] }
+                self.outbox.retry()
+                self.retryAll()
+                self.go()
+            }
         }
         library.follower = { [weak self] in self?.follow($0) }
         library.restored = { [weak self] in self?.libraryRestored() }
@@ -301,11 +313,11 @@ final class SyncModel {
             }
             if !settings.isPaused { try await sendOriginals(engine, edits, immich) }
             try await syncEdits(edits)
-            (problem, lastSync) = (nil, .now)
+            (problem, needsKey, lastSync) = (nil, false, .now)
         } catch is CancellationError {
         } catch {
             if (error as? ImmichError)?.passes == true { servers.forgetWay(to: server) }
-            problem = text(of: error)
+            (problem, needsKey) = (text(of: error), error as? ImmichError == .keyRejected)
             Self.log.error("\(String(describing: error), privacy: .public)")
         }
     }
@@ -492,7 +504,8 @@ final class SyncModel {
         switch result {
         case .success(let asset): change(id) { ($0.state, $0.asset, $0.reason) = (.there, asset, nil) }
         case .failure(let error):
-            let passes = (error as? ImmichError)?.passes == true && (photos[id]?.tries ?? 0) < 6
+            // (after a new sign-in, what was on its way still has the old key)
+            let passes = ((error as? ImmichError)?.passes == true || error as? ImmichError == .keyRejected) && (photos[id]?.tries ?? 0) < 6
             change(id) { $0.state = passes ? .waiting : .failed; $0.reason = passes ? nil : text(of: error) }
             if passes { problem = text(of: error); return }
         }

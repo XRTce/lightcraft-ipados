@@ -100,6 +100,8 @@ struct AppLibraryTests {
 
         // from the iPad, by a newer LightCraft
         let full = try await bench.driver.run("develop.get", ["id": JSON(Int(id))])
+        // (an iPad says which settings an edit uses: LightCraft 0.24 does not list all it has)
+        try await pad.start(full)
         func edited(_ exposure: Double) -> JSON {
             guard case .object(var all) = full, case .object(var light) = full["light"] else { return .null }
             light["exposure"] = .number(exposure)
@@ -159,7 +161,8 @@ struct AppLibraryTests {
         let id = try #require(try await bench.driver.run("library.state")["selection"]["active"].double)
         let now = try await bench.driver.run("photo.inspect", ["id": JSON(Int(id))])
         #expect(now["file_name"].string == "two.jpg" && now["develop"]["light"]["exposure"].double == 2)
-        #expect(now["history"].array.count == 1, "one step, however long the drag")
+        // (LightCraft 0.24 also lists where the photo started)
+        #expect(now["history"].array.filter { $0.string != "Import" }.count == 1, "one step, however long the drag")
 
         (place.x, place.y, place.width, place.height) = (0.5, 0.5, 0.25, 0.25)
         model.follow(LinkMessage(place: place))
@@ -186,6 +189,27 @@ struct AppLibraryTests {
         try await bench.driver.run("develop.set", ["control": "light.contrast", "value": 10])
         try await model.round()
         #expect(SyncRecord(key, in: try await immich.metadata(asset))?.device != "iPad")
+    }
+
+    @Test func aSignInGivesTheMacAKeyThatIsEnough() async throws {
+        let bench = try await Bench()
+        defer { bench.end() }
+        let model = LinkModel(app: bench.driver, home: bench.home.appending(path: "Lists"), settings: bench.model().settings, key: nil, id: "mac")
+        let signIn = ImmichSignIn(server: try #require(Immich(address: bench.server.address, key: "")))
+        for _ in 0..<2 {
+            _ = try await model.makeKey(signIn, signIn.logIn(email: "anna@example.com", password: "right"), address: bench.server.address, away: "")
+        }
+        #expect(bench.server.read { $0.keys.values.map(\.rights) } == [Immich.linkRights], "one key, with few rights")
+        #expect(bench.server.read { $0.sessions.isEmpty })
+        // everything the helper does works with it
+        let photo = try await bench.add(bench.photo("one", hue: 0.3))
+        let asset = try await #require(Immich(address: bench.server.address, key: "test-key")).uploadNow(Data(contentsOf: bench.home.appending(path: "Photos/one.jpg")), name: "one.jpg")
+        try await model.round()
+        try await bench.driver.run("library.select", ["ids": [JSON(Int(photo))]])
+        try await bench.driver.run("develop.set", ["control": "light.exposure", "value": 1])
+        try await model.round()
+        #expect(bench.server.read { $0.assets[asset]?.metadata.keys.contains { $0.hasSuffix(".develop") } } == true)
+        #expect(model.problem == nil)
     }
 
     @Test func aClosedAppIsToldAndFoundAgain() async throws {

@@ -6,6 +6,7 @@ struct SyncView: View {
     @Environment(ServerModel.self) private var servers
     @Environment(LibraryModel.self) private var library
     @State private var adding = false
+    @State private var again: SavedServer?
     @State private var asking: Question?
     @State private var isWorking = false
     @State private var problem: String?
@@ -39,14 +40,26 @@ struct SyncView: View {
                     Toggle("Live Preview Nearby", isOn: $sync.settings.isLinked)
                     LabeledContent("Name") { TextField("Name", text: $name).multilineTextAlignment(.trailing).onSubmit { SyncModel.deviceName = name }.accessibilityIdentifier("sync-name") }
                     ForEach(sync.devices) { device in
-                        LabeledContent { Text(device.time, format: .relative(presentation: .named)).foregroundStyle(Design.quiet) } label: {
+                        LabeledContent {
+                            if sync.isConnected(device.id) {
+                                Label("Connected", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon)
+                            } else {
+                                Text("Last seen \(device.time.formatted(.relative(presentation: .named)))").foregroundStyle(Design.quiet)
+                            }
+                        } label: {
                             Label(device.name, systemImage: device.kind == "Mac" ? "macbook" : "ipad")
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("sync-device")
+                    }
+                    if sync.settings.isLinked, sync.devicesNear.isEmpty {
+                        Label("No device is connected directly. Open LightCraft there, on the same Wi-Fi and with the same Immich account.", systemImage: "wifi.slash")
+                            .font(.footnote).accessibilityIdentifier("sync-none-near")
                     }
                 } header: {
                     Text("This iPad and Other Devices").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and needs no server.").foregroundStyle(Design.quiet)
+                    Text("The name tells you on other devices where an edit was made. Nearby, on the same Wi-Fi, they show the photo you edit as you edit it; that connection is encrypted and does not go through the server. Immich is still needed: the devices find each other there.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Button("Turn Off Sync…") { turningOff = true }.accessibilityIdentifier("sync-off")
@@ -72,7 +85,7 @@ struct SyncView: View {
                                 Text("\(question.photos) photos, \(size(question.bytes)). Those the server has already are not sent again.")
                             }
                     }
-                    Button("Add Server…", systemImage: "plus") { adding = true }
+                    Button("Sign In to Immich…", systemImage: "person.badge.key") { adding = true }.accessibilityIdentifier("sync-sign-in")
                 } footer: {
                     Text("Photos are always imported to this iPad first. Then their originals go to your Immich server in the background, and every edit after them, so that other devices with this app show the same.").foregroundStyle(Design.quiet)
                 }
@@ -83,11 +96,13 @@ struct SyncView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { SyncModel.deviceName = name }
         .sheet(isPresented: $adding) { ServerForm(server: nil) }
+        .sheet(item: $again) { ServerForm(server: $0) }
     }
 
     @ViewBuilder private func status(_ server: SavedServer) -> some View {
         LabeledContent(server.name) { if sync.isMoving { ProgressView() } else if sync.problem == nil, sync.lastSync != nil { Image(systemName: "checkmark").accessibilityLabel("Up to date") } }
         if let problem = sync.problem { Label(problem, systemImage: "wifi.exclamationmark").font(.footnote).accessibilityIdentifier("sync-trouble") }
+        if sync.needsKey || !sync.missingRights.isEmpty { Button("Sign In Again…", systemImage: "person.badge.key") { again = server }.accessibilityIdentifier("sync-again") }
         LabeledContent("In Immich") { Text(sync.count(.there), format: .number).foregroundStyle(Design.quiet) }.accessibilityIdentifier("sync-there")
         let waiting = sync.count(.waiting) + sync.count(.sending)
         if waiting > 0 { LabeledContent("To Send") { Text("\(waiting), \(size(sync.remaining))").monospacedDigit().foregroundStyle(Design.quiet) } }

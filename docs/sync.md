@@ -7,22 +7,35 @@ Written from Immich's public documentation (api.immich.app, docs.immich.app) and
 
 ## For photographers
 
-1. *Settings › Sync*: choose the server. Imports then go to Immich in the background, also while the app is closed.
+1. *Settings › Sync › Sign In to Immich*: enter the server's address and sign in as you do in the browser, with a passkey if your sign-in service
+   has them. Then turn on sync. Imports then go to Immich in the background, also while the app is closed.
 2. On a second device, add the same server and turn on sync. *In Immich* in the sidebar lists what the others have; take photos whole, or small to edit.
 3. Edits, stars, flags, labels, texts, versions and virtual copies travel by themselves. If two devices changed the same photo, the newer edit shows and
    the other one is kept as a version, "Edited on …".
 4. *Export › Immich* puts finished pictures into a new or existing album. They wait in the *Outbox* until the server has them.
-5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there.
+5. With both devices on one network, one shows live what the other edits. *Continue on …* carries on there. Which
+   devices are connected is shown in the sidebar and in *Settings › Sync* on the iPad, and in the menu of *LightCraft Link*, whose symbol is then filled.
 
 **Immich is no backup by itself.** Edits lie in its database, originals in its folders; both need backing up.
 
-### The API key
+### Signing in, and the API key
+
+The app does not stay signed in. It uses the sign-in once to make an API key of its own, which can do only what is listed here, keeps that in the Keychain, and
+signs out. The key is named after its use and the time, like "LightCraft iPad, sync and export, 2026-12-31 14:05:32". Signing in again makes a new one and
+deletes the one this device made before. Removing a server here leaves its key there: delete it in Immich under *Account Settings › API Keys*.
+
+- With a sign-in service (OAuth) in Immich, its page opens in the system's own window: the app sees neither password nor passkey. The service must allow the
+  address `app.immich:///oauth-callback`, which Immich's documentation asks for anyway, for its own app.
+- Without one, or after closing that window, the app asks for email and password and does not keep them.
+- *Enter a Key Yourself* is there too. Never give such a key more rights than these:
 
 | Rights | For |
 |---|---|
 | `asset.read` `asset.view` `asset.download` `asset.upload` `asset.update` `asset.copy` | photos and edits |
 | `album.read` `album.create` `albumAsset.create` `stack.create` `stack.read` `stack.update` `sharedLink.create` | exports |
-| `asset.delete` | only to replace an earlier export |
+| `asset.delete` | only to replace an earlier export, by the switch *Exports May Replace Earlier Ones* |
+
+*LightCraft Link* on the Mac needs `asset.read` `asset.download` `asset.upload` `asset.update` only.
 
 A server can have a second address for away from home. From outside, use a VPN or HTTPS, never the bare port.
 
@@ -35,8 +48,15 @@ Download it from the [latest release](https://github.com/XRTce/lightcraft-ipados
 the iPad. It works while LightCraft is open.
 
 - The key lies in the Mac's keychain, under a name of its own for each build. An app without a paid signature would otherwise make macOS ask for the
-  password after every update, and "Always Allow" would not last. So **after an update the key is entered once more**.
+  password after every update, and "Always Allow" would not last. So **after an update, sign in once more** in its settings.
 - A Mac with an older LightCraft shows edits that use settings it does not know, but does not write over them, and says so.
+
+### How the sign-in works
+
+`ImmichSignIn`, for both apps. `POST /oauth/authorize` with PKCE and a random state gives the page, `ASWebAuthenticationSession` shows it without cookies of
+earlier visits, and only an answer with the same state is taken to `POST /oauth/callback`. The session that comes back may do everything, so it is held in memory for
+three requests: `POST /api-keys`, `DELETE /api-keys/<the one before>`, `POST /auth/logout`. It ends also when a step fails or the person closes the
+window. If the server is gone by then, the app says that the sign-in is still open there. A new key that can't be stored is deleted again.
 
 ## What is kept where
 
@@ -83,7 +103,8 @@ pictures, they are made again.
 
 ## The direct link
 
-`DirectLink`: Bonjour `_lightcraft-link._tcp`, TLS with a pre-shared key, Network framework. There is no pairing code. Each device publishes its Curve25519 public
+`DirectLink`: Bonjour `_lightcraft-link._tcp`, TLS with a pre-shared key, Network framework. There is no pairing code, but it needs Immich: devices learn
+there of each other, and which photo is which. A device that sleeps or leaves is noticed after some 15 seconds. Each device publishes its Curve25519 public
 key on the board, where only somebody with access to the Immich account can write, and both work out the same secret (`LinkKey`). The name of the key in TLS is plain text: with a
 zero byte in it the connection fails.
 
@@ -101,7 +122,7 @@ What is followed live is not an edit made here: it is not sent, and leaves no "E
 
 ## Tests
 
-`App/StandIn` is a small server in memory that breaks off, refuses and fills up on request. `SyncTests` and `SyncModelTests` run two devices against it, `SyncUITests` the screens,
+`App/StandIn` is a small server in memory that breaks off, refuses and fills up on request. It has a sign-in page too, and knows which right each request needs. `SyncTests` and `SyncModelTests` run two devices against it, `SyncUITests` the screens,
 `mac/Tests` the helper with the official app if it is installed, with a library made for the test.
 
 To try the helper (debug build) without your own library, start LightCraft with `--control <port>` and a library of its own, and the helper with `LINK_TEST=<folder>`. The

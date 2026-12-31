@@ -22,7 +22,7 @@ nonisolated enum ImmichError: LocalizedError, Equatable, Sendable {
 
     var errorDescription: String? {
         switch self {
-        case .keyRejected: String(localized: "The server did not accept the key. It may have expired: create a new one on the server and enter it here.")
+        case .keyRejected: String(localized: "The server did not accept the key. It may have expired or been deleted: sign in again.")
         case .missingRight(let right): String(localized: "The API key may not do this. On the server, give it the right “\(right)”.")
         case .tooLarge: String(localized: "The server, or a tunnel before it, does not take files this large. At home, or through a VPN, it may work.")
         case .notFound: String(localized: "The server does not have this any more.")
@@ -38,6 +38,8 @@ nonisolated struct Immich: Sendable {
     /// Without `/api`.
     let address: URL
     let key: String
+    /// Of a sign-in, in place of a key: only ``ImmichSignIn`` has one, for a moment.
+    var token: String?
     var session: URLSession = Self.plain
 
     struct Asset: Sendable, Equatable { let id: String; let isTrashed: Bool }
@@ -78,7 +80,7 @@ nonisolated struct Immich: Sendable {
         guard let url = URL(string: address.absoluteString + "/api" + path) else { throw ImmichError.notFound }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        if let token { request.setValue(token, forHTTPHeaderField: "x-immich-session-token") } else if !key.isEmpty { request.setValue(key, forHTTPHeaderField: "x-api-key") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
@@ -137,6 +139,11 @@ nonisolated struct Immich: Sendable {
         return rights.isEmpty || rights.contains("all") ? [] : needed.filter { !rights.contains($0) }
     }
 
+    /// Beside ``rights``: an export then takes the place of an earlier one, which goes to the server's trash.
+    static let rightToReplace = "asset.delete"
+    /// What LightCraft Link on the Mac needs.
+    static let linkRights = ["asset.read", "asset.download", "asset.upload", "asset.update"]
+    /// What this app needs, for importing, exports and sync.
     static let rights = [
         "asset.read", "asset.view", "asset.download", "asset.upload", "asset.update", "asset.copy", "album.read", "album.create", "albumAsset.create",
         "stack.create", "stack.read", "stack.update", "sharedLink.create",

@@ -205,7 +205,8 @@ final class Outbox {
         case .success(let asset): change(id) { $0.step = .sent; $0.asset = asset }
         case .failure(let error):
             // (what breaks off again and again will not get through by itself)
-            let passes = (error as? ImmichError)?.passes == true && (items.first { $0.id == id }?.tries ?? 0) < 6
+            // (after a new sign-in, what was on its way still has the old key)
+            let passes = ((error as? ImmichError)?.passes == true || error as? ImmichError == .keyRejected) && (items.first { $0.id == id }?.tries ?? 0) < 6
             change(id) { $0.step = passes ? .waiting : .failed; $0.reason = passes ? nil : text(of: error) }
             if passes {
                 pause = text(of: error)

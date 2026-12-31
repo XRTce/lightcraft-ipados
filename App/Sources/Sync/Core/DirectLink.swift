@@ -95,6 +95,9 @@ final class DirectLink {
         tcp.noDelay = true
         tcp.enableKeepalive = true
         tcp.keepaliveIdle = 5
+        // (a device that sleeps or leaves says nothing: after some 15 seconds it no longer counts as connected)
+        tcp.keepaliveInterval = 3
+        tcp.keepaliveCount = 3
         return NWParameters(tls: tls, tcp: tcp)
     }
 

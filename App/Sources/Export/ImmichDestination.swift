@@ -24,7 +24,7 @@ struct ImmichDestination: View {
     var body: some View {
         Group {
             if servers.servers.isEmpty {
-                Button("Add Server…", systemImage: "plus") { adding = true }.accessibilityIdentifier("export-add-server")
+                Button("Sign In to Immich…", systemImage: "person.badge.key") { adding = true }.accessibilityIdentifier("export-add-server")
             } else {
                 if servers.servers.count > 1 {
                     Picker("Server", selection: target.server) { ForEach(servers.servers) { Text($0.name).tag($0.address) } }

@@ -9,6 +9,8 @@ nonisolated struct SavedServer: Codable, Hashable, Identifiable, Sendable {
     let address: String
     /// Where it is reached when not at home.
     var away: String?
+    /// Its key may move earlier exports to the trash. For the next sign-in; a new server starts without.
+    var mayReplace: Bool?
     var id: String { address }
 
     /// What was typed as an address the server client takes: `photos.local:2283` means `http://photos.local:2283`.
@@ -84,18 +86,39 @@ final class ServerModel {
         save()
     }
 
-    /// Add a server that answers and takes the key, or give a known one a new key.
-    func add(address typed: String, name: String, key: String) async throws {
+    /// Told when a server has another key: what waits for one can go on.
+    @ObservationIgnored var keyChanged: (() -> Void)?
+    /// The keys this device made, by server: the next one takes the place of the last. Only their ids, which open nothing.
+    private static let made = "madeKeys"
+
+    /// Makes a key that can do what this app needs and no more. `mayReplace`: also move photos to the trash there, for exports
+    /// that take the place of earlier ones.
+    func makeKey(_ signIn: ImmichSignIn, _ session: ImmichSignIn.Session, for address: String, name: String, mayReplace: Bool) async throws -> ImmichSignIn.Made {
+        var made = UserDefaults.standard.dictionary(forKey: Self.made) as? [String: String] ?? [:]
+        let rights = Immich.rights + (mayReplace ? [Immich.rightToReplace] : [])
+        let new = try await signIn.makeKey(session, name: ImmichSignIn.name("LightCraft iPad, sync and export"), rights: rights, replacing: made[address]) { key in
+            try await self.add(address: address, name: name, key: key, reachedAt: signIn.server.address.absoluteString)
+        }
+        made[address] = new.id
+        if let index = servers.firstIndex(where: { $0.address == address }) { servers[index].mayReplace = mayReplace; save() }
+        UserDefaults.standard.set(made, forKey: Self.made)
+        return new
+    }
+
+    /// Add a server that answers and takes the key, or give a known one a new key. `reachedAt`: its other address, when it
+    /// answers there now.
+    func add(address typed: String, name: String, key: String, reachedAt: String? = nil) async throws {
         guard let address = SavedServer.address(from: typed) else {
             throw CoreError.Command(message: String(localized: "This is not the address of a server. It looks like https://photos.example.com."))
         }
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        _ = try await Self.reach { try PhotoServer(address: address, key: key).check() }
+        _ = try await Self.reach { try PhotoServer(address: reachedAt ?? address, key: key).check() }
         try Keychain.set(key, for: address)
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let server = SavedServer(name: name.isEmpty ? URLComponents(string: address)?.host ?? address : name, address: address, away: self.server(address)?.away)
-        servers = servers.filter { $0.address != address } + [server]
+        if let index = servers.firstIndex(where: { $0.address == address }) { servers[index] = server } else { servers.append(server) }
         save()
+        keyChanged?()
     }
 
     func remove(_ server: SavedServer) {

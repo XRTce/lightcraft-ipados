@@ -114,30 +114,34 @@ struct RemotePicture: View {
     }
 }
 
-/// In the sidebar: go on with what is open on another device.
+/// In the sidebar: which devices are connected, and what is open on them to go on with.
 struct ContinueSection: View {
     @Environment(SyncModel.self) private var sync
     @Environment(Router.self) private var router
 
     var body: some View {
-        let open = sync.openElsewhere
-        if !open.isEmpty {
+        let open = sync.openElsewhere, idle = sync.devicesNear.filter { device in !open.contains { $0.device.id == device.id } }
+        if !open.isEmpty || !idle.isEmpty {
             Section {
                 ForEach(open, id: \.device.id) { device, place in
-                    Button { router.follows = device.id } label: {
-                        Label {
-                            Text(device.name)
-                            Text(place.name.isEmpty ? String(localized: "A photo") : place.name).font(.caption).foregroundStyle(Design.quiet)
-                        } icon: {
-                            Image(systemName: device.kind == "Mac" ? "macbook" : "ipad")
-                        }
-                    }
-                    .accessibilityHint(sync.live.near.contains(device.id) ? "Shows the photo as it is edited there" : "Shows the photo that was open there")
-                    .accessibilityIdentifier("continue")
+                    Button { router.follows = device.id } label: { row(device, place.name.isEmpty ? String(localized: "A photo") : place.name) }
+                        .accessibilityHint(sync.isConnected(device.id) ? "Shows the photo as it is edited there" : "Shows the photo that was open there")
+                        .accessibilityIdentifier("continue")
                 }
+                ForEach(idle) { row($0, nil).accessibilityElement(children: .combine).accessibilityIdentifier("connected-device") }
             } header: {
-                Text("Open on Other Devices").foregroundStyle(Design.quiet)
+                Text("Other Devices").foregroundStyle(Design.quiet)
             }
+        }
+    }
+
+    private func row(_ device: SyncDevice, _ photo: String?) -> some View {
+        Label {
+            Text(device.name)
+            if sync.isConnected(device.id) { Text("Connected").font(.caption).foregroundStyle(Design.quiet) }
+            if let photo { Text(photo).font(.caption).foregroundStyle(Design.quiet) }
+        } icon: {
+            Image(systemName: device.kind == "Mac" ? "macbook" : "ipad")
         }
     }
 }

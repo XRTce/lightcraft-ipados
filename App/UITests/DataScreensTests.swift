@@ -312,9 +312,13 @@ final class DataScreensTests: XCTestCase {
         let address = app.textFields["server-address"]
         tap(address)
         address.typeText("http://127.0.0.1:\(server.port)")
-        let key = app.secureTextFields["server-key"]
+        let key = app.secureTextFields["server-key"], byKey = app.buttons["Enter a Key Yourself"].firstMatch
+        app.reveal(byKey)
+        byKey.tap()
+        XCTAssertTrue(key.waitForExistence(timeout: 10))
         key.tap()
         key.typeText("old-key")
+        app.reveal(app.buttons["Connect"])
         app.buttons["Connect"].tap()
         let problem = app.staticTexts["server-problem"]
         XCTAssertTrue(problem.waitForExistence(timeout: 30))
@@ -323,6 +327,7 @@ final class DataScreensTests: XCTestCase {
 
         key.tap()
         key.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "test-key")
+        app.reveal(app.buttons["Connect"])
         app.buttons["Connect"].tap()
         XCTAssertTrue(problem.waitForNonExistence(timeout: 30))
         let row = any(app, "server")

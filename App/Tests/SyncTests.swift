@@ -58,6 +58,8 @@ private actor PlainLibrary: SyncLibrary {
     func deleteCopy(_ photo: UInt64) { remove(photo) }
 }
 
+private nonisolated final class Box: @unchecked Sendable { var text = "" }
+
 nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
     private var server: StandInImmich!
     private var folder: URL!
@@ -322,6 +324,77 @@ nonisolated final class SyncTests: XCTestCase, @unchecked Sendable {
         let missing = try await immich.missingRights(["asset.read", "asset.copy"])
         XCTAssertEqual(missing, ["asset.copy"])
         do { _ = try await Immich(address: server.address, key: "old")!.albums(); XCTFail("must fail") } catch { XCTAssertEqual(error as? ImmichError, .keyRejected) }
+    }
+
+    // MARK: Signing in
+
+    private var signIn: ImmichSignIn { ImmichSignIn(server: Immich(address: server.address, key: "")!) }
+
+    /// What the sign-in page sends the person back to.
+    private func answer(_ visit: ImmichSignIn.Visit) async throws -> URL {
+        let page = String(decoding: try await URLSession.shared.data(from: visit.page).0, as: UTF8.self)
+        return try XCTUnwrap(URL(string: String(page.split(separator: "'").first { $0.hasPrefix("app.immich:") } ?? "")))
+    }
+
+    func testASignInMakesAKeyWithFewRightsAndEnds() async throws {
+        let ways = try await signIn.ways()
+        XCTAssertEqual(ways, .init(browser: true, password: true))
+        let kept = Box()
+        func once(_ old: String?) async throws -> ImmichSignIn.Made {
+            let visit = try await signIn.visit(), session = try await signIn.finish(visit, answer(visit))
+            return try await signIn.makeKey(session, name: ImmichSignIn.name("Test"), rights: Immich.linkRights, replacing: old) { kept.text = $0 }
+        }
+        let first = try await once(nil), firstKey = kept.text
+        XCTAssertFalse(first.isLeftOpen)
+        XCTAssertEqual(server.read { $0.sessions }, [], "signed out")
+        XCTAssertEqual(server.read { $0.keys[firstKey]?.rights }, Immich.linkRights)
+        let own = Immich(address: server.address, key: firstKey)!
+        let missing = try await own.missingRights(Immich.rights)
+        XCTAssertFalse(missing.isEmpty, "it can do no more than was asked")
+        do { _ = try await own.makeAlbum("No"); XCTFail("must fail") } catch { XCTAssertEqual(error as? ImmichError, .missingRight("album.create")) }
+
+        let second = try await once(first.id)
+        XCTAssertEqual(server.read { $0.keys.values.map(\.id) }, [second.id], "the new key takes the place of the old one")
+        XCTAssertNotEqual(kept.text, firstKey)
+    }
+
+    func testASignInThatGoesWrongLeavesNothingBehind() async throws {
+        // an answer to another visit, and one that says no
+        let visit = try await signIn.visit(), other = try await signIn.visit(), wrong = try await answer(other)
+        do { _ = try await signIn.finish(visit, wrong); XCTFail("must fail") } catch { XCTAssertEqual(error as? ImmichSignIn.Problem, .strangeAnswer) }
+        let no = try XCTUnwrap(URL(string: "app.immich:///oauth-callback?error=access_denied&error_description=Not%20you&state=\(visit.state)"))
+        do { _ = try await signIn.finish(visit, no); XCTFail("must fail") } catch { XCTAssertEqual(error as? ImmichSignIn.Problem, .refused("Not you")) }
+        do { _ = try await signIn.logIn(email: "anna@example.com", password: "wrong"); XCTFail("must fail") } catch { XCTAssertEqual(error as? ImmichSignIn.Problem, .wrongPassword) }
+
+        // the key can't be kept: it goes again, the one from before stays
+        let keep = Box()
+        let first = try await signIn.makeKey(signIn.logIn(email: "anna@example.com ", password: "right"), name: "a", rights: ["asset.read"], replacing: nil) { keep.text = $0 }
+        do {
+            _ = try await signIn.makeKey(signIn.logIn(email: "anna@example.com", password: "right"), name: "b", rights: ["asset.read"], replacing: first.id) { _ in throw CocoaError(.fileWriteUnknown) }
+            XCTFail("must fail")
+        } catch { XCTAssertEqual((error as? CocoaError)?.code, .fileWriteUnknown) }
+        XCTAssertEqual(server.read { $0.keys.values.map(\.id) }, [first.id])
+
+        // no key is made
+        server.fail("POST /api-keys", .status(500, "Broken"), times: 1)
+        do { _ = try await signIn.makeKey(signIn.logIn(email: "anna@example.com", password: "right"), name: "c", rights: ["asset.read"], replacing: first.id) { _ in XCTFail("no key") }; XCTFail("must fail") } catch {}
+        XCTAssertEqual(server.read { $0.keys.values.map(\.id) }, [first.id])
+        XCTAssertEqual(server.read { $0.sessions }, [], "signed out each time")
+
+        // the server is gone when it comes to signing out: the key is good, and it is said
+        server.fail("POST /auth/logout", .hangUp, times: 9)
+        let last = try await signIn.makeKey(signIn.logIn(email: "anna@example.com", password: "right"), name: "d", rights: ["asset.read"], replacing: first.id) { _ in }
+        XCTAssertTrue(last.isLeftOpen)
+        XCTAssertEqual(server.read { $0.keys.values.map(\.id) }, [last.id])
+    }
+
+    func testAnAddressIsFoundHoweverItIsTyped() async throws {
+        let bare = server.address.replacing("http://", with: "")
+        for typed in [server.address, bare, " \(bare)/ ", "\(server.address)/api/"] {
+            let found = try await ImmichSignIn.find(typed)
+            XCTAssertEqual(found, server.address, typed)
+        }
+        do { _ = try await ImmichSignIn.find("  "); XCTFail("must fail") } catch {}
     }
 
     func testTheStoreKeepsWhatWasSetAndNothingOfAFailedChange() throws {

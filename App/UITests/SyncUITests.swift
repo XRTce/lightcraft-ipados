@@ -49,6 +49,55 @@ final class SyncUITests: XCTestCase {
     }
 
     @MainActor
+    func testSignInMakesAKeyOfItsOwn() throws {
+        let app = launch(["-demo"], knowsServer: false)
+        openSettings(app, "settings-sync")
+        app.buttons["sync-sign-in"].tap()
+        let address = app.textFields["server-address"], go = app.buttons["server-sign-in"]
+        XCTAssertTrue(address.waitForExistence(timeout: 20))
+        XCTAssertFalse(go.isEnabled, "not without an address")
+        address.tap()
+        address.typeText(server.address)
+        XCTAssertTrue(any(app, "server-unprotected").waitForExistence(timeout: 10))
+        app.reveal(go)
+        try audit(app, "sign-in", onGlass: true)
+        go.tap()
+        let enter = app.links["Sign In as Anna"].firstMatch
+        XCTAssertTrue(enter.waitForExistence(timeout: 60), "the page of the sign-in service")
+        keep("sign-in-page")
+        enter.tap()
+        XCTAssertTrue(app.buttons["sync-on"].firstMatch.waitForExistence(timeout: 60))
+        XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [false])
+        XCTAssertEqual(server.read { $0.keys.values.first?.name.hasPrefix("LightCraft iPad") }, true)
+        XCTAssertEqual(server.read { $0.sessions.count }, 0, "signed out")
+
+        // again, on a server without a sign-in service, and with the right to replace
+        server.change { $0.hasBrowser = false }
+        app.goBack()
+        openPage(app, "settings-servers")
+        any(app, "server").press(forDuration: 1.2)
+        app.buttons["Sign In Again…"].firstMatch.tap()
+        XCTAssertTrue(go.waitForExistence(timeout: 20))
+        any(app, "server-may-replace").switches.firstMatch.tap()
+        go.tap()
+        let email = app.textFields["server-email"], password = app.secureTextFields["server-password"]
+        XCTAssertTrue(email.waitForExistence(timeout: 20))
+        email.tap()
+        email.typeText("anna@example.com")
+        password.tap()
+        password.typeText("wrong")
+        go.tap()
+        XCTAssertTrue(any(app, "server-problem").waitForExistence(timeout: 20))
+        try audit(app, "sign-in-password", onGlass: true)
+        password.tap()
+        password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "right")
+        go.tap()
+        XCTAssertTrue(go.waitForNonExistence(timeout: 30))
+        XCTAssertEqual(server.read { $0.keys.values.map { $0.rights.contains("asset.delete") } }, [true], "one key, the new one")
+        XCTAssertEqual(server.read { $0.sessions.count }, 0)
+    }
+
+    @MainActor
     func testAnExportWaitsForTheServer() throws {
         server.fail("POST /assets", .status(503, "Busy"), times: 100)
         let app = launch(["-demo"])
@@ -111,7 +160,25 @@ final class SyncUITests: XCTestCase {
         keep("sync-info")
         app.terminate()
 
-        app = launch(library("Second") + ["-testSync", "YES"], cells: false)
+        // (a Mac with LightCraft Link, as Immich tells of it; that it is connected is said by the argument)
+        server.change { state in
+            guard let board = state.named("LightCraft-sync.png").first?.id else { return }
+            state.assets[board]?.metadata["io.github.xrtce.lightcraft.device.mac"] = ["v": 1, "name": "MacBook", "kind": "Mac", "time": Date.now.formatted(.iso8601), "count": 0, "complete": 0, "changes": [String: Any]()]
+        }
+        app = launch(library("Second") + ["-testSync", "YES", "-testConnected", "YES"], cells: false)
+        app.openSidebarByKey()
+        let mac = any(app, "connected-device")
+        XCTAssertTrue(mac.waitForExistence(timeout: 30), "the sidebar shows who is connected")
+        XCTAssertTrue(mac.label.contains("MacBook") && mac.label.contains("Connected"), mac.label)
+        keep("connected-sidebar")
+        openSettings(app, "settings-sync")
+        let device = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'sync-device' AND label CONTAINS 'MacBook'")).firstMatch
+        app.reveal(device)
+        XCTAssertTrue(device.label.contains("Connected"), device.label)
+        XCTAssertFalse(any(app, "sync-none-near").exists)
+        try audit(app, "sync-connected", onGlass: true)
+        app.goBack()
+        app.buttons["settings-done"].tap()
         app.openSidebarByKey()
         let place = app.row("place-immich", "In Immich")
         XCTAssertTrue(place.waitForExistence(timeout: 30))
@@ -156,9 +223,9 @@ final class SyncUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     @MainActor
-    private func launch(_ arguments: [String], cells: Bool = true) -> XCUIApplication {
+    private func launch(_ arguments: [String], cells: Bool = true, knowsServer: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments + ["-photoServers", "none", "-testServer", server.address]
+        app.launchArguments = arguments + ["-photoServers", "none"] + (knowsServer ? ["-testServer", server.address] : [])
         app.launch()
         if cells { XCTAssertTrue(any(app, "photo-cell").waitForExistence(timeout: 60)) }
         return app
@@ -169,6 +236,11 @@ final class SyncUITests: XCTestCase {
         app.openSidebarByKey()
         XCTAssertTrue(app.buttons["settings"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["settings"].firstMatch.tap()
+        openPage(app, page)
+    }
+
+    @MainActor
+    private func openPage(_ app: XCUIApplication, _ page: String) {
         let row = app.buttons[page].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         app.reveal(row)
