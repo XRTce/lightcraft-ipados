@@ -21,6 +21,8 @@ fi
 [ $newer = yes ] || { echo "engine/ is not older than $tag" >&2; exit 0; }
 
 git -C engine checkout -q "$tag"
+# (the README says which LightCraft this is)
+TAG=$tag perl -pi -e 's{<!-- engine -->.*?<!-- /engine -->}{"<!-- engine -->LightCraft " . substr($ENV{TAG}, 1) . " ([release](https://github.com/storytold/lightcraft/releases/tag/$ENV{TAG}))<!-- /engine -->"}e' README.md
 # (when the bridge does not even resolve on it, the tests say so)
 scripts/sync-lock.sh >&2 || echo "the bridge does not resolve on $tag" >&2
 echo "$tag"

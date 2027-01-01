@@ -35,6 +35,8 @@
 > [!NOTE]
 > This app is **unofficial**. The ArtCraft team makes LightCraft, but does not make, endorse or support this app. Please report problems with it
 > [here](../../issues), not there.
+>
+> **Based on** <!-- engine -->LightCraft 0.24.0, in the development version of 29 December 2026 ([`89af844`](https://github.com/storytold/lightcraft/commit/89af844400c6eb80bef837164cd4c161feb5b7b2))<!-- /engine -->. The apps for iPad and iPhone are one app with one engine.
 
 ## What it does
 
@@ -119,7 +121,7 @@ the signature, which lasts 7 days, on the iPad.
 
 Or take the `.ipa` from the [latest release](../../releases/latest). *LightCraft Link* for the Mac is there too.
 
-**Status: young.** It is tested in the iPad simulator with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new in version 0.2 and was tested in the simulator only, not on a real iPhone yet. Keep your originals somewhere else too.
+**Status: young.** It is tested in the iPad and iPhone simulators with every change and used on an iPad Air, but not on every iPad and camera. The iPhone interface is new in version 0.2 and was tried on an iPhone 17 Pro, 17 and 13 mini. Keep your originals somewhere else too.
 
 ## How it is built
 

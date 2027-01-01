@@ -2,7 +2,7 @@
 
 ## Only a real iPhone can tell (*device*)
 
-Nothing below was tried on one yet: the iPhone interface is tested in the simulator only.
+The app works on an iPhone 17 Pro, 17 and 13 mini. These points still need a closer look there:
 
 - Memory: a 45 MP raw, zoomed in, with sliders moving, on an iPhone with 6 or 8 GB
 - Remote control of an iPad and of a Mac over real Wi-Fi: does the picture follow the finger?
